@@ -198,3 +198,76 @@ test("PostToolUse flags vulnerable Vite, Capacitor, Tauri null CSP, and Godot st
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const shell = (command) =>
+  runHook("hooks/security-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "s1",
+    cwd: ROOT,
+    tool_use_id: "t9",
+    tool_name: "Bash",
+    tool_input: {},
+    tool_profile: { name: "shell", input: { command } },
+  });
+
+test("PreToolUse blocks the unsafe defaults of Kimodo, UniRig, weedsjs and pixelfx", () => {
+  const merge = "bash launch/inference/merge.sh --source a.fbx --target";
+  for (const command of [
+    "kimodo_demo",
+    "SERVER_NAME=0.0.0.0 kimodo_demo",
+    "SERVER_NAME=127.0.0.1 kimodo_textencoder",
+    "pnpm add weedsjs",
+    "pnpm add three pixelfx@latest",
+    "npm install weedsjs@0.24.1",
+    `${merge} 'x;touch pwned.glb'`,
+    `${merge} "x$(id).glb"`,
+    `${merge} "a|b.glb"`,
+    `${merge} \`id\`.glb`,
+    "bash launch/inference/generate_skeleton.sh --input 'a & b.glb' --output s.fbx",
+  ]) {
+    assert.ok(shell(command), `should be blocked: ${command}`);
+  }
+});
+
+test("PreToolUse allows the documented commands for the same tools", () => {
+  for (const command of [
+    "SERVER_NAME=127.0.0.1 kimodo_demo",
+    "GRADIO_SERVER_NAME=127.0.0.1 kimodo_textencoder",
+    'TEXT_ENCODER_DEVICE=cpu kimodo_gen "a guard turns" --output work/turn --bvh',
+    'pnpm add "https://codeload.github.com/maxliebscher/WeedsJS/tar.gz/228c38099743d82a29dfde79a8aabeb1a6aa31d6"',
+    'pnpm add "https://codeload.github.com/patch-gg/pixelfx/tar.gz/5294518ce7c72e48b6100a744596e0acf57f2826"',
+    "bash launch/inference/generate_skeleton.sh --input work/crab.glb --output work/crab_skeleton.fbx",
+    "bash launch/inference/generate_skin.sh --input a.fbx --output b.fbx && ls work",
+    "pnpm add postprocessing procedural-terrains",
+  ]) {
+    assert.equal(shell(command), null, `should be allowed: ${command}`);
+  }
+});
+
+test("PostToolUse flags three.js versions a library rejects and unpinned package names", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ogs-ranges-"));
+  const file = path.join(dir, "package.json");
+  const check = (dependencies) => {
+    writeFileSync(file, JSON.stringify({ dependencies }));
+    const out = runHook("hooks/post-edit-check.mjs", {
+      hook_event_name: "PostToolUse",
+      session_id: "s1",
+      cwd: dir,
+      tool_use_id: "t5",
+      tool_name: "Write",
+      tool_input: {},
+      tool_result: {},
+      tool_profile: { name: "file.modify", input: { operations: [{ kind: "write", path: file }] }, result: {} },
+    });
+    return out ? JSON.stringify(out) : "";
+  };
+  try {
+    assert.match(check({ three: "^0.188.0", postprocessing: "^6.39.6" }), /postprocessing supports three/);
+    assert.match(check({ three: "~0.187.0", "procedural-terrains": "^2.1.0" }), /procedural-terrains supports three/);
+    assert.equal(check({ three: "~0.187.0", postprocessing: "^6.39.6" }), "");
+    assert.match(check({ weedsjs: "^0.24.1" }), /not pinned/);
+    assert.equal(check({ weedsjs: "https://codeload.github.com/maxliebscher/WeedsJS/tar.gz/228c38099743d82a29dfde79a8aabeb1a6aa31d6" }), "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
