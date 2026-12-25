@@ -1,27 +1,57 @@
 # Open Game Studio — Vendor-Neutral Agent Plugin
 
-A single, security-hardened **[Agent Plugin (v1.1.0)](https://agent-plugins.org/specification)** that unifies 20 reviewed open-source game-making tools, engines, and workflows — **not tied to Claude** and ready for **Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands**, and any other Agent Plugins or Agent Skills client.
+A single, security-hardened **[Agent Plugin (v1.1.0)](https://agent-plugins.org/specification)** that unifies 32 reviewed open-source game-making tools, engines, and workflows — **not tied to Claude** and ready for **Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands**, and any other Agent Plugins or Agent Skills client.
 
-Read **[`SECURITY-REVIEW.md`](./SECURITY-REVIEW.md)** for the full commit-pinned security audit of all 20 upstream repositories and every mitigation built into this plugin.
+Read **[`SECURITY-REVIEW.md`](./SECURITY-REVIEW.md)** for the full commit-pinned security audit of all 32 upstream repositories and every mitigation built into this plugin.
 
 ---
 
-## What It Combines (All 20 Repositories → 12 Cohesive Skills)
+## Fun Before Polish: Eight Stages
+
+New games start as flat grey boxes. Art, effects and downloads wait until the game is worth them.
+
+| Stage | Result | You decide |
+| --- | --- | --- |
+| 1. Pitch | One sentence | |
+| 2. Grey box | A playable game in plain shapes, checked by bots over 40 random levels | **Does it work?** |
+| 3. Fun check | You play three rounds | **Did you want a fourth?** |
+| 4. Game feel | Controls, hits, sound and camera respond well | **Does it feel right?** |
+| 5. Lighting and reflections | Sun, sky and colour, still on boxes | **Is this the mood?** |
+| 6. World and biomes | Real shapes, characters and enemies | |
+| 7. VFX and audio | Every important event can be seen and heard | |
+| 8. Playtest | At least three rounds, fixing the worst problem each time | |
+
+The agent also checks your computer before suggesting tools, so it will not download a 17 GB model for a laptop that cannot run it:
+
+```bash
+node skills/game-director/scripts/probe_hardware.mjs
+node skills/game-director/scripts/check_stack.mjs kimodo postprocessing weedsjs --commercial
+```
+
+The full catalog, with licences for code and model weights, hardware needs and security notes, is in [`library-catalog.json`](./skills/game-director/references/library-catalog.json).
+
+---
+
+## What It Combines (All 32 Repositories → 16 Cohesive Skills)
 
 | Skill (`skills/<name>/`) | Upstream Repos Unified | Capabilities |
 | --- | --- | --- |
-| `game-director` | `Claude-Code-Game-Studios`, `threejs-game-skills`, `godogen` | **Entrypoint.** One-round genre-aware brief, 7-stage production gates, rigor scaling, stack routing, safe credential probe, QA evidence verification |
+| `game-director` | `Claude-Code-Game-Studios`, `threejs-game-skills`, `godogen` | **Entrypoint.** One-round genre-aware brief, eight stages with user checkpoints, hardware and library checks, studio roles, rigor scaling, stack routing, safe credential probe, QA evidence verification |
+| `greybox-and-feel` | `Claude-Code-Game-Studios`; ideas from `seeconever/game-studio` | Grey-box rules, balance bots over many seeds, the fun check, starting numbers for jumps, hits and camera |
 | `engine-2d-phaser` | `phaser` (4.3+), `tiled` (1.12+), `Pixelorama` (1.2+) | Phaser 4 rules & v3→v4 migration traps, headless Tiled JSON map export, headless Pixelorama spritesheet export |
-| `engine-3d-threejs` | `three.js` (0.188+), `ez-tree` (1.1+), `threejs-game-skills` | Hardened Vite 8.4+ / TS 7 / Three.js starter scaffold, procedural trees & LODs, PBR lighting, 10-category visual scorecard |
+| `engine-3d-threejs` | `three.js` (0.188+), `ez-tree` (1.1+), `threejs-game-skills` | Hardened Vite 8.4+ / TS 7 / Three.js starter scaffold, grey-box starter, procedural trees & LODs, PBR lighting, 10-category visual scorecard |
+| `worlds-and-atmosphere` | `three-geospatial`, `postprocessing` (6.39+), `Ultra-Water`, `WeedsJS`, `ProceduralTerrains` (2.1+) | Lighting on boxes, realistic sky and haze, bloom, reflections, sea, grass, terrain, and which of these work together |
+| `procedural-levels` | `WaveFunctionCollapse` | Bundled tile solver that rejects levels with cut-off areas, plus layouts learned from a picture |
+| `gesture-controls` | `mediapipe` (tasks-vision 1.5+) | Webcam steering and pinch, keyboard fallback, self-hosted models, blocked usage reports |
 | `engine-native-godot-bevy` | `godogen`, `Claude-Code-Game-Studios`, `JoltPhysics` | Godot 4 (GDScript & C#/.NET + Jolt Physics) `SceneTree` builders, deterministic movie capture, Bevy offscreen capture |
 | `physics-and-destruction` | `rapier` (0.21+), `JoltPhysics` (1.1+), `threejs-game-skills` | Rapier 2D/3D WASM & Jolt Physics WASM/C++/Godot, fixed timesteps, CCD, sensor events, proxy colliders, destructible debris |
-| `vfx-and-particles` | `three.quarks` (0.18+), `threejs-game-skills` | WebGL & WebGPU `BatchedRenderer` fire/smoke/explosions/trails, `QuarksCompositor`, anticipation→impact→aftermath timing |
-| `characters-and-animation` | `Mesh2Motion`, `three-vrm` (3.7+), `godogen` | 170+ CC0 animations & rigging via Mesh2Motion, VRM 0.x/1.0 anime avatars with spring bones/expressions, `SkeletonUtils.clone()` |
+| `vfx-and-particles` | `three.quarks` (0.18+), `pixelfx`, `threejs-game-skills` | WebGL & WebGPU `BatchedRenderer` fire/smoke/explosions/trails, `QuarksCompositor`, anticipation→impact→aftermath timing, 244 ready pixel-art effects |
+| `characters-and-animation` | `Mesh2Motion`, `three-vrm` (3.7+), `UniRig`, `kimodo`, `godogen` | 170+ CC0 animations & rigging via Mesh2Motion, VRM 0.x/1.0 anime avatars with spring bones/expressions, `SkeletonUtils.clone()`, automatic rigging and motion from text on NVIDIA GPUs |
 | `game-ai-yuka` | `yuka` (0.7.8), `Claude-Code-Game-Studios` | Autonomous enemy steering, `Vision` sightlines, `MemorySystem`, `NavMesh` pathfinding, FSMs, TypeScript declaration shim |
 | `audio-and-music` | `Tone.js` (15+), `ACE-Step-1.5`, `godogen` | Procedural Web Audio synths & adaptive soundtracks, hardened env-var ACE-Step 1.5 client, seamless equal-power loop cutter |
-| `ai-asset-pipeline` | `godogen`, `threejs-game-skills` | Local GPU / headless Blender `bpy` / paid API art & 3D workflow, cost confirmation, safe `grid_slice.py` & `find_loop_frame.py` |
+| `ai-asset-pipeline` | `godogen`, `threejs-game-skills`, `mcp-for-blender`, `img2threejs` | Local GPU / headless Blender `bpy` / paid API art & 3D workflow, cost confirmation, safe `grid_slice.py` & `find_loop_frame.py` |
 | `multiplayer-colyseus` | `colyseus` (0.18+), `Claude-Code-Game-Studios` | Authoritative rooms, `@colyseus/schema` v5, `@colyseus/sdk`, Zod input validation, fail-closed `JWT_SECRET` & monitor hardening |
-| `package-and-ship` | `tauri` (2.13+), `capacitor` (9.2+), `butler`, `threejs-game-skills` | Playwright canvas QA inspector, Tauri 2 (strict CSP), Capacitor 9 (`CVE-2026-103922`-safe), itch.io `butler` dry-run release gate |
+| `package-and-ship` | `tauri` (2.13+), `capacitor` (9.2+), `butler`, `threejs-game-skills` | Playwright canvas QA inspector, four-round playtest script, Tauri 2 (strict CSP), Capacitor 9 (`CVE-2026-103922`-safe), itch.io `butler` dry-run release gate |
 
 ---
 
@@ -35,8 +65,9 @@ Pure Node.js (`node` built-ins only — no bash/PowerShell/jq dependencies, zero
    - Destructive commands (`rm -rf /`, `git push --force`, `git reset --hard`, `git clean -f`, `chmod 777`, `curl | sh`, `irm | iex`)
    - `--api-key` passed on CLI argv
    - Network-exposed `vite --host 0.0.0.0` (`GHSA-p4f5-76q4-ffq7`) and unauthenticated `0.0.0.0` ACE-Step binds
+   - Kimodo servers without a loopback address, UniRig scripts with file names that could run commands, and `weedsjs`/`pixelfx` installed by name
    - Live `butler push`, `npm/pnpm publish`, and `gh release create` without `--dry-run` (or explicit `ALLOW_LIVE_PUBLISH=1` after user confirmation)
-3. **`PostToolUse` (`hooks/post-edit-check.mjs`)** — Flags vulnerable `vite` (`GHSA-p4f5-76q4-ffq7`), vulnerable `@capacitor/android|ios` (`CVE-2026-103922`), `capacitor.config.*` with `server.url`, `tauri.conf.json` with `"csp": null`, `@colyseus/auth` fail-open reminder, and Godot `str_to_var()` / `get_var(true)` RCE patterns right after edits.
+3. **`PostToolUse` (`hooks/post-edit-check.mjs`)** — Flags vulnerable `vite` (`GHSA-p4f5-76q4-ffq7`), vulnerable `@capacitor/android|ios` (`CVE-2026-103922`), `capacitor.config.*` with `server.url`, `tauri.conf.json` with `"csp": null`, `@colyseus/auth` fail-open reminder, and Godot `str_to_var()` / `get_var(true)` RCE patterns, and `three` versions that a listed library does not accept, right after edits.
 
 ---
 
@@ -81,6 +112,12 @@ pnpm test
 ```
 
 This runs:
-- `pnpm run validate` — validates `plugin.json`, `hooks.json`, `assets/`, path containment, all 12 `skills/*/SKILL.md` frontmatter and local links, and verifies zero Claude-only lock-in or hidden Unicode characters.
+- `pnpm run validate` — validates `plugin.json`, `hooks.json`, `assets/`, path containment, all 16 `skills/*/SKILL.md` frontmatter and local links, all 32 catalog entries against their schema, notices, security review and skills, and verifies zero Claude-only lock-in or hidden Unicode characters.
 - `pnpm run test:hooks` — tests all 3 portable hooks (`SessionStart`, `PreToolUse`, `PostToolUse`) against Agent Plugins v1.1.0 event inputs and outputs.
-- `pnpm run test:scripts` — unit-tests `acestep_client.py`, `grid_slice.py`, `check_evidence.py`, and `probe_credentials.mjs`.
+- `pnpm run test:scripts` — unit-tests the bundled Python and Node scripts: assets, music, evidence, credentials, hardware, library checks, level solver, bots, scaffold and playtest options.
+
+---
+
+## Credits
+
+The eight stages, grey-box rules, feel numbers and "two to four libraries" rule are adapted from [seeconever/game-studio](https://github.com/seeconever/game-studio) (MIT). See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for this notice and every upstream licence.

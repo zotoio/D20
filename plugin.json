@@ -2,8 +2,8 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "open-game-studio",
   "displayName": "Open Game Studio",
-  "version": "1.0.0",
-  "description": "Vendor-neutral Agent Plugin combining security-reviewed game development workflows, 2D/3D engines (Three.js, Phaser 4, Godot 4, Bevy), maps and foliage (Tiled, EZ-Tree), physics and VFX (Rapier, Jolt Physics, three.quarks), characters and AI (Mesh2Motion, three-vrm, Pixelorama, Yuka), music and audio (Tone.js, ACE-Step 1.5), and shipping (Colyseus, Tauri 2, Capacitor 9, itch.io butler).",
+  "version": "1.1.0",
+  "description": "Vendor-neutral Agent Plugin that takes a game from a one-line idea to a tested build. It proves the fun in grey boxes first, checks the computer's hardware, and draws on 32 security-reviewed open-source repositories: 2D/3D engines (Three.js, Phaser 4, Godot 4, Bevy), maps and foliage (Tiled, EZ-Tree), physics and VFX (Rapier, Jolt Physics, three.quarks), characters and AI (Mesh2Motion, three-vrm, Pixelorama, Yuka, UniRig, Kimodo), worlds and light (three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains), generated levels (WaveFunctionCollapse), webcam control (MediaPipe), assets (Blender MCP, img2threejs, pixelfx), music and audio (Tone.js, ACE-Step 1.5), and shipping (Colyseus, Tauri 2, Capacitor 9, itch.io butler).",
   "license": "MIT",
   "keywords": [
     "agent-plugins",
@@ -27,6 +27,13 @@
     "tauri",
     "capacitor",
     "itchio",
-    "butler"
+    "butler",
+    "greybox",
+    "game-feel",
+    "playtesting",
+    "blender",
+    "procedural-generation",
+    "mediapipe",
+    "postprocessing"
   ]
 }

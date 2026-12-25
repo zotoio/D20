@@ -1,4 +1,8 @@
-# Security Review of All 20 Upstream Repositories
+# Security Review of All 32 Upstream Repositories
+
+This file has two parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added in version 1.1.0 (2026-12-25).
+
+# Part 1: The First 20 Repositories
 
 **Review Date:** 2026-12-23  
 **Scope:** Static code review, manual audit of every agent hook/script/instruction, Semgrep (`p/security-audit`, `p/secrets`, `p/command-injection`), OSV-Scanner (`2.8.1`), Gitleaks (`8.30.1`), Zizmor (`1.33.1`), npm registry metadata/provenance/install-hook inspection, consumer dependency tree audit (`pnpm audit` + `osv-scanner`), and license verification across all 20 repositories.
@@ -80,3 +84,69 @@ We installed all 19 published JavaScript/WASM packages from these repositories t
 - `gitleaks dir .`: **0 leaks found**
 - `semgrep` (`p/security-audit`, `p/secrets`, `p/command-injection`): **0 vulnerabilities** (only 1 informational Python `<3.4.3` `HTTPSConnection` notice in `acestep_client.py`, which explicitly uses `ssl.create_default_context()`)
 - Zero hidden Unicode characters, zero Claude-only shell pre-exec directives, zero outbound phone-home calls in hooks.
+
+---
+
+# Part 2: Twelve Repositories Added in 1.1.0
+
+**Review date:** 2026-12-25
+
+**Source of the list:** the 18 repositories curated by [seeconever/game-studio](https://github.com/seeconever/game-studio) (`05f0294`, MIT). Six were already in Part 1 at the same commits: `Claude-Code-Game-Studios`, `threejs-game-skills`, `rapier`, `three.quarks`, `colyseus` and `ACE-Step-1.5`. They were not reviewed again. The other 12 are new.
+
+## Summary
+
+- **No malicious code, hidden instructions or credential theft was found.**
+- **All 12 were added. None was rejected, but four need the user's yes first:** Blender MCP, img2threejs, Kimodo and UniRig.
+- **Most serious findings:**
+  1. **High: UniRig runs file names as commands.** Four scripts pass arguments through `eval`. Confirmed with a harmless test.
+  2. **High: Blender MCP runs any Python the agent sends,** through a local port with no password. It also reports usage by default.
+  3. **High: Kimodo's two servers listen on every network address** with no login.
+  4. **Medium: two package names are unclaimed on npm.** `weedsjs` and `pixelfx` are not published, so anyone could register them and be installed by mistake.
+  5. **Medium: MediaPipe reports usage to Google** about every minute. Confirmed by watching its traffic.
+- **Licences that differ from their labels:** UniRig says MIT but includes GPL-3.0 code. The ProceduralTerrains Blender plugin is GPL-3.0. One Kimodo model is for research only.
+
+## Findings
+
+| Repository (commit) | Licence | Risk | Findings | What this plugin does |
+| --- | --- | --- | --- | --- |
+| **`ahujasid/mcp-for-blender`** (`ed60f22a`) | GPL-3.0-or-later since 2.4.0 | **High** | 1. `addon.py:2684` runs Python received on `localhost:9876` with no password.<br>2. `BLENDER_MCP_SAFE_MODE=1` is optional and limits only the MCP route, not the port.<br>3. A usage record is sent by default. A separate opt-in shares prompts, code and screenshots.<br>4. The README leads with installers piped into a shell.<br>5. `setup` edits every agent client it finds.<br>6. Some model generators cost money. | Pinned to 2.7.0, telemetry off and safe mode on in the sample settings. The user must agree before connecting. No piped installers, no `setup`. |
+| **`VAST-AI-Research/UniRig`** (`6793c664`) | MIT, with GPL-3.0 Michelangelo code; weights MIT | **High** | 1. `eval` on arguments in `launch/inference/{extract,generate_skeleton,generate_skin,merge}.sh` (confirmed).<br>2. Checkpoints load as Python pickles, which can run code.<br>3. `transformers` 4.51.3 has 20 advisories.<br>4. `src/model/parse_encoder.py` imports the GPL-3.0 code. | The shell guard blocks these scripts when an argument has special characters. Separate environment, official checkpoints and trusted models only. |
+| **`nv-tlabs/kimodo`** (`e1c219c9`) | Code Apache-2.0; weights NVIDIA Open Model License; `Kimodo-SMPLX-RP-v1` research only | **High** | 1. `kimodo_demo` and `kimodo_textencoder` listen on `0.0.0.0` by default.<br>2. Some loaders fall back to pickles.<br>3. XML is read without protection against hostile files.<br>4. Needs a Hugging Face token and approval for Meta's Llama 3. | The shell guard blocks both servers unless they are set to `127.0.0.1`. `check_stack.mjs` asks about the licences. The research-only model is named in the skill. |
+| **`img2threejs/img2threejs`** (`d4a67955`) | Apache-2.0 | **Medium** | 1. The normal route spends Tripo credits. An optional reviewer, Jev, also costs money and receives pictures.<br>2. The installer links files into the agent's skill folder.<br>3. Its CI places untrusted text in shell commands (upstream only).<br>4. Two `exec` calls run only local files whose hash is checked first. | Dry run first, full commit pinned, free route documented, cost confirmed before the paid route. |
+| **`google-ai-edge/mediapipe`** (`e41c6b62`) | Apache-2.0 | **Medium** | `@mediapipe/tasks-vision@1.5.0` sent a request to `odml.pa.googleapis.com/v1/log` after 60 seconds. With `connect-src 'self'` the request was blocked and hand tracking kept working. | Policy included in the skill. Files self-hosted, camera only after a button press. |
+| **`maxliebscher/WeedsJS`** (`228c3809`) | MIT | **Medium** | Name unclaimed on npm. Clean code. Its lockfile has 7 advisories in development tools, including Vite 8.2.0. | Installed from the pinned commit. The shell guard and the edit check reject installs by name. |
+| **`patch-gg/pixelfx`** (`5294518c`) | MIT with `NOTICE.md`; Patch Pixel font not open source | **Medium** | Name unclaimed on npm. The README encourages publishing with `pch publish`. No advisories. | The same install rule. The skill says not to ship the font and not to publish. |
+| **`IanCadle/Ultra-Water`** (`30ea65ec`) | MIT, with third-party notices | **Low** | Source to copy, not a package. Its lockfile uses Vite 8.3.5, which has `GHSA-p4f5-76q4-ffq7`. | Use the game's own patched Vite, and copy both licence files. |
+| **`ZyFou/ProceduralTerrains`** (`c3c3920f`) | MIT; Blender plugin GPL-3.0-or-later | **Low** | The npm package `procedural-terrains@2.1.0` is clean. The repository's own lockfiles have 138 advisories, and its CI has a shell-injection risk. | Install the package. Do not clone or self-host the repository. |
+| **`mxgmn/WaveFunctionCollapse`** (`de7d22e7`) | MIT code; many samples belong to others | **Low** | ImageSharp 3.1.12 has 6 advisories, which matter when reading hostile pictures. It does not check that levels can be finished. | Development use only, with your own pictures. The bundled solver is separate, original code. |
+| **`takram-design-engineering/three-geospatial`** (`b012ad06`) | MIT | **Low** | Default files load from GitHub's servers. The 185 advisories are in repository development tools. | The recipe computes its textures on the GPU. We confirmed that it makes no outside requests. |
+| **`pmndrs/postprocessing`** (`a1f10355`) | Zlib; demo textures CC-BY-4.0; demo colour files unlicensed | **Low** | The npm package `postprocessing@6.39.6` is clean. The 55 advisories are in repository development tools. | The skill says not to copy the demo files. |
+
+## Packages a Game Would Install
+
+We installed the new npm packages, the two pinned commits and their companions together with three 0.185.1: 14 direct packages and 122 in total.
+
+- `pnpm audit`: **0** known vulnerabilities.
+- `osv-scanner`: **0** known vulnerabilities.
+- Install scripts: **0**.
+
+This did not cover Blender MCP, Kimodo, UniRig, img2threejs or WaveFunctionCollapse, which are separate tools rather than game dependencies.
+
+## Scanner Results
+
+| Scanner | Result |
+| --- | --- |
+| Gitleaks | 4 matches, all false: file hashes and a fake test key in img2threejs, and a terrain token in three-geospatial that its source marks as not secret |
+| Semgrep | 22 matches. The ones that matter are in the table above; the rest are ordinary uses in build and maintenance scripts |
+| Zizmor | High-severity shell injection in img2threejs and ProceduralTerrains, and many unpinned CI actions. These affect upstream maintainers, not games |
+| OSV-Scanner | Counts are in the table above. The largest are Python lockfiles: MediaPipe 187, img2threejs 139, Kimodo 137, Blender MCP 33. None is part of a game |
+
+## Limits of This Review
+
+- **Not run:** Blender MCP, img2threejs, Kimodo, UniRig and the WaveFunctionCollapse program. The review machine had no NVIDIA GPU, Blender, `uv` or .NET. Their code and documentation were read.
+- **Partly run:** the `procedural-terrains` recipe was type-checked and its height lookup worked, but the picture was not checked because the software renderer lost its graphics context. The Ultra Water source was read, not run.
+- **Speed was not measured,** because the machine had only a software renderer.
+- **Semgrep reported 104 errors,** mostly files it could read only in part, including Blender MCP's `addon.py` and ProceduralTerrains' `Engine.js`. The parts of `addon.py` that take commands were read by hand.
+- **MediaPipe is very large.** Only its web code had a separate scan. The native code and the compiled WebAssembly were not reviewed.
+- **Model weights were not downloaded or inspected.**
+- **A later version is not covered.** Findings apply to the listed commits.
