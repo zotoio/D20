@@ -23,7 +23,7 @@ Use this reference during the one-round brief to ask sharper questions and suppl
 
 ## Art Direction Checklist (Write One Per Game)
 
-Never ship flat generic boxes on an unlit background unless the user specifically asked for minimalist geometry:
+Never **ship** flat generic boxes on an unlit background unless the user specifically asked for minimalist geometry. During the grey-box, fun-check and feel stages, flat boxes are required, and this checklist does not apply until stage 5:
 1. **Mood & Lighting:** 3–5 words + warm/cool key-to-shadow hue shift.
 2. **Camera & Scale:** Viewpoint, FOV or native pixel resolution (integer scale for pixel art).
 3. **Shape Language:** Player, threats, and world each have a distinct silhouette readable at play size (never one shape merely recolored).
