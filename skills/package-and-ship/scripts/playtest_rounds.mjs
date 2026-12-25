@@ -101,18 +101,20 @@ async function measureFrames(page, seconds) {
   return { p50: Number(percentile(frames, 0.5).toFixed(1)), p95: Number(percentile(frames, 0.95).toFixed(1)) };
 }
 
-async function mash(page, seconds) {
+/** Returns the next press number, so a second call continues the sequence instead of repeating it. */
+async function mash(page, seconds, first = 0) {
   const end = Date.now() + seconds * 1000;
-  let i = 0;
+  let i = first;
   while (Date.now() < end) {
     // Restart keys only now and then, or the round would never get past the first seconds.
-    const key = i % 60 === 59 ? "KeyR" : MASH_KEYS[(i * 5 + (i >> 2)) % MASH_KEYS.length];
+    const key = i % 150 === 149 ? "KeyR" : MASH_KEYS[(i * 5 + (i >> 2)) % MASH_KEYS.length];
     await page.keyboard.down(key);
     await page.waitForTimeout(20 + ((i * 37) % 60));
     if (i % 3 !== 0) await page.keyboard.up(key);
     i++;
   }
   for (const key of [...MASH_KEYS, "KeyR"]) await page.keyboard.up(key);
+  return i;
 }
 
 async function restartChecks(page) {
@@ -167,10 +169,11 @@ async function main() {
         });
       }
       const middle = path.join(outDir, `${name}-middle.png`);
-      if (name === "mash") await mash(page, args.seconds / 2);
+      let presses = 0;
+      if (name === "mash") presses = await mash(page, args.seconds / 2);
       else round.frameMs = await measureFrames(page, args.seconds / 2);
       await page.screenshot({ path: middle });
-      if (name === "mash") await mash(page, args.seconds / 2);
+      if (name === "mash") round.presses = await mash(page, args.seconds / 2, presses);
       else await page.waitForTimeout(args.seconds * 500);
       const end = path.join(outDir, `${name}-end.png`);
       await page.screenshot({ path: end });
