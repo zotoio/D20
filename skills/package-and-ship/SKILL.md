@@ -4,7 +4,7 @@ description: Run browser QA, canvas pixel inspection, performance profiling, des
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
+  version: "1.1.0"
   repos: tauri-apps/tauri, ionic-team/capacitor, itchio/butler, majidmanzarpour/threejs-game-skills
 ---
 
@@ -28,6 +28,18 @@ node <this-skill-dir>/scripts/inspect_canvas.mjs \
 # Verify all artifacts, runIds, and error/blank gates
 python3 ../game-director/scripts/check_evidence.py . --manifest artifacts/evidence.json
 ```
+
+### Playtest Rounds (Stage 8)
+
+```bash
+node <this-skill-dir>/scripts/playtest_rounds.mjs --url http://127.0.0.1:5188 --out artifacts/playtest
+```
+
+It plays four rounds: a bot, a player who does nothing, random key mashing, and a phone-sized screen. It checks for errors, restart time and memory growth over ten restarts, measures frame time, and writes `report.json` with a contact sheet of pictures. It needs the test hooks that `--greybox` sets up.
+
+- **Look at the contact sheet.** A run can pass every check and still look wrong.
+- **Fix the worst problem, then run again.** Do at least three rounds. Add a round played by the user, because scripts cannot judge fun.
+- If the report says frame time was **not measured**, the browser had no real GPU. Measure on real hardware.
 
 **Before shipping web builds:**
 - Set relative `base: "./"` in `vite.config.ts` so the game works on itch.io subpaths, Tauri WebViews, and Capacitor assets.

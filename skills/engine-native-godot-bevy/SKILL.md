@@ -4,7 +4,7 @@ description: Build desktop and native 2D/3D games or deterministic engine-render
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
+  version: "1.1.0"
   repos: htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics
 ---
 

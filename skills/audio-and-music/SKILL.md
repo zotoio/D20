@@ -4,7 +4,7 @@ description: Build procedural Web Audio soundtracks, SFX, and adaptive game audi
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
+  version: "1.1.0"
   repos: Tonejs/Tone.js, ACE-Step/ACE-Step-1.5, htdt/godogen
 ---
 
