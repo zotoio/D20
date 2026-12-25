@@ -1,11 +1,11 @@
 ---
 name: characters-and-animation
-description: Rig, animate, and integrate 3D heroes, enemies, and VRM anime avatars in Three.js and native engines using Mesh2Motion (170+ CC0 animations, GLB rigging/retargeting) and @pixiv/three-vrm (v3.7+ VRM 0.x/1.0 avatars with spring bones, expressions, lookAt, MToon). Covers SkeletonUtils.clone for instanced characters, AnimationMixer crossfades, root-motion vs in-place locomotion, held prop sockets, and security notes for untrusted GLB/VRM inputs. Use for 3D character pipelines and skeletal animation.
+description: Rig, animate, and integrate 3D heroes, enemies, and VRM anime avatars in Three.js and native engines using Mesh2Motion (170+ CC0 animations, GLB rigging/retargeting) and @pixiv/three-vrm (v3.7+ VRM 0.x/1.0 avatars with spring bones, expressions, lookAt, MToon). Adds UniRig for automatic rigging of unusual bodies and Kimodo for motion from text, both for NVIDIA GPUs. Covers SkeletonUtils.clone for instanced characters, AnimationMixer crossfades, root-motion vs in-place locomotion, held prop sockets, and security notes for untrusted GLB/VRM inputs. Use for 3D character pipelines and skeletal animation.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
-  repos: Mesh2Motion/mesh2motion-app, pixiv/three-vrm, htdt/godogen
+  version: "1.1.0"
+  repos: Mesh2Motion/mesh2motion-app, pixiv/three-vrm, VAST-AI-Research/UniRig, nv-tlabs/kimodo, htdt/godogen
 ---
 
 # 3D Characters & Animation: Mesh2Motion + `three-vrm`
@@ -61,3 +61,12 @@ Read `references/vrm-and-mesh2motion.md` for `AnimationMixer` state machines, VR
 - **Smooth state transitions:** Crossfade (`next.reset().fadeIn(0.15).play(); prev.fadeOut(0.15)`) instead of snapping clips abruptly; use `THREE.LoopOnce` + `clampWhenFinished = true` for attacks, dodges, and death clips.
 - **Held weapons / props:** Attach props to the rig's right-hand bone (`vrm.humanoid.getNormalizedBoneNode("rightHand")` or `skeleton.getBoneByName(...)`) rather than manually chasing world coordinates each frame.
 - **Inspect motion, not just stills:** Capture an unpaused short sequence covering idle → run → turn → action to catch foot sliding, inverted facing, or collapsed limbs.
+
+## 4. When the Libraries Above Are Not Enough (NVIDIA GPU Only)
+
+| Need | Tool | Needs | Before use |
+| --- | --- | --- | --- |
+| A skeleton for a body no preset fits | [VAST-AI-Research/UniRig](https://github.com/VAST-AI-Research/UniRig) | 8 GB of GPU memory, Python 3.11, Linux | Trusted files with plain names only: its scripts run file names as commands |
+| A movement that is not in the 170+ clips | [nv-tlabs/kimodo](https://github.com/nv-tlabs/kimodo) | 17 GB of GPU memory, or 3 GB with the text model on the CPU | Show the user NVIDIA's model licence. One of its models is for research only |
+
+Try Mesh2Motion first; it runs in the browser, on any computer. Run `game-director/scripts/check_stack.mjs unirig kimodo` before downloading either tool, then read `references/unirig-and-kimodo.md`.
