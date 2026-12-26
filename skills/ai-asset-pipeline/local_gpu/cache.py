@@ -14,6 +14,42 @@ def stable_hash(obj: Any) -> str:
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
+def file_content_id(path: str | None) -> dict[str, Any] | None:
+    """Identity of an input file: path + size + short content hash (or missing)."""
+    if not path:
+        return None
+    p = Path(path)
+    if not p.is_file():
+        return {"path": str(path), "missing": True}
+    data = p.read_bytes()
+    return {
+        "path": str(p.resolve()),
+        "size": len(data),
+        "sha256_16": hashlib.sha256(data).hexdigest()[:16],
+    }
+
+
+def pin_fingerprint(pins: dict[str, Any] | None) -> dict[str, Any]:
+    """Compact upstream identity so pin bumps invalidate cache."""
+    if not pins:
+        return {}
+    tools: dict[str, Any] = {}
+    for section in ("tools", "models", "nvidia_deps", "trellis_extensions"):
+        block = pins.get(section)
+        if not isinstance(block, dict):
+            continue
+        for name, meta in block.items():
+            if isinstance(meta, dict):
+                tools[f"{section}.{name}"] = meta.get("commit") or meta.get("revision") or meta.get("sha")
+            else:
+                tools[f"{section}.{name}"] = meta
+    return {
+        "review_date": pins.get("review_date"),
+        "hf_client": (pins.get("hf_client") or {}).get("huggingface_hub"),
+        "tools": tools,
+    }
+
+
 class StageCache:
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
@@ -27,7 +63,11 @@ class StageCache:
         self.index_path.write_text(json.dumps(self._index, indent=2), encoding="utf-8")
 
     def key(self, batch_id: str, item_id: str, stage: str, inputs: dict[str, Any]) -> str:
+        """Legacy helper — prefer `fingerprint_key` for production runs."""
         return stable_hash({"batch": batch_id, "item": item_id, "stage": stage, "in": inputs})
+
+    def fingerprint_key(self, fingerprint: dict[str, Any]) -> str:
+        return stable_hash(fingerprint)
 
     def get(self, cache_key: str) -> Path | None:
         entry = self._index.get(cache_key)

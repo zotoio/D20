@@ -13,8 +13,16 @@ const GAME_PACKAGES = [
   "jolt-physics",
   "three.quarks",
   "@pixiv/three-vrm",
+  "postprocessing",
+  "weedsjs",
+  "procedural-terrains",
+  "@takram/three-atmosphere",
+  "pixelfx",
+  "@mediapipe/tasks-vision",
   "yuka",
   "tone",
+  "jsfxr",
+  "kokoro-js",
   "colyseus",
   "@colyseus/sdk",
   "@tauri-apps/api",
@@ -69,6 +77,7 @@ function detectWorkspace(cwd) {
   }
 
   if (existsSync(path.join(cwd, "project.godot"))) engines.push("Godot 4");
+  if (existsSync(path.join(cwd, "ProjectSettings", "ProjectVersion.txt"))) engines.push("Unity");
 
   const cargoPath = path.join(cwd, "Cargo.toml");
   if (existsSync(cargoPath)) {

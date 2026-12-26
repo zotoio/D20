@@ -24,7 +24,7 @@ class PostprocessAdapter:
         max_tris = int(
             ctx.budgets.get("character_max_tris" if tri_kind == "character" else "prop_max_tris", 30000)
         )
-        if kind in {"voice", "sfx", "music", "concept"}:
+        if kind in {"voice", "sfx", "music", "concept", "texture"}:
             art = inputs.get("artifact") or inputs.get("image") or inputs.get("audio")
             if art and Path(art).is_file():
                 return StageOutput(ok=True, artifact=Path(art), skipped=True, skip_reason="non_mesh_kind")

@@ -31,4 +31,8 @@ body,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  font-size: clamp(18px, 2.4vmin, 28px);
+  font-weight: 600;
+  white-space: pre;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
 }

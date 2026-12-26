@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import json
 import shutil
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
 from .adapters.base import AdapterContext, StageOutput, get_adapter
-from .cache import StageCache
+from .cache import StageCache, file_content_id, pin_fingerprint
 from .gpu_lock import gpu_lock
 from .manifest import load_manifest
 from .telemetry import TelemetryLog
 from .validators import merge_issues, validation_report, validate_wav_loudness
+
+NON_MESH_KINDS = frozenset({"voice", "sfx", "music", "concept", "texture"})
 
 
 def load_pins(skill_dir: Path) -> dict[str, Any]:
@@ -33,11 +37,20 @@ def apply_output(state: dict[str, Any], stage: str, out: StageOutput) -> None:
     if not out.artifact:
         return
     art = out.artifact
+    suffix = Path(art).suffix.lower()
     if stage in {"concept_art", "texture_refine"}:
         state["image"] = str(art)
         state["artifact"] = str(art)
-    elif stage in {"image_to_3d", "rig", "motion", "postprocess"}:
+    elif stage in {"image_to_3d", "rig", "motion"}:
         state["glb"] = str(art)
+        state["artifact"] = str(art)
+    elif stage == "postprocess":
+        if suffix in {".glb", ".gltf"}:
+            state["glb"] = str(art)
+        elif suffix in {".png", ".jpg", ".jpeg", ".webp"}:
+            state["image"] = str(art)
+        elif suffix in {".wav", ".mp3", ".ogg", ".flac"}:
+            state["audio"] = str(art)
         state["artifact"] = str(art)
     elif stage in {"voice", "sfx", "music"}:
         state["audio"] = str(art)
@@ -46,42 +59,180 @@ def apply_output(state: dict[str, Any], stage: str, out: StageOutput) -> None:
         state["artifact"] = str(art)
 
 
-def build_contact_sheet(paths: list[Path], out_png: Path) -> None:
-    """stdlib-only grid contact sheet for one visual review pass."""
-    import struct
-    import zlib
+def _png_chunk(tag: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
 
-    imgs: list[tuple[bytes, int, int]] = []
+
+def _decode_png_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
+    """Decode 8-bit non-interlaced RGB/RGBA PNG into RGBA bytes (stdlib only)."""
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos = 8
+    width = height = None
+    bit_depth = color_type = None
+    idat = bytearray()
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        tag = data[pos + 4 : pos + 8]
+        payload = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if tag == b"IHDR" and len(payload) >= 13:
+            width, height, bit_depth, color_type, _comp, _filt, interlace = struct.unpack(">IIBBBBB", payload[:13])
+            if interlace != 0 or bit_depth != 8 or color_type not in {2, 6}:
+                return None
+        elif tag == b"IDAT":
+            idat.extend(payload)
+        elif tag == b"IEND":
+            break
+    if width is None or height is None or color_type is None:
+        return None
+    try:
+        raw = zlib.decompress(bytes(idat))
+    except zlib.error:
+        return None
+
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    expected = (stride + 1) * height
+    if len(raw) < expected:
+        return None
+
+    rows: list[bytearray] = []
+    offset = 0
+    prev = bytearray(stride)
+    for _ in range(height):
+        filt = raw[offset]
+        offset += 1
+        row = bytearray(raw[offset : offset + stride])
+        offset += stride
+        if filt == 1:  # Sub
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + left) & 0xFF
+        elif filt == 2:  # Up
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif filt == 3:  # Average
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((left + prev[i]) // 2)) & 0xFF
+        elif filt == 4:  # Paeth
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        elif filt != 0:
+            return None
+        rows.append(row)
+        prev = row
+
+    rgba = bytearray(width * height * 4)
+    for y, row in enumerate(rows):
+        for x in range(width):
+            src = x * bpp
+            dst = (y * width + x) * 4
+            rgba[dst] = row[src]
+            rgba[dst + 1] = row[src + 1]
+            rgba[dst + 2] = row[src + 2]
+            rgba[dst + 3] = row[src + 3] if bpp == 4 else 255
+    return width, height, rgba
+
+
+def build_contact_sheet(paths: list[Path], out_png: Path) -> None:
+    """stdlib-only grid contact sheet that composites source PNG pixels."""
+    decoded: list[tuple[int, int, bytearray]] = []
     for p in paths:
         if p.suffix.lower() != ".png" or not p.is_file():
             continue
-        data = p.read_bytes()
-        if data[:8] != b"\x89PNG\r\n\x1a\n":
-            continue
-        w = struct.unpack(">I", data[16:20])[0]
-        h = struct.unpack(">I", data[20:24])[0]
-        imgs.append((data, w, h))
-    if not imgs:
-        out_png.write_bytes(paths[0].read_bytes() if paths and paths[0].is_file() else b"")
+        img = _decode_png_rgba(p.read_bytes())
+        if img:
+            decoded.append(img)
+    if not decoded:
+        # Preserve a usable artifact when sources are non-PNG / undecodable.
+        if paths and paths[0].is_file():
+            out_png.write_bytes(paths[0].read_bytes())
+        else:
+            out_png.write_bytes(b"")
         return
 
     cell = 256
-    cols = min(4, len(imgs))
-    rows = (len(imgs) + cols - 1) // cols
+    cols = min(4, len(decoded))
+    rows = (len(decoded) + cols - 1) // cols
     out_w, out_h = cols * cell, rows * cell
-    raw = bytearray()
+    canvas = bytearray()
     for y in range(out_h):
-        raw.append(0)
+        canvas.append(0)  # filter None
         for x in range(out_w):
-            raw.extend((40, 40, 40, 255))
+            canvas.extend((40, 40, 40, 255))
 
-    def chunk(tag: bytes, payload: bytes) -> bytes:
-        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
-        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+    def put_pixel(x: int, y: int, r: int, g: int, b: int, a: int) -> None:
+        if x < 0 or y < 0 or x >= out_w or y >= out_h:
+            return
+        # row filter byte + RGBA
+        idx = y * (1 + out_w * 4) + 1 + x * 4
+        if a >= 128:
+            canvas[idx : idx + 4] = bytes((r, g, b, 255))
+
+    for i, (w, h, rgba) in enumerate(decoded):
+        col = i % cols
+        row = i // cols
+        ox, oy = col * cell, row * cell
+        for cy in range(cell):
+            sy = min(h - 1, (cy * h) // cell) if h else 0
+            for cx in range(cell):
+                sx = min(w - 1, (cx * w) // cell) if w else 0
+                src = (sy * w + sx) * 4
+                put_pixel(ox + cx, oy + cy, rgba[src], rgba[src + 1], rgba[src + 2], rgba[src + 3])
 
     ihdr = struct.pack(">IIBBBBB", out_w, out_h, 8, 6, 0, 0, 0)
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b"")
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(bytes(canvas), 9))
+        + _png_chunk(b"IEND", b"")
+    )
     out_png.write_bytes(png)
+
+
+def stage_cache_fingerprint(
+    *,
+    batch_id: str,
+    item: dict[str, Any],
+    stage: str,
+    inputs: dict[str, Any],
+    manifest: dict[str, Any],
+    pins: dict[str, Any],
+    mock: bool,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """Full cache identity: settings, mode, pins, and input content hashes."""
+    return {
+        "batch": batch_id,
+        "item": item["id"],
+        "kind": item.get("kind"),
+        "stage": stage,
+        "mock": bool(mock),
+        "dry_run": bool(dry_run),
+        "seed": manifest.get("seed"),
+        "quality_preset": manifest.get("quality_preset"),
+        "platforms": manifest.get("platforms"),
+        "prompts": item.get("prompts") or {},
+        "scale_meters": item.get("scale_meters"),
+        "stages": item.get("_stages") or item.get("stages"),
+        "preferences": manifest.get("preferences") or {},
+        "budgets": manifest.get("budgets") or {},
+        "studio": {
+            k: (manifest.get("studio") or {}).get(k)
+            for k in ("blender_binary", "visible_blender", "image_to_3d_backend")
+        },
+        "pins": pin_fingerprint(pins),
+        "inputs": {k: file_content_id(v if isinstance(v, str) else None) for k, v in inputs.items()},
+    }
 
 
 def run_batch(
@@ -118,7 +269,18 @@ def run_batch(
         for stage in item["_stages"]:
             adapter = get_adapter(stage)
             inputs = stage_inputs(stage, state)
-            cache_key = cache.key(batch_id, item["id"], stage, inputs)
+            cache_key = cache.fingerprint_key(
+                stage_cache_fingerprint(
+                    batch_id=batch_id,
+                    item=item,
+                    stage=stage,
+                    inputs=inputs,
+                    manifest=manifest,
+                    pins=pins,
+                    mock=mock,
+                    dry_run=dry_run,
+                )
+            )
 
             cached = cache.get(cache_key)
             if cached and not dry_run:
@@ -127,7 +289,7 @@ def run_batch(
                 stages_run.append({"stage": stage, "skipped": True, "reason": "cache_hit", "artifact": str(cached)})
                 continue
 
-            needs_gpu = stage not in {"postprocess"} or item["kind"] not in {"voice", "sfx", "music", "concept"}
+            needs_gpu = stage != "postprocess" or item["kind"] not in NON_MESH_KINDS
             ctx = AdapterContext(
                 project_root=project_root,
                 work_dir=item_dir,
@@ -168,7 +330,7 @@ def run_batch(
                 telemetry.record("item_aborted", item=item["id"], stage=stage, issues=out.issues)
                 break
             if out.artifact and not out.skipped and not dry_run:
-                cache.put(cache_key, out.artifact, out.meta)
+                cache.put(cache_key, out.artifact, {**(out.meta or {}), "mock": mock})
             apply_output(state, stage, out)
             if out.artifact and str(out.artifact).endswith(".png"):
                 contact_images.append(Path(out.artifact))

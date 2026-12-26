@@ -118,7 +118,9 @@ async function runCapture(browser, baseUrl, entry, defaults) {
         if (typeof hooks.step === "function") hooks.step(5);
       }
 
-      const canvas = document.querySelector("canvas");
+      // The biggest one: a minimap or graph canvas can come first in the page.
+      const area = (c) => c.clientWidth * c.clientHeight;
+      const canvas = [...document.querySelectorAll("canvas")].sort((a, b) => area(b) - area(a))[0];
       let canvasSize = null;
       let glRenderer = null;
       let pixelStats = null;
@@ -300,7 +302,8 @@ async function main() {
 
   const browser = await chromium.launch({
     headless: true,
-    args: ["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-webgl", "--ignore-gpu-blocklist"],
+    // Uses the real GPU, and software when there is none. Terrain and cloud shaders crash or come out blank in software.
+    args: ["--enable-gpu", "--ignore-gpu-blocklist"],
   });
 
   let allPassed = true;

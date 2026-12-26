@@ -1,11 +1,11 @@
 ---
 name: characters-and-animation
-description: Rig, animate, and integrate 3D heroes, enemies, and VRM anime avatars in Three.js and native engines using Mesh2Motion (170+ CC0 animations, GLB rigging/retargeting) and @pixiv/three-vrm (v3.7+ VRM 0.x/1.0 avatars with spring bones, expressions, lookAt, MToon). Covers SkeletonUtils.clone for instanced characters, AnimationMixer crossfades, root-motion vs in-place locomotion, held prop sockets, and security notes for untrusted GLB/VRM inputs. Use for 3D character pipelines and skeletal animation.
+description: Rig, animate, and integrate 2D and 3D heroes, enemies, and VRM anime avatars in Three.js, Phaser, and native engines using Mesh2Motion (170+ CC0 3D animations), @pixiv/three-vrm (v3.7+ VRM avatars with spring bones & expressions), Rigby2D (2D skeletal animation across 9 runtimes with Kokoro audio lip-sync & sandboxed MCP), UniRig (auto-rigging unusual 3D creatures), Kimodo (text-to-motion), and HY-Motion-1.0 (strictly license-gated text-to-motion). Covers SkeletonUtils.clone, AnimationMixer crossfades, root-motion vs in-place locomotion, held prop sockets, and license/security guardrails. Use for 2D or 3D character pipelines, lip-sync, and skeletal animation.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
-  repos: Mesh2Motion/mesh2motion-app, pixiv/three-vrm, htdt/godogen
+  version: "1.1.0"
+  repos: Mesh2Motion/mesh2motion-app, pixiv/three-vrm, jaisurya-dev-art/rigby2d, VAST-AI-Research/UniRig, nv-tlabs/kimodo, Tencent-Hunyuan/HY-Motion-1.0, htdt/godogen
 ---
 
 # 3D Characters & Animation: Mesh2Motion + `three-vrm`
@@ -61,3 +61,20 @@ Read `references/vrm-and-mesh2motion.md` for `AnimationMixer` state machines, VR
 - **Smooth state transitions:** Crossfade (`next.reset().fadeIn(0.15).play(); prev.fadeOut(0.15)`) instead of snapping clips abruptly; use `THREE.LoopOnce` + `clampWhenFinished = true` for attacks, dodges, and death clips.
 - **Held weapons / props:** Attach props to the rig's right-hand bone (`vrm.humanoid.getNormalizedBoneNode("rightHand")` or `skeleton.getBoneByName(...)`) rather than manually chasing world coordinates each frame.
 - **Inspect motion, not just stills:** Capture an unpaused short sequence covering idle → run → turn → action to catch foot sliding, inverted facing, or collapsed limbs.
+
+## 4. 2D Skeletal Animation & Audio Lip-Sync (`jaisurya-dev-art/rigby2d`)
+
+For 2D games (Phaser 4, PixiJS 8, Godot 4, Unity, Defold, Cocos, Ren'Py, JS, Rust), use **Rigby2D** (MIT OR Apache-2.0 code & runtimes) for bone/mesh deformation, IK, physics constraints, and frame-accurate **audio viseme lip-sync** paired with `Kokoro-82M` WAVs from `audio-and-music`:
+- Scope its stdio MCP server tightly: `rigby2d-mcp --root /abs/path/to/game/assets/rigs` (`run_script` runs inside Pyodide WASM).
+- **Never ship demo characters** (NILA, Rigbytron, Mammoth) — they carry a proprietary non-commercial Demo Content License.
+- Read `references/rigby2d-and-hymotion.md` for lip-sync handoff and Vite `>= 8.3.7` source-build notes.
+
+## 5. When the Libraries Above Are Not Enough (NVIDIA GPU Only)
+
+| Need | Tool | Needs | Before use |
+| --- | --- | --- | --- |
+| A skeleton for a body no preset fits | [VAST-AI-Research/UniRig](https://github.com/VAST-AI-Research/UniRig) | 8 GB of GPU memory, Python 3.11, Linux | Trusted files with plain names only: its scripts run file names as commands |
+| A movement that is not in the 170+ clips (global release) | [nv-tlabs/kimodo](https://github.com/nv-tlabs/kimodo) | 17 GB of GPU memory, or 3 GB with the text model on the CPU | Show the user NVIDIA's model licence. `Kimodo-SMPLX-RP-v1` is for research only |
+| High-detail humanoid text-to-motion (**non-EU/UK/KR only!**) | [Tencent-Hunyuan/HY-Motion-1.0](https://github.com/Tencent-Hunyuan/HY-Motion-1.0) | 26 GB VRAM (24 GB for `-Lite`, fits `zoto` RTX 4090), Linux | **STRICT LICENSE GATE:** Tencent Community License **prohibits model & Outputs in EU, UK, and South Korea** + 1M MAU cap; inference uses `torch.load(..., weights_only=False)` (official checkpoints only) |
+
+Try Mesh2Motion (3D) or Rigby2D (2D) first; neither needs an NVIDIA GPU. Run `game-director/scripts/check_stack.mjs unirig kimodo hy-motion --commercial` before downloading any model, then read `references/unirig-and-kimodo.md` and `references/rigby2d-and-hymotion.md`.

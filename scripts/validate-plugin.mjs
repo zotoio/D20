@@ -3,12 +3,14 @@
  * Validates the Open Game Studio plugin against:
  * 1. Agent Plugins Specification v1.1.0 (plugin.json, hooks.json, assets/, path containment)
  * 2. Agent Skills Specification (skills/<name>/SKILL.md frontmatter, naming, references, zero vendor lock-in)
- * 3. Security hygiene (zero embedded credentials, zero hidden Unicode bidi/zero-width chars, no Claude-only directives)
+ * 3. The library catalog (schema, and agreement with the notices, security review, skills and docs)
+ * 4. Security hygiene (zero embedded credentials, zero hidden Unicode bidi/zero-width chars, no Claude-only directives)
  */
 
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateSchema } from "./lib/mini-schema.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = realpathSync(path.resolve(__dirname, ".."));
@@ -311,12 +313,86 @@ function validateMcpJson() {
   console.log("Validated root mcp.json for MCP discovery.");
 }
 
+function markdownUnder(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".md"))
+    .map((e) => path.join(e.parentPath ?? e.path, e.name));
+}
+
+function validateCrossSkillPaths() {
+  const skillsDir = path.join(ROOT, "skills");
+  for (const file of markdownUnder(skillsDir)) {
+    for (const [, ref] of readFileSync(file, "utf8").matchAll(/\b([a-z0-9-]+\/(?:references|scripts|assets)\/[A-Za-z0-9._/-]*[A-Za-z0-9])/g)) {
+      const skill = ref.split("/")[0];
+      if (skill === "this-skill-dir" || !existsSync(path.join(skillsDir, skill))) continue;
+      if (!existsSync(path.join(skillsDir, ref))) fail(`${path.relative(ROOT, file)} references missing path: skills/${ref}`);
+    }
+  }
+}
+
+function validateCatalog() {
+  const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
+  const dir = "skills/game-director/references";
+  let catalog;
+  let schema;
+  try {
+    catalog = JSON.parse(read(`${dir}/library-catalog.json`));
+    schema = JSON.parse(read(`${dir}/library-catalog.schema.json`));
+  } catch (err) {
+    fail(`library catalog could not be read: ${err.message}`);
+    return;
+  }
+  const problems = validateSchema(catalog, schema);
+  for (const p of problems) fail(`library-catalog.json ${p}`);
+  if (problems.length > 0) return;
+
+  const { libraries } = catalog;
+  const version = JSON.parse(read("plugin.json")).version;
+  if (JSON.parse(read("package.json")).version !== version) fail("package.json and plugin.json versions differ");
+  const skills = readdirSync(path.join(ROOT, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  const notices = read("THIRD_PARTY_NOTICES.md");
+  const review = read("SECURITY-REVIEW.md");
+
+  for (const key of ["id", "repo"]) {
+    const values = libraries.map((l) => l[key].toLowerCase());
+    for (const v of new Set(values.filter((x, i) => values.indexOf(x) !== i))) fail(`library-catalog.json repeats ${key} ${v}`);
+  }
+  for (const lib of libraries) {
+    if (!notices.includes(`\`${lib.repo}\``) || !notices.includes(lib.commit)) fail(`THIRD_PARTY_NOTICES.md is missing ${lib.repo} at ${lib.commit}`);
+    if (!review.includes(lib.repo) || !review.includes(lib.commit)) fail(`SECURITY-REVIEW.md is missing ${lib.repo} at ${lib.commit}`);
+    if (lib.kind === "model" && !lib.license.weights) fail(`library-catalog.json ${lib.id} is a model without a weights licence`);
+    if (lib.commercial.status === "check" && !lib.commercial.note) fail(`library-catalog.json ${lib.id} needs a commercial note`);
+    if (!skills.includes(lib.skill)) {
+      fail(`library-catalog.json ${lib.id} points at missing skill ${lib.skill}`);
+      continue;
+    }
+    const names = [lib.repo.split("/")[1], lib.package?.name].filter(Boolean).map((n) => n.toLowerCase());
+    const text = markdownUnder(path.join(ROOT, "skills", lib.skill)).map((f) => readFileSync(f, "utf8")).join("\n").toLowerCase();
+    if (!names.some((n) => text.includes(n))) fail(`skills/${lib.skill} never mentions ${lib.repo}`);
+  }
+
+  const claims = {
+    "README.md": `All ${libraries.length} Repositories → ${skills.length} Cohesive Skills`,
+    "AGENTS.md": `${libraries.length} open-source`,
+    "THIRD_PARTY_NOTICES.md": `${libraries.length} upstream`,
+  };
+  for (const [file, claim] of Object.entries(claims)) if (!read(file).includes(claim)) fail(`${file} should say "${claim}"`);
+  for (const skill of skills) {
+    for (const file of ["README.md", "AGENTS.md"]) if (!read(file).includes(skill)) fail(`${file} does not list skill ${skill}`);
+    const skillVersion = parseSimpleFrontmatter(read(`skills/${skill}/SKILL.md`))?.meta.metadata?.version;
+    if (skillVersion !== version) fail(`skills/${skill}/SKILL.md is version ${skillVersion}, expected ${version}`);
+  }
+  console.log(`Validated ${libraries.length} catalog entries against the schema, notices, security review and skills.`);
+}
+
 checkContainment(ROOT);
 validateManifest();
 validateMcpJson();
 validateRootAssets();
 validateHooks();
 validateSkills();
+validateCrossSkillPaths();
+validateCatalog();
 
 for (const w of warnings) console.warn(`WARN  ${w}`);
 for (const e of errors) console.error(`FAIL  ${e}`);

@@ -1,16 +1,16 @@
 {
   "name": "open-game-studio-plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Validation and test harness for the Open Game Studio Agent Plugin (v1.1.0).",
   "scripts": {
     "validate": "node scripts/validate-plugin.mjs",
     "test:hooks": "node --test scripts/test-hooks.mjs",
-    "test:scripts": "python3 -m unittest discover -s scripts/tests -p 'test_*.py'",
+    "test:scripts": "python3 -m unittest discover -s scripts/tests -p 'test_*.py' && node --test scripts/test-tools.mjs",
     "test:local-gpu": "python3 -m unittest scripts/tests/test_local_gpu_handoff_mcp.py",
-    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts && pnpm run test:local-gpu && pnpm run test:upstream",
-    "test:upstream": "python3 -m unittest scripts/tests/test_upstream_interfaces.py"
+    "test:upstream": "python3 -m unittest scripts/tests/test_upstream_interfaces.py",
+    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts"
   },
   "engines": {
     "node": ">=20.0.0"
