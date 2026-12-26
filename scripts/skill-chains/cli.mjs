@@ -74,12 +74,21 @@ async function main() {
   if (cmd === "run") {
     const chainId = arg("--chain", "game-production");
     const mem = memoryPath ? loadMemory(memoryPath) : defaultMemory();
+    const capturePath = arg("--capture", "");
+    let images;
+    if (capturePath) {
+      const { readFileSync } = await import("node:fs");
+      const data_base64 = readFileSync(capturePath).toString("base64");
+      const format = capturePath.toLowerCase().endsWith(".jpg") || capturePath.toLowerCase().endsWith(".jpeg") ? "jpeg" : "png";
+      images = [{ name: "capture", format, data_base64 }];
+    }
     const run = await runSkillChain({
       chain: chainId,
       seed: mem.graphSeed || seed,
       memory: mem,
       jevMode: has("--live") ? "live" : "fixture",
-      includeImages: has("--images"),
+      includeImages: Boolean(images) || has("--images"),
+      images,
       intent: {
         text: arg("--intent", "make a distinctive roguelite with adaptive audio"),
         innovation: arg("--innovation", "musical engines that become the soundtrack"),

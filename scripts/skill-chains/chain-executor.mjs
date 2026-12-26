@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createBranchingGraph } from "./branching-graph.mjs";
-import { createJevClient, estimateRequestTokens } from "./jev-client.mjs";
+import { attachImageAssets, createJevClient, estimateRequestTokens } from "./jev-client.mjs";
 import {
   decideFromBox,
   decideFromChoice,
@@ -56,6 +56,7 @@ export function loadChain(chainIdOrPath) {
  * @param {object} [opts.jev]
  * @param {Function} [opts.generateFeed]
  * @param {boolean} [opts.includeImages]
+ * @param {Array<{ name?: string, format: "png"|"jpg"|"jpeg", data_base64: string }>} [opts.images]
  */
 export async function runSkillChain(opts) {
   const chain = typeof opts.chain === "string" ? loadChain(opts.chain) : opts.chain;
@@ -133,9 +134,22 @@ export async function runSkillChain(opts) {
     }
 
     if (step.type === "jev") {
-      if (step.requiresImages && !opts.includeImages && step.optional) {
-        run.steps.push({ id: step.id, type: step.type, status: "skipped_no_images" });
-        continue;
+      const captureImages = resolveCaptureImages(opts, intent);
+      if (step.requiresImages) {
+        const hasCapture = captureImages.length > 0;
+        if (!hasCapture) {
+          if (step.optional || !opts.includeImages) {
+            run.steps.push({ id: step.id, type: step.type, status: "skipped_no_images" });
+            continue;
+          }
+          run.steps.push({
+            id: step.id,
+            type: step.type,
+            status: "rejected_missing_capture",
+            note: "visual QA requires an attached capture image (opts.images or intent.capture)",
+          });
+          continue;
+        }
       }
 
       const route = routeModel({
@@ -156,6 +170,12 @@ export async function runSkillChain(opts) {
         step,
         { generate: opts.generateFeed, model: intent.feedModel },
       );
+
+      if (step.requiresImages && captureImages.length) {
+        const attached = attachImageAssets(feed.state, captureImages);
+        feed.state = attached.state;
+        feed.assets = { ...(feed.assets || {}), ...attached.assets };
+      }
 
       feed.state = compressState(feed.state, optimizer);
 
@@ -213,8 +233,11 @@ export async function runSkillChain(opts) {
               noveltySteer: true,
               noveltyPressure: 0.75,
             });
-            // Prefer explicit Jev choice when it is a neighbor; else entropy step.
-            const neighborIds = new Set(graph.neighbors(nodeId).map((e) => e.to));
+            // Prefer explicit Jev choice when it is a positive-weight neighbor; else entropy step.
+            // Zero-weight (suppressed) edges must not be accepted — same constraint as graph.step().
+            const neighborIds = new Set(
+              graph.neighbors(nodeId).filter((e) => e.weight > 0).map((e) => e.to),
+            );
             nodeId = neighborIds.has(nextId) ? nextId : walked.to;
             run.nodeId = nodeId;
             run.node = graph.nodeLabel(nodeId);
@@ -223,17 +246,7 @@ export async function runSkillChain(opts) {
       }
 
       const reuse = deriveReuseSignals(response.answers, { preferredReviewModel: intent.reviewModel });
-      lastReuse = {
-        ...reuse,
-        escalateQualitativeReview:
-          Boolean(reuse.escalateQualitativeReview) || Boolean(lastReuse?.escalateQualitativeReview),
-        qualitySafeguards: [
-          ...(reuse.qualitySafeguards || []),
-          ...((lastReuse && lastReuse.qualitySafeguards) || []).filter(
-            (s) => !(reuse.qualitySafeguards || []).includes(s),
-          ),
-        ],
-      };
+      lastReuse = mergeReuseSignals(lastReuse, reuse);
       run.reuse = lastReuse;
 
       optimizer = recordFeedback(optimizer, {
@@ -280,6 +293,46 @@ export async function runSkillChain(opts) {
   run.optimizer = optimizer;
 
   return run;
+}
+
+/**
+ * Accumulate reuse / escalation across steps so a later Box or Score cannot
+ * cancel an unresolved qualitative-review request.
+ */
+export function mergeReuseSignals(prev, next) {
+  const a = prev || {};
+  const b = next || {};
+  const escalate = Boolean(a.escalateQualitativeReview) || Boolean(b.escalateQualitativeReview);
+  const safeguards = [
+    ...(b.qualitySafeguards || []),
+    ...(a.qualitySafeguards || []).filter((s) => !(b.qualitySafeguards || []).includes(s)),
+  ];
+  return {
+    ...a,
+    ...b,
+    escalateQualitativeReview: escalate,
+    qualitySafeguards: safeguards,
+    reviewRoute: escalate ? b.reviewRoute || a.reviewRoute : b.reviewRoute || a.reviewRoute,
+    softPruneDownstream: Boolean(a.softPruneDownstream) || Boolean(b.softPruneDownstream),
+  };
+}
+
+function resolveCaptureImages(opts, intent) {
+  const fromOpts = Array.isArray(opts.images) ? opts.images : [];
+  const fromIntent = intent.capture
+    ? [
+        {
+          name: "capture",
+          format: intent.capture.format || "png",
+          data_base64: intent.capture.data_base64 || intent.capture.base64,
+        },
+      ].filter((img) => typeof img.data_base64 === "string" && img.data_base64.length > 0)
+    : [];
+  return [...fromOpts, ...fromIntent].map((img) => ({
+    name: img.name || "capture",
+    format: img.format || "png",
+    data_base64: img.data_base64,
+  }));
 }
 
 function runDeterministicStep(step, ctx) {

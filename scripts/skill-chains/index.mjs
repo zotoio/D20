@@ -21,7 +21,7 @@ export { generateJevFeed } from "./llm-feed.mjs";
 export { emptyOptimizerMemory, recordFeedback, compressState } from "./token-optimizer.mjs";
 export { deriveReuseSignals } from "./rubric-reuse.mjs";
 export { loadMemory, saveMemory, defaultMemory } from "./memory-store.mjs";
-export { loadChain, runSkillChain, CHAINS_DIR } from "./chain-executor.mjs";
+export { loadChain, runSkillChain, mergeReuseSignals, CHAINS_DIR } from "./chain-executor.mjs";
 export {
   assessNoveltyRisk,
   biasEdgesForNovelty,

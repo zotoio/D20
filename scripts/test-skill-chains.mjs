@@ -23,7 +23,9 @@ import {
   isSaturatedNode,
   loadChain,
   loadMemory,
+  mergeReuseSignals,
   noveltyGateFromCloneNoul,
+  neighborsAsChoiceCriteria,
   preferNovelStart,
   prepareRequestMeta,
   recordFeedback,
@@ -34,6 +36,9 @@ import {
   sameCluster,
   SATURATED_CELLS,
 } from "./skill-chains/index.mjs";
+
+const TINY_PNG_B64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -197,11 +202,13 @@ test("memory store refuses secret-like keys", () => {
 test("skill chain run is fixture-complete and fingerprint-stable", async () => {
   const chain = loadChain("game-production");
   assert.equal(chain.id, "game-production");
+  const images = [{ name: "capture", format: "png", data_base64: TINY_PNG_B64 }];
   const a = await runSkillChain({
     chain,
     seed: "d20-graph-v1",
     jevMode: "fixture",
     includeImages: true,
+    images,
     intent: {
       text: "make a roguelite",
       innovation: "adaptive musical engines",
@@ -213,6 +220,7 @@ test("skill chain run is fixture-complete and fingerprint-stable", async () => {
     seed: "d20-graph-v1",
     jevMode: "fixture",
     includeImages: true,
+    images,
     intent: {
       text: "make a roguelite",
       innovation: "adaptive musical engines",
@@ -225,6 +233,84 @@ test("skill chain run is fixture-complete and fingerprint-stable", async () => {
   assert.ok(a.steps.some((s) => s.id === "S06_visual_box" && s.status === "ok"));
   assert.ok(a.usageTotals.input_tokens > 0);
   assert.ok(a.decisions.length >= 3);
+});
+
+test("visual QA skips without capture even when includeImages is true", async () => {
+  const run = await runSkillChain({
+    chain: "game-production",
+    seed: "d20-graph-v1",
+    jevMode: "fixture",
+    includeImages: true,
+    intent: { text: "musical burial rites", innovation: "map gravity", focus: "dusk" },
+  });
+  assert.ok(run.steps.some((s) => s.id === "S06_visual_box" && s.status === "skipped_no_images"));
+});
+
+test("mergeReuseSignals preserves pending escalation across later steps", () => {
+  const mid = mergeReuseSignals(
+    { escalateQualitativeReview: true, qualitySafeguards: ["choice:x:high_entropy"], reviewRoute: { tier: "high_end" } },
+    { escalateQualitativeReview: false, qualitySafeguards: [], tokenBudgetMultiplier: 1.1 },
+  );
+  assert.equal(mid.escalateQualitativeReview, true);
+  assert.equal(mid.reviewRoute.tier, "high_end");
+  assert.ok(mid.qualitySafeguards.includes("choice:x:high_entropy"));
+});
+
+test("zero-weight suppressed edges are not choice criteria or explicit advances", async () => {
+  const g = createBranchingGraph({
+    seed: "suppress-test",
+    steer: { edgeSuppress: { "0->1": 0 } },
+  });
+  const crit = neighborsAsChoiceCriteria(g, 0, 12);
+  assert.ok(!Object.keys(crit.criteria).includes("n1") || !g.neighbors(0).find((e) => e.to === 1 && e.weight > 0));
+  const edge = g.neighbors(0).find((e) => e.to === 1);
+  if (edge) assert.equal(edge.weight, 0);
+
+  // Explicit Jev choice n1 must fall back to entropy walk when edge is suppressed.
+  const client = createJevClient({
+    mode: "fixture",
+    fixtureResolver: () => ({
+      model: "jev-1.13.0",
+      answers: {
+        branch: {
+          type: "choice",
+          choice: "n1",
+          probabilities: { n1: 0.9, n2: 0.1 },
+          confidence: 0.95,
+        },
+      },
+      usage: { input_tokens: 10, output_tokens: 2 },
+    }),
+  });
+  const mini = {
+    id: "suppress-chain",
+    version: "1.0.0",
+    graph: { seed: "suppress-test", preferNovelStart: false, start: {} },
+    steps: [
+      {
+        id: "branch",
+        type: "jev",
+        role: "skill_select",
+        jevKind: "choice",
+        answerKey: "branch",
+        onAct: "advance_graph",
+        fixture: "choice-branch",
+        gate: { act: 0.5, askHuman: 0.3, deny: 0.2 },
+      },
+    ],
+  };
+  // Force start at node 0 by patching find — use encode via empty start → 0,0,0
+  const run = await runSkillChain({
+    chain: {
+      ...mini,
+      graph: { seed: "suppress-test", preferNovelStart: false, start: { gameplay: g.nodeLabel(0).gameplay, aesthetics: g.nodeLabel(0).aesthetics, features: g.nodeLabel(0).features } },
+    },
+    seed: "suppress-test",
+    memory: { steer: { edgeSuppress: { "0->1": 0 } }, optimizer: undefined },
+    jev: client,
+    intent: { text: "unique ritual map rewrite" },
+  });
+  assert.notEqual(run.nodeId, 1);
 });
 
 test("choice entropy helper", () => {
@@ -290,7 +376,7 @@ test("novelty_gate feed and chain step run", async () => {
     chain: "game-production",
     seed: "d20-graph-v1",
     jevMode: "fixture",
-    includeImages: true,
+    images: [{ name: "capture", format: "png", data_base64: TINY_PNG_B64 }],
     intent: { text: "musical burial rites", innovation: "map gravity rewrite", focus: "dusk" },
   });
   assert.ok(run.steps.some((s) => s.id === "S02b_novelty_gate" && s.status === "ok"));

@@ -372,6 +372,7 @@ function clamp(n, lo, hi) {
 export function neighborsAsChoiceCriteria(graph, fromId, limit = 6) {
   const edges = graph
     .neighbors(fromId)
+    .filter((e) => e.weight > 0)
     .sort((x, y) => y.weight - x.weight)
     .slice(0, limit);
   /** @type {Record<string, string>} */
