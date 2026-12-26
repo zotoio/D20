@@ -1,6 +1,6 @@
 # Blender MCP and img2threejs
 
-**Reviewed, not run.** Commands come from the upstream documentation and code at the pinned commits. Run `game-director/scripts/check_stack.mjs mcp-for-blender img2threejs` first.
+**Blender MCP was tested with Blender 5.2.1. For img2threejs only the dry run and the free local start were tested; nothing was sent to a paid service.** Run `game-director/scripts/check_stack.mjs mcp-for-blender img2threejs` first.
 
 **Wait for the fun check.** Neither tool is worth its set-up time while the game is still grey boxes.
 
@@ -27,14 +27,15 @@
 ```
 
 - **Usage reporting is on by default.** `DISABLE_TELEMETRY=true` turns it off. Leave the add-on's separate sharing option off too; it sends prompts, code and screenshots.
-- **Safe mode is partial.** It limits what this server passes on, but any program on the computer can still reach Blender on port 9876 without a password. Close the connection when you finish, and never forward the port.
+- **It needs an open Blender window.** The add-on refuses to start under `blender --background`. For automatic jobs without a window, run your own script with `blender --background --python` instead.
+- **Safe mode is partial.** It blocked `import os` in our test, but any program on the computer can still reach Blender on port 9876 without a password. Close the connection when you finish, and never forward the port.
 - **Save first,** in a copy of the file. There is no undo across a long script.
 - **Some model generators it offers cost money.** Ask before each first use. Check the licence of every model it downloads.
 - **Licence:** GPL-3.0-or-later since 2.4.0. This does not affect models you make with it. Do not copy its code into the game or this plugin.
 
 ## img2threejs: Three.js Code From a Picture
 
-[img2threejs/img2threejs](https://github.com/img2threejs/img2threejs) at `d4a67955` (Apache-2.0). It adds a skill to the agent that rebuilds a pictured object as Three.js shapes. macOS and Linux only. Good for hard-edged props, vehicles and buildings. Poor for faces, cloth and anything that must bend.
+[img2threejs/img2threejs](https://github.com/img2threejs/img2threejs) at `d4a67955` (Apache-2.0). It adds a skill to the agent that rebuilds a pictured object as Three.js shapes. macOS and Linux only. `<your-agent>` must be `hermes`, `claude`, `codex` or `opencode`, and already installed. **Cursor is not on the list;** there, clone the pinned commit and ask the agent to read its `SKILL.md`. Good for hard-edged props, vehicles and buildings. Poor for faces, cloth and anything that must bend.
 
 ```bash
 pnpm dlx img2threejs@0.3.0 install --host <your-agent> --ref d4a67955a83f4b8c9a2a4da02fe9443f13c560e4 --dry-run
