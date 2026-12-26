@@ -35,6 +35,31 @@ def _run_cli(
     )
 
 
+def _gpu_env(ctx: AdapterContext, tool: str) -> dict[str, str]:
+    env: dict[str, str] = {"OGS_LOCAL_GPU_ROOT": str(ctx.install_root)}
+    tex = ctx.budgets.get("texture_max_px")
+    if tex is not None:
+        env["OGS_TEXTURE_MAX_PX"] = str(tex)
+    kind = (ctx.item.get("kind") or "character").lower()
+    tri_key = "character_max_tris" if kind == "character" else "prop_max_tris"
+    dec = ctx.budgets.get(tri_key) or ctx.budgets.get("character_max_tris")
+    if dec is not None and tool == "trellis2":
+        env["OGS_TRELLIS2_DECIMATION"] = str(dec)
+    trellis_m = ctx.install_root / "models" / "trellis2" / "TRELLIS.2-4B"
+    if trellis_m.is_dir():
+        env["OGS_TRELLIS2_MODEL"] = str(trellis_m)
+    qwen_m = ctx.install_root / "models" / "qwen3_tts" / "Qwen3-TTS-12Hz-0.6B-CustomVoice"
+    if qwen_m.is_dir():
+        env["OGS_QWEN3_MODEL"] = str(qwen_m)
+    sa_m = ctx.install_root / "models" / "stable_audio_3" / "small-sfx"
+    if sa_m.is_dir():
+        env["OGS_STABLE_AUDIO_MODEL"] = str(sa_m)
+    kim_m = ctx.install_root / "models" / "kimodo" / "Kimodo-SOMA-RP-v1.2"
+    if kim_m.is_dir():
+        env["OGS_KIMODO_MODEL"] = str(kim_m)
+    return env
+
+
 def _cli_or_mock(
     ctx: AdapterContext,
     tool: str,
@@ -61,7 +86,7 @@ def _cli_or_mock(
             meta={"install_hint": "python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py"},
         )
 
-    proc = _run_cli(ctx, [sys.executable, str(ogs_tool), tool, *args])
+    proc = _run_cli(ctx, [sys.executable, str(ogs_tool), tool, *args], env_extra=_gpu_env(ctx, tool))
     if proc.returncode != 0:
         ctx.telemetry.record(
             "stage_fail",

@@ -8,59 +8,128 @@
     "texture_max_px": 1024,
     "install_root": "~/.local/share/ogs-local-gpu"
   },
+  "runtime_python": {
+    "comfyui": "3.11",
+    "trellis2": "3.10",
+    "skintokens": "3.11",
+    "kimodo": "3.10",
+    "qwen3_tts": "3.12",
+    "stable_audio_3": "3.11",
+    "hunyuan3d_21": "3.10"
+  },
   "nvidia_deps": {
     "nvdiffrast": {
       "repo": "https://github.com/NVlabs/nvdiffrast.git",
-      "commit": "253ac4fcea7d",
+      "commit": "253ac4fcea7de5f396371124af597e6cc957bfae",
       "license": "NVIDIA Source Code License (see LICENSE.txt)"
     },
     "nvdiffrec": {
       "repo": "https://github.com/NVlabs/nvdiffrec.git",
-      "commit": "abf3a34b1eb6",
+      "commit": "abf3a34b1eb6e782abffefc2462c7e9bcd89f9bb",
       "license": "NVIDIA Source Code License (see LICENSE.txt)"
     },
-    "notes": "Installed as part of default trellis2 setup on zoto (Andrew-approved)."
+    "notes": "Primarily installed via TRELLIS.2 setup.sh; pip git+ URLs are fallback."
   },
   "models": {
     "trellis2": {
       "hf_repo": "microsoft/TRELLIS.2-4B",
-      "revision": "main"
+      "revision": "main",
+      "local_subdir": "trellis2/TRELLIS.2-4B"
     },
     "z_image_turbo": {
       "hf_repo": "Tongyi-MAI/Z-Image-Turbo",
-      "comfy_ckpt": "z_image_turbo_bf16.safetensors"
+      "revision": "main",
+      "hf_file": "z_image_turbo_bf16.safetensors",
+      "comfy_subdir": "models/checkpoints"
     },
     "flux2_klein": {
       "hf_repo": "black-forest-labs/FLUX.2-klein-4B",
-      "comfy_ckpt": "flux-2-klein-4b.safetensors"
+      "revision": "main",
+      "hf_file": "flux-2-klein-4b.safetensors",
+      "comfy_subdir": "models/checkpoints"
     },
-    "skintokens": { "hf_repo": "VAST-AI/SkinTokens", "script": "download.py --model" },
-    "kimodo": { "hf_model": "nvidia/Kimodo-SOMA-RP-v1.2" },
-    "qwen3_tts": { "hf_repo": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice" },
-    "stable_audio_3_sfx": { "hf_id": "small-sfx" },
+    "skintokens": {
+      "via_script": "download.py",
+      "script_args": ["--model"]
+    },
+    "kimodo": {
+      "hf_repo": "nvidia/Kimodo-SOMA-RP-v1.2",
+      "revision": "main",
+      "local_subdir": "kimodo/Kimodo-SOMA-RP-v1.2"
+    },
+    "qwen3_tts": {
+      "hf_repo": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+      "revision": "main",
+      "local_subdir": "qwen3_tts/Qwen3-TTS-12Hz-0.6B-CustomVoice"
+    },
+    "stable_audio_3_sfx": {
+      "hf_repo": "stabilityai/stable-audio-3-small-sfx",
+      "revision": "main",
+      "local_subdir": "stable_audio_3/small-sfx"
+    },
     "hunyuan3d_21": {
       "hf_repo": "tencent/Hunyuan3D-2.1",
+      "revision": "main",
+      "local_subdir": "hunyuan3d_21/Hunyuan3D-2.1",
       "opt_in_required": true
     }
   },
   "repos": {
-    "comfyui": { "commit": "42fcf290e59d", "license": "GPL-3.0" },
-    "z_image": { "commit": "26f23eda626f", "model_card": "Z-Image-Turbo" },
-    "flux2_klein": { "commit": "50fe51627778", "model_card": "FLUX.2-klein-4B" },
-    "trellis2": { "commit": "75fbf0183001", "license": "MIT" },
+    "comfyui": {
+      "url": "https://github.com/Comfy-Org/ComfyUI.git",
+      "commit": "42fcf290e59d10fc02f0ffeda9a2be8232402b88",
+      "license": "GPL-3.0"
+    },
+    "z_image": {
+      "url": "https://github.com/Tongyi-MAI/Z-Image.git",
+      "commit": "26f23eda626ffadda020b04ff79488e1d72004cd",
+      "model_card": "Z-Image-Turbo"
+    },
+    "flux2_klein": {
+      "url": "https://github.com/black-forest-labs/flux2.git",
+      "commit": "50fe5162777813d869182b139e83b10743caef15",
+      "model_card": "FLUX.2-klein-4B"
+    },
+    "trellis2": {
+      "url": "https://github.com/microsoft/TRELLIS.2.git",
+      "commit": "75fbf0183001ed9876c8dbb35de6b68552ee08bd",
+      "license": "MIT"
+    },
     "hunyuan3d_21": {
-      "commit": "cb8965df64dd",
+      "url": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1.git",
+      "commit": "cb8965df64dd1b462fd77cbe86d7728e6b2e23ef",
       "opt_in_required": true,
       "geo_restrictions": ["EU", "UK", "KR"]
     },
-    "skintokens": { "commit": "273b691d3598" },
-    "kimodo": { "commit": "e1c219c99b4b" },
-    "qwen3_tts": { "commit": "022e286b98fb" },
-    "stable_audio_3": { "commit": "4007b6f2987b" },
-    "gltf_transform": { "npm": "@gltf-transform/cli@^4.0.0" }
+    "skintokens": {
+      "url": "https://github.com/VAST-AI-Research/SkinTokens.git",
+      "commit": "273b691d35989d71cd17ff2895fdc735097b92d1",
+      "license": "Apache-2.0"
+    },
+    "kimodo": {
+      "url": "https://github.com/nv-tlabs/kimodo.git",
+      "commit": "e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954",
+      "license": "NVIDIA Source Code License"
+    },
+    "qwen3_tts": {
+      "url": "https://github.com/QwenLM/Qwen3-TTS.git",
+      "commit": "022e286b98fbec7e1e916cb940cdf532cd9f488e",
+      "license": "Apache-2.0"
+    },
+    "stable_audio_3": {
+      "url": "https://github.com/Stability-AI/stable-audio-3.git",
+      "commit": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+      "license": "Stability AI Community License"
+    },
+    "gltf_transform": {
+      "npm": "@gltf-transform/cli@^4.0.0"
+    }
   },
   "bundled_d20": {
-    "ace_step": { "commit": "2e59c9d0" },
-    "mesh2motion": { "commit": "342da149", "animation_license": "CC0-1.0" }
+    "ace_step": { "commit": "2e59c9d00d62c86ddb3d3b779203a20663f001f7" },
+    "mesh2motion": {
+      "commit": "342da14956893dab0d2a4687588c2ce09f423e01",
+      "animation_license": "CC0-1.0"
+    }
   }
 }

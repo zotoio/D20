@@ -16,18 +16,35 @@ from trellis2.pipelines import Trellis2ImageTo3DPipeline  # noqa: E402
 import o_voxel  # noqa: E402
 
 
+def _resolve_model(arg: str | None) -> str:
+    if arg and arg not in ("microsoft/TRELLIS.2-4B", "auto"):
+        p = os.path.expanduser(arg)
+        if os.path.isdir(p):
+            return p
+    env = os.environ.get("OGS_TRELLIS2_MODEL")
+    if env and os.path.isdir(os.path.expanduser(env)):
+        return os.path.expanduser(env)
+    root = os.environ.get("OGS_LOCAL_GPU_ROOT")
+    if root:
+        local = os.path.join(root, "models", "trellis2", "TRELLIS.2-4B")
+        if os.path.isdir(local):
+            return local
+    return env or "microsoft/TRELLIS.2-4B"
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--image", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--model", default=os.environ.get("OGS_TRELLIS2_MODEL", "microsoft/TRELLIS.2-4B"))
+    p.add_argument("--model", default="auto")
     p.add_argument("--texture-size", type=int, default=int(os.environ.get("OGS_TEXTURE_MAX_PX", "1024")))
     p.add_argument("--decimation", type=int, default=int(os.environ.get("OGS_TRELLIS2_DECIMATION", "100000")))
     args = p.parse_args()
 
     torch.manual_seed(args.seed)
-    pipeline = Trellis2ImageTo3DPipeline.from_pretrained(args.model)
+    model_id = _resolve_model(args.model)
+    pipeline = Trellis2ImageTo3DPipeline.from_pretrained(model_id)
     pipeline.cuda()
     image = Image.open(args.image).convert("RGB")
     mesh = pipeline.run(image)[0]

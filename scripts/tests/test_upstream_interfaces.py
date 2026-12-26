@@ -41,6 +41,36 @@ class UpstreamCommandContractTests(unittest.TestCase):
         self.assertIn("nvdiffrast", pins["nvidia_deps"])
         self.assertIn("commit", pins["nvidia_deps"]["nvdiffrast"])
 
+    def test_repo_commits_are_full_shas(self):
+        pins = json.loads((SKILL / "references/upstream-pins.json").read_text(encoding="utf-8"))
+        for tool, meta in (pins.get("repos") or {}).items():
+            if tool == "gltf_transform":
+                continue
+            commit = meta.get("commit")
+            self.assertRegex(commit, r"^[0-9a-f]{40}$", msg=f"{tool} commit not 40-char sha: {commit}")
+
+    def test_install_dry_run_plan(self):
+        proc = subprocess.run(
+            [sys.executable, str(SKILL / "scripts/setup_local_gpu.py"), "--dry-run"],
+            capture_output=True,
+            text=True,
+            cwd=str(ROOT),
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        plan = json.loads(proc.stdout)
+        self.assertIn("steps", plan)
+        self.assertTrue(any(s.get("action") == "source_setup.sh" for s in plan["steps"]))
+
+
+class McpManifestTests(unittest.TestCase):
+    def test_root_mcp_json_plugin_root_args(self):
+        mcp = json.loads((ROOT / "mcp.json").read_text(encoding="utf-8"))
+        srv = mcp["mcpServers"]["d20-open-game-studio"]
+        self.assertEqual(srv["command"], "python3")
+        joined = " ".join(srv["args"])
+        self.assertIn("${PLUGIN_ROOT}", joined)
+        self.assertIn("d20_mcp_server.py", joined)
+
 
 class McpNdjsonTests(unittest.TestCase):
     def test_initialize_roundtrip(self):

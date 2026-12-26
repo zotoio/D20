@@ -15,7 +15,15 @@ SKILL_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SKILL_DIR))
 
 from local_gpu.d20_root import find_d20_root  # noqa: E402
-from local_gpu.upstream.paths import install_root, src_dir, venv_python  # noqa: E402
+from local_gpu.upstream.paths import (  # noqa: E402
+    install_root,
+    local_kimodo_model,
+    local_qwen3_tts_model,
+    local_stable_audio_model,
+    local_trellis2_model,
+    src_dir,
+    venv_python,
+)
 
 UPSTREAM_SCRIPTS = SKILL_DIR / "install" / "upstream_scripts"
 
@@ -34,14 +42,48 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     return subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=full_env, check=False).returncode
 
 
+def _tool_env() -> dict[str, str]:
+    env: dict[str, str] = {"OGS_LOCAL_GPU_ROOT": str(install_root())}
+    local = local_trellis2_model()
+    if local:
+        env["OGS_TRELLIS2_MODEL"] = str(local)
+    q = local_qwen3_tts_model()
+    if q:
+        env["OGS_QWEN3_MODEL"] = str(q)
+    sa = local_stable_audio_model()
+    if sa:
+        env["OGS_STABLE_AUDIO_MODEL"] = str(sa)
+    km = local_kimodo_model()
+    if km:
+        env["OGS_KIMODO_MODEL"] = str(km)
+    return env
+
+
 def cmd_trellis2_image_to_3d(ns: argparse.Namespace) -> int:
     py = _py("trellis2")
     script = UPSTREAM_SCRIPTS / "trellis2_image_to_3d.py"
+    env = _tool_env()
     tex = os.environ.get("OGS_TEXTURE_MAX_PX", "1024")
+    dec = os.environ.get("OGS_TRELLIS2_DECIMATION", "100000")
+    env["OGS_TEXTURE_MAX_PX"] = tex
+    env["OGS_TRELLIS2_DECIMATION"] = dec
     return _run(
-        [str(py), str(script), "--image", ns.image, "--output", ns.output, "--seed", str(ns.seed)],
+        [
+            str(py),
+            str(script),
+            "--image",
+            ns.image,
+            "--output",
+            ns.output,
+            "--seed",
+            str(ns.seed),
+            "--texture-size",
+            tex,
+            "--decimation",
+            dec,
+        ],
         cwd=src_dir("trellis2"),
-        env={"OGS_TEXTURE_MAX_PX": tex},
+        env=env,
     )
 
 
@@ -69,7 +111,8 @@ def cmd_kimodo_motion(ns: argparse.Namespace) -> int:
     py = _py("kimodo")
     work = Path(ns.output).parent
     stem = work / f"{Path(ns.output).stem}_kimodo"
-    model = os.environ.get("OGS_KIMODO_MODEL", "Kimodo-SOMA-RP-v1.2")
+    env = _tool_env()
+    model = env.get("OGS_KIMODO_MODEL") or os.environ.get("OGS_KIMODO_MODEL", "Kimodo-SOMA-RP-v1.2")
     rc = _run(
         [
             str(py),
@@ -90,7 +133,7 @@ def cmd_kimodo_motion(ns: argparse.Namespace) -> int:
             "1",
         ],
         cwd=src_dir("kimodo"),
-        env={"TEXT_ENCODER_DEVICE": os.environ.get("TEXT_ENCODER_DEVICE", "cpu")},
+        env={**env, "TEXT_ENCODER_DEVICE": os.environ.get("TEXT_ENCODER_DEVICE", "cpu")},
     )
     if rc != 0:
         return rc
@@ -122,7 +165,10 @@ def cmd_kimodo_motion(ns: argparse.Namespace) -> int:
 def cmd_qwen3_tts(ns: argparse.Namespace) -> int:
     py = _py("qwen3_tts")
     script = UPSTREAM_SCRIPTS / "qwen3_tts_cli.py"
-    return _run([str(py), str(script), "--text", ns.text, "--output", ns.output, "--seed", str(ns.seed)])
+    return _run(
+        [str(py), str(script), "--text", ns.text, "--output", ns.output, "--seed", str(ns.seed)],
+        env=_tool_env(),
+    )
 
 
 def cmd_stable_audio_sfx(ns: argparse.Namespace) -> int:
@@ -142,6 +188,7 @@ def cmd_stable_audio_sfx(ns: argparse.Namespace) -> int:
             str(ns.duration),
         ],
         cwd=src_dir("stable_audio_3"),
+        env=_tool_env(),
     )
 
 

@@ -5,68 +5,40 @@ review_date: "2026-12-26"
 repos:
   comfyui:
     url: https://github.com/Comfy-Org/ComfyUI
-    commit: 42fcf290e59d
+    commit: 42fcf290e59d10fc02f0ffeda9a2be8232402b88
     license: GPL-3.0
-    notes: Loopback-only API (default 127.0.0.1:8188). No curl-to-shell install.
   z_image:
     url: https://github.com/Tongyi-MAI/Z-Image
-    commit: 26f23eda626f
+    commit: 26f23eda626ffadda020b04ff79488e1d72004cd
     license: Apache-2.0
-    model_card: Z-Image-Turbo
   flux2_klein:
     url: https://github.com/black-forest-labs/flux2
-    commit: 50fe51627778
+    commit: 50fe5162777813d869182b139e83b10743caef15
     license: Apache-2.0
-    model_card: FLUX.2-klein-4B
   trellis2:
     url: https://github.com/microsoft/TRELLIS.2
-    commit: 75fbf0183001
+    commit: 75fbf0183001ed9876c8dbb35de6b68552ee08bd
     license: MIT
-    notes: >
-      Bundles nvdiffrast / nvdiffrec (NVIDIA separate licenses). Opt-in documented in
-      references/local-gpu-licences.md. Default image-to-3D path.
   hunyuan3d_21:
     url: https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1
-    commit: cb8965df64dd
-    license: Tencent Hunyuan Community License
+    commit: cb8965df64dd1b462fd77cbe86d7728e6b2e23ef
     opt_in_required: true
     geo_restrictions: [EU, UK, KR]
   skintokens:
     url: https://github.com/VAST-AI-Research/SkinTokens
-    commit: 273b691d3598
+    commit: 273b691d35989d71cd17ff2895fdc735097b92d1
     license: Apache-2.0
   kimodo:
     url: https://github.com/nv-tlabs/kimodo
-    commit: e1c219c99b4b
-    license: NVIDIA Source Code License
-    notes: Character motion; verify licence before commercial ship.
+    commit: e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954
   qwen3_tts:
     url: https://github.com/QwenLM/Qwen3-TTS
-    commit: 022e286b98fb
-    license: Apache-2.0
+    commit: 022e286b98fbec7e1e916cb940cdf532cd9f488e
   stable_audio_3:
     url: https://github.com/Stability-AI/stable-audio-3
-    commit: 4007b6f2987b
-    license: Stability AI Community License
-  gltf_transform:
-    url: https://github.com/donmccurdy/glTF-Transform
-    commit: c5cfdeb0d571
-    license: MIT
-    npm: "@gltf-transform/cli@^4.0.0"
-
-bundled_d20:
-  ace_step:
-    repo: ACE-Step/ACE-Step-1.5
-    commit: 2e59c9d0
-  mesh2motion:
-    repo: Mesh2Motion/mesh2motion-app
-    commit: 342da149
-    animation_license: CC0-1.0
+    commit: 4007b6f2987bcb760626c2b4ae3e3541753984e9
 
 defaults:
   comfyui_host: 127.0.0.1
   comfyui_port: 8188
-  gpu_jobs_serial: true
-  character_max_tris: 30000
-  texture_max_px: 1024
   install_root: ~/.local/share/ogs-local-gpu

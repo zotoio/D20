@@ -28,18 +28,5 @@
     "capacitor",
     "itchio",
     "butler"
-  ],
-  "extensions": {
-    "dev.opengamestudio.d20": {
-      "mcpServers": {
-        "d20-open-game-studio": {
-          "command": "python3",
-          "args": ["skills/ai-asset-pipeline/mcp/d20_mcp_server.py"],
-          "env": {
-            "OGS_LOCAL_GPU_ROOT": "~/.local/share/ogs-local-gpu"
-          }
-        }
-      }
-    }
-  }
+  ]
 }

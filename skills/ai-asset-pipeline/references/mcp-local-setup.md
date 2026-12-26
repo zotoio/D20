@@ -2,11 +2,16 @@
 
 The **D20 MCP server** exposes a small tool surface that reuses the same Python batch core as `scripts/ogs_asset_batch.py`. Bindings stay **stdio** (default) so credentials and GPU services remain on loopback.
 
-## Cursor / Claude Desktop config snippet
+## Agent Plugins v1.1.0 discovery
 
-The plugin manifest registers the server under `plugin.json` → `extensions.dev.opengamestudio.d20.mcpServers` (Agent Plugins v1.1.0). Clients that read plugin extensions can launch it without duplicating config.
+Clients discover MCP servers from the plugin root **`mcp.json`** (spec §6). This repo ships:
 
-You can also add to your user MCP config (paths assume the D20 plugin repo is cloned at `~/D20`):
+- **`mcp.json`** — `${PLUGIN_ROOT}` paths so the server runs correctly when the client loads the plugin from a **separate game/demo repo**
+- **`cwd`**: `${PLUGIN_ROOT}` with **`OGS_LOCAL_GPU_ROOT`**: `${PLUGIN_DATA}/ogs-local-gpu` for per-install model caches
+
+Agent Plugins resolves `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` at launch; do not duplicate those keys inside the MCP `env` object.
+
+## Manual MCP config (non–plugin clients)
 
 ```json
 {
@@ -14,6 +19,7 @@ You can also add to your user MCP config (paths assume the D20 plugin repo is cl
     "d20-open-game-studio": {
       "command": "python3",
       "args": ["/absolute/path/to/D20/skills/ai-asset-pipeline/mcp/d20_mcp_server.py"],
+      "cwd": "/absolute/path/to/D20",
       "env": {
         "OGS_LOCAL_GPU_ROOT": "~/.local/share/ogs-local-gpu",
         "COMFYUI_HOST": "127.0.0.1",
@@ -36,7 +42,15 @@ Use the **game demo monorepo** as `project_root` in tool calls, not the D20 plug
 
 ## Quality presets
 
-See `references/quality-presets.json`. **~30k triangles** is the **prototype / web** default, not a cap on `uhd_production` desktop LOD0.
+See `references/quality-presets.json`. **~30k triangles** is the **prototype / web** default, not a cap on `uhd_production` desktop LOD0. The batch runner passes `texture_max_px` and character/prop triangle budgets into TRELLIS.2 (`--texture-size`, `--decimation`) via `OGS_TEXTURE_MAX_PX` / `OGS_TRELLIS2_DECIMATION`.
+
+## Local GPU install + diagnose
+
+```bash
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py          # studio host with NVIDIA GPU
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
+```
 
 ## Security
 

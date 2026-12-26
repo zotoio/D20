@@ -271,8 +271,49 @@ function validateSkills() {
   console.log(`Validated ${dirs.length} skills under skills/.`);
 }
 
+function validateMcpJson() {
+  const mcpPath = path.join(ROOT, "mcp.json");
+  if (!existsSync(mcpPath) || !lstatSync(mcpPath).isFile()) {
+    fail("Missing root mcp.json (Agent Plugins v1.1.0 §6 — client MCP discovery)");
+    return;
+  }
+  let doc;
+  try {
+    doc = JSON.parse(readFileSync(mcpPath, "utf8"));
+  } catch (err) {
+    fail(`mcp.json is not valid JSON: ${err.message}`);
+    return;
+  }
+  if (doc.$schema !== "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json") {
+    fail(`mcp.json $schema must be Agent Plugins 1.1.0 MCP schema URI`);
+  }
+  const servers = doc.mcpServers;
+  if (!servers || typeof servers !== "object" || !Object.keys(servers).length) {
+    fail("mcp.json must define at least one mcpServers entry");
+    return;
+  }
+  for (const [name, srv] of Object.entries(servers)) {
+    if (srv.type !== "stdio") {
+      fail(`mcpServers.${name}.type must be stdio`);
+    }
+    if (!srv.command) {
+      fail(`mcpServers.${name} missing command`);
+    }
+    const args = srv.args || [];
+    const joined = args.join(" ");
+    if (!joined.includes("${PLUGIN_ROOT}")) {
+      fail(`mcpServers.${name} args must use ${"${PLUGIN_ROOT}"} for plugin-relative paths`);
+    }
+    if (srv.env && (Object.prototype.hasOwnProperty.call(srv.env, "PLUGIN_ROOT") || Object.prototype.hasOwnProperty.call(srv.env, "PLUGIN_DATA"))) {
+      fail(`mcpServers.${name}.env must not define PLUGIN_ROOT or PLUGIN_DATA keys`);
+    }
+  }
+  console.log("Validated root mcp.json for MCP discovery.");
+}
+
 checkContainment(ROOT);
 validateManifest();
+validateMcpJson();
 validateRootAssets();
 validateHooks();
 validateSkills();
