@@ -358,7 +358,11 @@ function validateCatalog() {
     for (const v of new Set(values.filter((x, i) => values.indexOf(x) !== i))) fail(`library-catalog.json repeats ${key} ${v}`);
   }
   for (const lib of libraries) {
-    if (!notices.includes(`\`${lib.repo}\``) || !notices.includes(lib.commit)) fail(`THIRD_PARTY_NOTICES.md is missing ${lib.repo} at ${lib.commit}`);
+    // Require backtick-wrapped commit tokens so a longer optional-install SHA
+    // (e.g. `e1c219c99b4b`) cannot satisfy a short catalog pin (`e1c219c9`).
+    if (!notices.includes(`\`${lib.repo}\``) || !notices.includes(`\`${lib.commit}\``)) {
+      fail(`THIRD_PARTY_NOTICES.md is missing ${lib.repo} at ${lib.commit}`);
+    }
     if (!review.includes(lib.repo) || !review.includes(lib.commit)) fail(`SECURITY-REVIEW.md is missing ${lib.repo} at ${lib.commit}`);
     if (lib.kind === "model" && !lib.license.weights) fail(`library-catalog.json ${lib.id} is a model without a weights licence`);
     if (lib.commercial.status === "check" && !lib.commercial.note) fail(`library-catalog.json ${lib.id} needs a commercial note`);
