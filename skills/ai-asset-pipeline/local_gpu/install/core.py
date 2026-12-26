@@ -39,35 +39,99 @@ UTILS3D_COMMIT = "9a4eb15e4021b67b12c460c7057d642626897ec8"
 
 # Build deps required before `--no-build-isolation` CUDA extension installs.
 CUDA_BUILD_DEPS = ("ninja", "psutil", "packaging", "setuptools", "wheel")
+# Pip packages that provide `cmake` / `ninja` CLIs in the venv (no sudo / system packages).
+CMAKE_BUILD_TOOLS = ("cmake", "ninja")
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, check=True, cwd=str(cwd) if cwd else None, env=env)
 
 
-def _pip(py: Path, *args: str) -> None:
-    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"])
+def build_tmp_dir(root: Path) -> Path:
+    """On-disk temp under the install root (same FS as pip cache; avoid /tmp tmpfs + EXDEV)."""
+    d = Path(root) / ".build-tmp"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def install_env(py: Path, root: Path | None = None) -> dict[str, str]:
+    """Env for pip/builds: venv bin on PATH; TMPDIR on the install-root filesystem when known."""
+    env = os.environ.copy()
+    bin_dir = str(Path(py).resolve().parent)
+    env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+    if root is not None:
+        tmp = str(build_tmp_dir(root))
+        env["TMPDIR"] = tmp
+        env["TEMP"] = tmp
+        env["TMP"] = tmp
+    return env
+
+
+def _pip(py: Path, *args: str, root: Path | None = None, env: dict[str, str] | None = None) -> None:
+    run_env = env if env is not None else install_env(py, root)
+    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"], env=run_env)
     if args:
-        _run([str(py), "-m", "pip", "install", *args])
+        _run([str(py), "-m", "pip", "install", *args], env=run_env)
 
 
-def _pip_no_isolation(py: Path, *args: str) -> None:
+def _pip_no_isolation(
+    py: Path, *args: str, root: Path | None = None, env: dict[str, str] | None = None
+) -> None:
     """Install a local/CUDA extension the way TRELLIS.2 setup.sh does (needs torch in-env)."""
-    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"])
-    _run([str(py), "-m", "pip", "install", "--no-build-isolation", *args])
+    run_env = env if env is not None else install_env(py, root)
+    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"], env=run_env)
+    _run([str(py), "-m", "pip", "install", "--no-build-isolation", *args], env=run_env)
 
 
-def _pip_git(py: Path, repo: str, commit: str, *, no_build_isolation: bool = False) -> None:
+def _pip_git(
+    py: Path,
+    repo: str,
+    commit: str,
+    *,
+    no_build_isolation: bool = False,
+    root: Path | None = None,
+) -> None:
     url = repo.rstrip("/").removesuffix(".git")
     spec = f"git+{url}@{commit}"
     if no_build_isolation:
-        _pip_no_isolation(py, spec)
+        _pip_no_isolation(py, spec, root=root)
     else:
-        _pip(py, spec)
+        _pip(py, spec, root=root)
 
 
-def _ensure_cuda_build_deps(py: Path) -> None:
-    _pip(py, *CUDA_BUILD_DEPS)
+def _ensure_cuda_build_deps(py: Path, root: Path | None = None) -> None:
+    _pip(py, *CUDA_BUILD_DEPS, root=root)
+
+
+def _ensure_cmake_tools(py: Path, root: Path) -> None:
+    """Install cmake+ninja into the venv so scikit-build packages find them on PATH (no sudo)."""
+    _pip(py, *CMAKE_BUILD_TOOLS, root=root)
+
+
+def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) -> list[str]:
+    """Prefer a prebuilt wheel; fall back to source build with TMPDIR on the install-root FS."""
+    warnings: list[str] = []
+    _ensure_cuda_build_deps(py, root)
+    env = install_env(py, root)
+    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"], env=env)
+    pin = f"flash-attn=={version}"
+    # Fast path: only-binary skips compile when a matching wheel exists.
+    try:
+        _run([str(py), "-m", "pip", "install", pin, "--only-binary=:all:"], env=env)
+        return warnings
+    except subprocess.CalledProcessError:
+        warnings.append(
+            f"no prebuilt {pin} wheel for this torch/CUDA/Python; "
+            f"building from source under {build_tmp_dir(root)} (not /tmp)"
+        )
+    try:
+        _run([str(py), "-m", "pip", "install", "--no-build-isolation", pin], env=env)
+    except subprocess.CalledProcessError as err:
+        msg = f"flash-attn=={version} install failed"
+        if required:
+            raise RuntimeError(f"SkinTokens requires flash-attn; {msg}") from err
+        warnings.append(f"{msg} (optional on this host)")
+    return warnings
 
 
 def checkout_repo(url: str, dest: Path, commit: str, *, recursive: bool = False) -> str:
@@ -188,7 +252,7 @@ def _install_trellis_companion(hf_py: Path, pins: dict[str, Any], local: Path) -
 def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: dict[str, Any]) -> None:
     ext_root = extensions_dir()
     ext_root.mkdir(parents=True, exist_ok=True)
-    _ensure_cuda_build_deps(py)
+    _ensure_cuda_build_deps(py, root)
     specs = pins.get("trellis_extensions") or {}
     for name, meta in specs.items():
         if meta.get("from_trellis_subdir"):
@@ -201,11 +265,11 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
                     # Only replace our managed extension copy under extensions/, never user src/.
                     shutil.rmtree(dest)
                 shutil.copytree(src, dest)
-            _pip_no_isolation(py, str(dest))
+            _pip_no_isolation(py, str(dest), root=root)
             continue
         dest = ext_root / name
         checkout_repo(meta["url"], dest, meta["commit"], recursive=True)
-        _pip_no_isolation(py, str(dest))
+        _pip_no_isolation(py, str(dest), root=root)
 
     # Match TRELLIS.2 setup.sh: clone into extensions/ and pip install --no-build-isolation.
     for dep_name in ("nvdiffrast", "nvdiffrec"):
@@ -214,7 +278,7 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
             continue
         dest = ext_root / dep_name
         checkout_repo(dep["repo"], dest, dep["commit"], recursive=False)
-        _pip_no_isolation(py, str(dest))
+        _pip_no_isolation(py, str(dest), root=root)
 
 
 def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
@@ -233,8 +297,9 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "torchvision==0.21.0",
         "--index-url",
         "https://download.pytorch.org/whl/cu124",
+        root=root,
     )
-    _ensure_cuda_build_deps(py)
+    _ensure_cuda_build_deps(py, root)
     _pip(
         py,
         "imageio",
@@ -251,18 +316,16 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "kornia",
         "timm",
         "gradio==6.0.1",
+        root=root,
     )
-    _pip_git(py, "https://github.com/EasternJournalist/utils3d.git", UTILS3D_COMMIT)
+    _pip_git(py, "https://github.com/EasternJournalist/utils3d.git", UTILS3D_COMMIT, root=root)
     try:
-        _pip(py, "pillow-simd")
+        _pip(py, "pillow-simd", root=root)
     except subprocess.CalledProcessError:
-        _pip(py, "pillow")
+        _pip(py, "pillow", root=root)
         warnings.append("pillow-simd build failed; installed pillow (install libjpeg-dev for simd)")
 
-    try:
-        _pip_no_isolation(py, "flash-attn==2.7.3")
-    except subprocess.CalledProcessError:
-        warnings.append("flash-attn build failed (optional for TRELLIS on some hosts)")
+    warnings.extend(install_flash_attn(py, "2.7.3", root, required=False))
 
     _install_trellis_extensions(py, dest, root, pins)
 
@@ -286,7 +349,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     return warnings
 
 
-def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
     _pip(
         py,
@@ -295,14 +358,12 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) 
         "torchaudio==2.7.0",
         "--index-url",
         "https://download.pytorch.org/whl/cu128",
+        root=root,
     )
-    _ensure_cuda_build_deps(py)
-    _pip(py, "-r", str(dest / "requirements.txt"))
-    try:
-        _pip_no_isolation(py, "flash-attn==2.7.4.post1")
-    except subprocess.CalledProcessError as err:
-        raise RuntimeError("SkinTokens requires flash-attn; build failed") from err
-    _run([str(py), str(dest / "download.py"), "--model"], cwd=dest)
+    _ensure_cuda_build_deps(py, root)
+    _pip(py, "-r", str(dest / "requirements.txt"), root=root)
+    warnings.extend(install_flash_attn(py, "2.7.4.post1", root, required=True))
+    _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root))
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
         try:
@@ -319,7 +380,7 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) 
     return warnings
 
 
-def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
     # Kimodo's pyproject omits torch (NVIDIA container base supplies it); install CUDA torch first.
     _pip(
@@ -329,8 +390,11 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> l
         "torchaudio==2.5.1",
         "--index-url",
         "https://download.pytorch.org/whl/cu124",
+        root=root,
     )
-    _pip(py, "-e", str(dest))
+    # scikit-build deps need `cmake` on PATH; provide it via pip (no sudo / system packages).
+    _ensure_cmake_tools(py, root)
+    _pip(py, "-e", str(dest), root=root)
     km = (pins.get("models") or {}).get("kimodo") or {}
     try:
         snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])
@@ -399,9 +463,9 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
     elif tool == "trellis2":
         warnings = install_trellis2(dest, py, root, pins, hf_py)
     elif tool == "skintokens":
-        warnings = install_skintokens(dest, py, pins, hf_py)
+        warnings = install_skintokens(dest, py, pins, hf_py, root)
     elif tool == "kimodo":
-        warnings = install_kimodo(py, dest, pins, hf_py)
+        warnings = install_kimodo(py, dest, pins, hf_py, root)
     elif tool == "qwen3_tts":
         warnings = install_qwen3_tts(py, dest, pins, hf_py)
     elif tool == "stable_audio_3":

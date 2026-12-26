@@ -22,6 +22,8 @@ Independent tool failures no longer abort the rest; the JSON result lists `faile
 | --- | --- | --- |
 | `Cannot compile nvdiffrast … --no-build-isolation` | pip build isolation hid torch | Install from `extensions/<name>` with `--no-build-isolation` after torch |
 | `ModuleNotFoundError: psutil` during flash-attn | build deps missing before `--no-build-isolation` | `_ensure_cuda_build_deps` (`ninja`, `psutil`, `packaging`, …) first |
+| `[Errno 18] Invalid cross-device link` moving a flash-attn wheel | build in `/tmp` (tmpfs) → pip cache on disk | Set `TMPDIR` to `<install_root>/.build-tmp`; prefer `--only-binary=:all:` then source |
+| `CMake must be installed to build this package` (Kimodo) | no system cmake; scikit-build needs CLI on PATH | `pip install cmake ninja` into the tool venv; put `venvs/<tool>/bin` first on `PATH` |
 | `Existing venv … different Python` on a healthy 3.11 tree | path compare (uv vs `/usr/bin`) | Match X.Y only; never delete; `OGS_INSTALL_FORCE=1` reuses |
 | Install stops after TRELLIS.2; SkinTokens never starts | uncaught exception aborted the loop | Per-tool try/except; non-zero exit + `failed[]` in JSON |
 | Runtime still downloads `ss_dec_conv3d…` from HF | companion under `ckpts/` not under `microsoft/TRELLIS-image-large/ckpts/` | Place/link at pipeline probe path; diagnose that path |

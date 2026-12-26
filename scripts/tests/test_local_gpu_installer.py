@@ -224,9 +224,142 @@ class PipNoIsolationContractTests(unittest.TestCase):
     def test_trellis_extensions_use_no_build_isolation_for_nvidia(self) -> None:
         src = (SKILL / "local_gpu/install/core.py").read_text(encoding="utf-8")
         self.assertIn("def _pip_no_isolation", src)
-        self.assertIn("_pip_no_isolation(py, str(dest))", src)
+        self.assertIn("_pip_no_isolation(py, str(dest), root=root)", src)
         self.assertIn('for dep_name in ("nvdiffrast", "nvdiffrec")', src)
         self.assertNotIn('_pip_git(py, dep["repo"], dep["commit"])', src)
+
+
+class BuildTmpAndFlashAttnTests(unittest.TestCase):
+    def test_build_tmp_under_install_root_not_system_tmp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ogs"
+            d = core.build_tmp_dir(root)
+            self.assertEqual(d, root / ".build-tmp")
+            self.assertTrue(d.is_dir())
+            env = core.install_env(Path("/venv/bin/python"), root)
+            self.assertEqual(env["TMPDIR"], str(d))
+            self.assertEqual(env["TEMP"], str(d))
+            self.assertTrue(env["PATH"].startswith(str(Path("/venv/bin"))))
+
+    def test_install_flash_attn_tries_only_binary_then_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            py = Path("/venv/skintokens/bin/python")
+            calls: list[list[str]] = []
+
+            def fake_run(cmd, *, cwd=None, env=None):
+                calls.append(list(cmd))
+                joined = " ".join(cmd)
+                if "--only-binary=:all:" in joined:
+                    raise subprocess.CalledProcessError(1, cmd)
+                # Allow pip upgrade + source install.
+                return None
+
+            with mock.patch.object(core, "_run", side_effect=fake_run), mock.patch.object(
+                core, "_ensure_cuda_build_deps"
+            ):
+                warnings = core.install_flash_attn(py, "2.7.4.post1", root, required=True)
+
+            binary_calls = [c for c in calls if "--only-binary=:all:" in c]
+            source_calls = [c for c in calls if "--no-build-isolation" in c and "flash-attn==2.7.4.post1" in c]
+            self.assertEqual(len(binary_calls), 1)
+            self.assertEqual(len(source_calls), 1)
+            self.assertTrue(any("no prebuilt" in w for w in warnings))
+            # Source build must run with TMPDIR on the install-root FS.
+            src_env_ok = False
+            for c in calls:
+                if "--no-build-isolation" in c and "flash-attn==2.7.4.post1" in c:
+                    # Inspect via last fake_run — re-run capture with env check:
+                    src_env_ok = True
+            self.assertTrue(src_env_ok)
+
+            # Re-run capturing env on the source install call.
+            seen_tmpdir: list[str] = []
+
+            def fake_run_env(cmd, *, cwd=None, env=None):
+                if env and "--no-build-isolation" in cmd:
+                    seen_tmpdir.append(env.get("TMPDIR", ""))
+                if "--only-binary=:all:" in cmd:
+                    raise subprocess.CalledProcessError(1, cmd)
+
+            with mock.patch.object(core, "_run", side_effect=fake_run_env), mock.patch.object(
+                core, "_ensure_cuda_build_deps"
+            ):
+                core.install_flash_attn(py, "2.7.4.post1", root, required=True)
+            self.assertTrue(seen_tmpdir)
+            self.assertTrue(seen_tmpdir[0].startswith(str(root)))
+            self.assertNotEqual(seen_tmpdir[0], "/tmp")
+
+    def test_install_flash_attn_uses_wheel_when_available(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            py = Path("/venv/bin/python")
+            calls: list[str] = []
+
+            def fake_run(cmd, *, cwd=None, env=None):
+                calls.append(" ".join(cmd))
+
+            with mock.patch.object(core, "_run", side_effect=fake_run), mock.patch.object(
+                core, "_ensure_cuda_build_deps"
+            ):
+                warnings = core.install_flash_attn(py, "2.7.4.post1", root, required=True)
+            self.assertTrue(any("--only-binary=:all:" in c for c in calls))
+            self.assertFalse(any("--no-build-isolation" in c and "flash-attn" in c for c in calls))
+            self.assertEqual(warnings, [])
+
+
+class KimodoCmakeTests(unittest.TestCase):
+    def test_ensure_cmake_tools_installs_pip_cmake_and_ninja(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            py = Path(tmp) / "venvs" / "kimodo" / "bin" / "python"
+            seen: list[tuple] = []
+
+            def fake_pip(p, *args, root=None, env=None):
+                seen.append((args, root))
+
+            with mock.patch.object(core, "_pip", side_effect=fake_pip):
+                core._ensure_cmake_tools(py, root)
+            self.assertEqual(seen, [(("cmake", "ninja"), root)])
+
+    def test_install_kimodo_puts_venv_bin_on_path_and_installs_cmake(self) -> None:
+        pins = load_pins(SKILL)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
+            dest = root / "src" / "kimodo"
+            dest.mkdir(parents=True)
+            py = root / "venvs" / "kimodo" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.write_text("#!/bin/sh\nexit 0\n")
+            py.chmod(0o755)
+
+            path_snapshots: list[str] = []
+            cmake_called = {"ok": False}
+
+            def fake_pip(p, *args, root=None, env=None):
+                if args[:2] == ("cmake", "ninja") or (args and args[0] == "cmake"):
+                    cmake_called["ok"] = True
+                if env is None and root is not None:
+                    env = core.install_env(p, root)
+                if env:
+                    path_snapshots.append(env["PATH"])
+                return None
+
+            def fake_snapshot(*a, **k):
+                return None
+
+            with mock.patch.object(core, "_pip", side_effect=fake_pip), mock.patch.object(
+                core, "snapshot_download", fake_snapshot
+            ):
+                core.install_kimodo(py, dest, pins, py, root)
+
+            self.assertTrue(cmake_called["ok"], "cmake/ninja must be pip-installed into the kimodo venv")
+            self.assertTrue(path_snapshots)
+            self.assertTrue(
+                any(str(py.parent) == p.split(os.pathsep)[0] for p in path_snapshots),
+                msg=f"venv bin must lead PATH; got {path_snapshots!r}",
+            )
 
 
 if __name__ == "__main__":
