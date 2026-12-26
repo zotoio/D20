@@ -234,6 +234,14 @@ test("playtest_rounds only opens local addresses", () => {
   }
 });
 
+test("browser checks ask for the real GPU and never force the software renderer", () => {
+  for (const name of ["playtest_rounds.mjs", "inspect_canvas.mjs"]) {
+    const launch = /chromium\.launch\(\{[\s\S]*?\}\)/.exec(readFileSync(skill(`package-and-ship/scripts/${name}`), "utf8"))?.[0] ?? assert.fail(`${name} has no launch call`);
+    assert.match(launch, /"--enable-gpu"/, name);
+    assert.doesNotMatch(launch, /swiftshader/i, name);
+  }
+});
+
 test("validator catches a repository whose catalog, documents and skills disagree", () => {
   const edit = (file, from, to) => (dir) => {
     const target = path.join(dir, file);

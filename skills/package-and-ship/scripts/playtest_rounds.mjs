@@ -142,7 +142,9 @@ async function main() {
   const { chromium } = loadPlaywright();
   const outDir = path.resolve(args.out);
   await mkdir(outDir, { recursive: true });
-  const browser = await chromium.launch({ args: ["--ignore-gpu-blocklist", "--enable-webgl"] });
+  // Headless Chromium on Linux picks its software renderer even when a GPU is present. --enable-gpu turns
+  // the real one on, and still falls back to software on a machine without one.
+  const browser = await chromium.launch({ args: ["--enable-gpu", "--ignore-gpu-blocklist"] });
 
   const report = { url: args.url, gpu: "unknown", frameTimeTrusted: false, rounds: [], checks: [] };
   const shots = [];
