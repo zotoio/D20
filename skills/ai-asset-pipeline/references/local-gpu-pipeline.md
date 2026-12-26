@@ -16,6 +16,19 @@ python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
 
 Independent tool failures no longer abort the rest; the JSON result lists `failed` and the process exits non-zero. Gated HF models (DINOv3, RMBG-2.0, Stable Audio 3 small-sfx) are warnings when no `HF_TOKEN` is set.
 
+### Agent checklist (from zoto installs)
+
+| Symptom | Likely cause | Fix / strategy |
+| --- | --- | --- |
+| `Cannot compile nvdiffrast … --no-build-isolation` | pip build isolation hid torch | Install from `extensions/<name>` with `--no-build-isolation` after torch |
+| `ModuleNotFoundError: psutil` during flash-attn | build deps missing before `--no-build-isolation` | `_ensure_cuda_build_deps` (`ninja`, `psutil`, `packaging`, …) first |
+| `Existing venv … different Python` on a healthy 3.11 tree | path compare (uv vs `/usr/bin`) | Match X.Y only; never delete; `OGS_INSTALL_FORCE=1` reuses |
+| Install stops after TRELLIS.2; SkinTokens never starts | uncaught exception aborted the loop | Per-tool try/except; non-zero exit + `failed[]` in JSON |
+| Runtime still downloads `ss_dec_conv3d…` from HF | companion under `ckpts/` not under `microsoft/TRELLIS-image-large/ckpts/` | Place/link at pipeline probe path; diagnose that path |
+| `--diagnose` red without HF login | gated probes marked as issues | Gated absence → warnings only |
+
+Full CUDA/extension notes: `trellis-and-material-maker.md` § Installer strategies.
+
 ComfyUI must listen on `127.0.0.1:8188` only. One GPU job at a time (file lock in `.ogs-cache/local-gpu/gpu.lock`).
 
 ## Studio visibility (Andrew / zoto)
