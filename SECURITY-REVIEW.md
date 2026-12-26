@@ -83,6 +83,7 @@ We installed all 19 published JavaScript/WASM packages from these repositories t
 - Official Agent Plugins v1.1.0 JSON Schema 2020-12 validation (`plugin.schema.json` + `hooks.schema.json`): **Passed**
 - `gitleaks dir .`: **0 leaks found**
 - `semgrep` (`p/security-audit`, `p/secrets`, `p/command-injection`): **0 vulnerabilities** (only 1 informational Python `<3.4.3` `HTTPSConnection` notice in `acestep_client.py`, which explicitly uses `ssl.create_default_context()`)
+- Command-chaining audit of all 3 hooks: `hooks/security-guard.mjs` used to test whole command lines, so a safe word in one command (`--dry-run`, `ALLOW_LIVE_PUBLISH=1`, `ACESTEP_API_KEY=`) could excuse another. It now splits the line (`hooks/lib/shell-parse.mjs`) and judges each command alone (`hooks/lib/shell-rules.mjs`); input too deep or slow to check is refused. `session-context.mjs` and `post-edit-check.mjs` do not read commands and were not affected. Known limits: the shell rules do not block reading `.env` files or fetching metadata addresses through shell commands; only the file and web tools are checked for those.
 - Zero hidden Unicode characters, zero Claude-only shell pre-exec directives, zero outbound phone-home calls in hooks.
 
 ---

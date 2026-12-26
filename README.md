@@ -66,7 +66,9 @@ Pure Node.js (`node` built-ins only — no bash/PowerShell/jq dependencies, zero
    - `--api-key` passed on CLI argv
    - Network-exposed `vite --host 0.0.0.0` (`GHSA-p4f5-76q4-ffq7`) and unauthenticated `0.0.0.0` ACE-Step binds
    - Kimodo servers without a loopback address, UniRig scripts with file names that could run commands, and `weedsjs`/`pixelfx` installed by name
-   - Live `butler push`, `npm/pnpm publish`, and `gh release create` without `--dry-run` (or explicit `ALLOW_LIVE_PUBLISH=1` after user confirmation)
+   - Live `butler push`, `npm/pnpm/yarn/bun publish` without `--dry-run`, and `gh release create` (or explicit `ALLOW_LIVE_PUBLISH=1` after user confirmation)
+
+   Each command in a chain is judged on its own, including those inside `;`, `&&`, `||`, `|`, `&`, line breaks, subshells, `$( )`, `bash -c "..."` and here-documents. `--dry-run` and `ALLOW_LIVE_PUBLISH=1` therefore cover only the command they are written on (or later ones after `export ALLOW_LIVE_PUBLISH=1`). This is a safety net against mistakes, not a sandbox: it cannot see what a script file does.
 3. **`PostToolUse` (`hooks/post-edit-check.mjs`)** — Flags vulnerable `vite` (`GHSA-p4f5-76q4-ffq7`), vulnerable `@capacitor/android|ios` (`CVE-2026-103922`), `capacitor.config.*` with `server.url`, `tauri.conf.json` with `"csp": null`, `@colyseus/auth` fail-open reminder, and Godot `str_to_var()` / `get_var(true)` RCE patterns, and `three` versions that a listed library does not accept, right after edits.
 
 ---
