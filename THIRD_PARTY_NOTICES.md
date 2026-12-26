@@ -26,3 +26,20 @@
 | `tauri-apps/tauri` | `3da58562` | Apache-2.0 OR MIT | Desktop (and mobile) WebView app bundler (`@tauri-apps/cli`, `@tauri-apps/api`). |
 | `ionic-team/capacitor` | `3172354a` | MIT | Native iOS/Android bridge for web games (`@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, `@capacitor/android`). |
 | `itchio/butler` | `92d7dd6b` | MIT | Incremental patch uploader for itch.io. |
+
+## Local-GPU Pipeline Upstreams (Optional Install, 2026-12-26)
+
+Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_local_gpu.py` at pins in `skills/ai-asset-pipeline/references/upstream-pins.json`.
+
+| Repository | Pinned Commit | License | Role |
+| --- | --- | --- | --- |
+| `Comfy-Org/ComfyUI` | `42fcf290e59d` | GPL-3.0 | ComfyUI host (loopback) |
+| `Tongyi-MAI/Z-Image` | `26f23eda626f` | Apache-2.0 | Z-Image-Turbo |
+| `black-forest-labs/flux2` | `50fe51627778` | Apache-2.0 | FLUX.2 klein 4B |
+| `microsoft/TRELLIS.2` | `75fbf0183001` | MIT (+ NVIDIA deps) | Image→3D default |
+| `Tencent-Hunyuan/Hunyuan3D-2.1` | `cb8965df64dd` | Tencent Hunyuan Community | Opt-in image→3D |
+| `VAST-AI-Research/SkinTokens` | `273b691d3598` | Apache-2.0 | Rigging |
+| `nv-tlabs/kimodo` | `e1c219c99b4b` | NVIDIA Source Code | Motion |
+| `QwenLM/Qwen3-TTS` | `022e286b98fb` | Apache-2.0 | Voice |
+| `Stability-AI/stable-audio-3` | `4007b6f2987b` | Stability Community | SFX |
+| `donmccurdy/glTF-Transform` | npm `@gltf-transform/cli` | MIT | GLB compression/LOD |

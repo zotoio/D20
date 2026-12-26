@@ -1,0 +1,31 @@
+{
+  "review_date": "2026-12-26",
+  "defaults": {
+    "comfyui_host": "127.0.0.1",
+    "comfyui_port": 8188,
+    "gpu_jobs_serial": true,
+    "character_max_tris": 30000,
+    "texture_max_px": 1024,
+    "install_root": "~/.local/share/ogs-local-gpu"
+  },
+  "repos": {
+    "comfyui": { "commit": "42fcf290e59d", "license": "GPL-3.0" },
+    "z_image": { "commit": "26f23eda626f", "model_card": "Z-Image-Turbo" },
+    "flux2_klein": { "commit": "50fe51627778", "model_card": "FLUX.2-klein-4B" },
+    "trellis2": { "commit": "75fbf0183001", "license": "MIT" },
+    "hunyuan3d_21": {
+      "commit": "cb8965df64dd",
+      "opt_in_required": true,
+      "geo_restrictions": ["EU", "UK", "KR"]
+    },
+    "skintokens": { "commit": "273b691d3598" },
+    "kimodo": { "commit": "e1c219c99b4b" },
+    "qwen3_tts": { "commit": "022e286b98fb" },
+    "stable_audio_3": { "commit": "4007b6f2987b" },
+    "gltf_transform": { "npm": "@gltf-transform/cli@^4.0.0" }
+  },
+  "bundled_d20": {
+    "ace_step": { "commit": "2e59c9d0" },
+    "mesh2motion": { "commit": "342da149", "animation_license": "CC0-1.0" }
+  }
+}

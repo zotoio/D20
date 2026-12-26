@@ -25,7 +25,12 @@ Pick the asset source from the user's constraints (**"free / local only"**, a **
 
 - **Blender headless (`blender -b -P make_prop.py`):** Best for mechanical/articulated 3D assets (turrets, vehicles, snap-together level kits, clean collision proxies, decimating or re-pivoting generated GLBs), exported with `bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`.
 - **Procedural kits:** Repeated props, decals, skyboxes, foliage (`engine-3d-threejs` + `@dgreenheck/ez-tree`), particle textures (`vfx-and-particles`), and `Tone.js` SFX (`audio-and-music`).
-- **Local GPU generators (`godogen_assets` / `ACE-Step 1.5`):** Run sequentially (one GPU job at a time), pass explicit `-o` paths inside the game repo, and budget game characters around `<= 30,000` triangles and `1024x1024` textures.
+- **Local GPU batch (deterministic):** After user-approved `production-handoff.json`, run one manifest end-to-end:
+  ```bash
+  python3 skills/ai-asset-pipeline/scripts/ogs_asset_batch.py --project . --manifest .ogs-cache/batch.json --mock
+  ```
+  Or use **D20 MCP** (`mcp/d20_mcp_server.py`) for `d20_handoff_compile` → `d20_batch_await`. Read `references/mcp-local-setup.md` and `references/quality-presets.json` (prototype/web ≈30k tris; `uhd_production` desktop LOD0 can be much higher with LODs for web/mobile).
+- **ACE-Step 1.5 music** integrates via the batch `music` stage (loopback client in `audio-and-music`).
 
 ## 2. Sprite Kits & Animation Loops (Bundled Scripts)
 

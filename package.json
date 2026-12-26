@@ -8,7 +8,8 @@
     "validate": "node scripts/validate-plugin.mjs",
     "test:hooks": "node --test scripts/test-hooks.mjs",
     "test:scripts": "python3 -m unittest discover -s scripts/tests -p 'test_*.py'",
-    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts"
+    "test:local-gpu": "python3 -m unittest scripts/tests/test_local_gpu_handoff_mcp.py",
+    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts && pnpm run test:local-gpu"
   },
   "engines": {
     "node": ">=20.0.0"

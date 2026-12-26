@@ -1,0 +1,202 @@
+"""Subprocess adapters to pinned per-tool venv entrypoints."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .base import AdapterContext, StageOutput
+from .reuse import mock_fixture, try_existing_glb, try_existing_audio, try_mesh2motion_cc0
+
+
+def _run_cli(
+    ctx: AdapterContext,
+    cmd: list[str],
+    *,
+    env_extra: dict[str, str] | None = None,
+    cwd: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env["CUDA_VISIBLE_DEVICES"] = env.get("CUDA_VISIBLE_DEVICES", "0")
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd or ctx.work_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _cli_or_mock(
+    ctx: AdapterContext,
+    tool: str,
+    args: list[str],
+    out_path: Path,
+    mock_name: str,
+    ext: str,
+) -> StageOutput:
+    if ctx.dry_run:
+        return StageOutput(ok=True, skipped=True, skip_reason="dry_run")
+    if ctx.mock:
+        art = mock_fixture(ctx, mock_name, ext)
+        if art != out_path:
+            out_path.write_bytes(art.read_bytes())
+        return StageOutput(ok=True, artifact=out_path, meta={"mock": True, "tool": tool})
+
+    py = ctx.env_venv_python(tool)
+    if not py.is_file():
+        return StageOutput(
+            ok=False,
+            issues=[f"missing_venv:{tool}", f"expected_python:{py}"],
+            meta={"install_hint": "python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run"},
+        )
+    entry = ctx.install_root / "tools" / tool / "ogs_entry.py"
+    if not entry.is_file():
+        return StageOutput(ok=False, issues=[f"missing_entry:{entry}"])
+
+    proc = _run_cli(ctx, [str(py), str(entry), *args])
+    if proc.returncode != 0:
+        ctx.telemetry.record(
+            "stage_fail",
+            stage=ctx.stage,
+            tool=tool,
+            stderr=proc.stderr[-2000:],
+            stdout=proc.stdout[-1000:],
+        )
+        return StageOutput(ok=False, issues=[f"cli_failed:{tool}"], meta={"stderr": proc.stderr[-500:]})
+
+    if not out_path.is_file():
+        return StageOutput(ok=False, issues=[f"missing_output:{out_path}"])
+    ctx.telemetry.record("stage_ok", stage=ctx.stage, tool=tool, item=ctx.item["id"])
+    return StageOutput(ok=True, artifact=out_path, meta={"tool": tool})
+
+
+class ImageTo3DAdapter:
+    name = "image_to_3d"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        reuse = try_existing_glb(ctx)
+        if reuse:
+            return reuse
+        backend = ctx.prefs.get("image_to_3d_backend", "trellis2")
+        if backend == "hunyuan3d_21" and not ctx.prefs.get("allow_hunyuan3d_21"):
+            return StageOutput(
+                ok=False,
+                issues=["hunyuan3d_requires_opt_in"],
+                meta={"hint": "set preferences.allow_hunyuan3d_21 true after licence review"},
+            )
+        tool = "trellis2" if backend == "trellis2" else "hunyuan3d_21"
+        image = inputs.get("image")
+        if not image:
+            return StageOutput(ok=False, issues=["missing_concept_image"])
+        out = ctx.work_dir / f"{ctx.item['id']}_raw.glb"
+        args = [
+            "image-to-3d",
+            "--image",
+            str(image),
+            "--seed",
+            str(ctx.seed),
+            "--output",
+            str(out),
+        ]
+        return _cli_or_mock(ctx, tool, args, out, "mesh.glb", ".glb")
+
+
+class RigAdapter:
+    name = "rig"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        mesh = inputs.get("glb")
+        if not mesh:
+            return StageOutput(ok=False, issues=["missing_mesh"])
+        out = ctx.work_dir / f"{ctx.item['id']}_rigged.glb"
+        args = ["rig", "--input", str(mesh), "--output", str(out)]
+        return _cli_or_mock(ctx, "skintokens", args, out, "mesh.glb", ".glb")
+
+
+class MotionAdapter:
+    name = "motion"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        cc0 = try_mesh2motion_cc0(ctx)
+        if cc0:
+            return cc0
+        rigged = inputs.get("glb")
+        if not rigged:
+            return StageOutput(ok=False, issues=["missing_rigged_glb"])
+        out = ctx.work_dir / f"{ctx.item['id']}_motion.glb"
+        prompt = (ctx.item.get("prompts") or {}).get("motion") or "walk forward cycle"
+        args = ["motion", "--input", str(rigged), "--prompt", prompt, "--seed", str(ctx.seed), "--output", str(out)]
+        return _cli_or_mock(ctx, "kimodo", args, out, "mesh.glb", ".glb")
+
+
+class VoiceAdapter:
+    name = "voice"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        reuse = try_existing_audio(ctx)
+        if reuse:
+            return reuse
+        text = (ctx.item.get("prompts") or {}).get("voice") or ctx.item["id"]
+        out = ctx.work_dir / f"{ctx.item['id']}_voice.wav"
+        args = ["tts", "--text", text, "--seed", str(ctx.seed), "--output", str(out)]
+        return _cli_or_mock(ctx, "qwen3_tts", args, out, "voice.wav", ".wav")
+
+
+class SfxAdapter:
+    name = "sfx"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        reuse = try_existing_audio(ctx)
+        if reuse:
+            return reuse
+        text = (ctx.item.get("prompts") or {}).get("sfx") or "short game ui click"
+        out = ctx.work_dir / f"{ctx.item['id']}_sfx.wav"
+        args = ["sfx", "--prompt", text, "--seed", str(ctx.seed), "--duration", "2.0", "--output", str(out)]
+        return _cli_or_mock(ctx, "stable_audio_3", args, out, "voice.wav", ".wav")
+
+
+class MusicAdapter:
+    name = "music"
+
+    def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
+        reuse = try_existing_audio(ctx)
+        if reuse:
+            return reuse
+        if ctx.dry_run:
+            return StageOutput(ok=True, skipped=True, skip_reason="dry_run")
+        if ctx.mock:
+            out = ctx.work_dir / f"{ctx.item['id']}_music.wav"
+            out.write_bytes(mock_fixture(ctx, "voice.wav", ".wav").read_bytes())
+            return StageOutput(ok=True, artifact=out, meta={"tool": "ace_step_mock"})
+
+        ace = ctx.project_root / "skills/audio-and-music/scripts/acestep_client.py"
+        if not ace.is_file():
+            return StageOutput(ok=False, issues=["missing_acestep_client"])
+        prompt = (ctx.item.get("prompts") or {}).get("music") or "adventure game loop instrumental"
+        out = ctx.work_dir / f"{ctx.item['id']}_music.mp3"
+        proc = _run_cli(
+            ctx,
+            [
+                sys.executable,
+                str(ace),
+                "generate",
+                "--prompt",
+                prompt,
+                "--duration",
+                "30",
+                "-o",
+                str(out),
+            ],
+        )
+        if proc.returncode != 0 or not out.is_file():
+            ctx.telemetry.record("stage_fail", stage=self.name, tool="ace_step", stderr=proc.stderr[-1000:])
+            return StageOutput(ok=False, issues=["ace_step_failed"], meta={"stderr": proc.stderr[-400:]})
+        return StageOutput(ok=True, artifact=out, meta={"tool": "ACE-Step-1.5"})

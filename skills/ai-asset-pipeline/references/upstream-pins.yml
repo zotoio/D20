@@ -1,0 +1,72 @@
+# Commit-pinned upstream tooling for the local-GPU asset pipeline.
+# Update only after SECURITY-REVIEW.md / THIRD_PARTY_NOTICES.md are refreshed.
+review_date: "2026-12-26"
+
+repos:
+  comfyui:
+    url: https://github.com/Comfy-Org/ComfyUI
+    commit: 42fcf290e59d
+    license: GPL-3.0
+    notes: Loopback-only API (default 127.0.0.1:8188). No curl-to-shell install.
+  z_image:
+    url: https://github.com/Tongyi-MAI/Z-Image
+    commit: 26f23eda626f
+    license: Apache-2.0
+    model_card: Z-Image-Turbo
+  flux2_klein:
+    url: https://github.com/black-forest-labs/flux2
+    commit: 50fe51627778
+    license: Apache-2.0
+    model_card: FLUX.2-klein-4B
+  trellis2:
+    url: https://github.com/microsoft/TRELLIS.2
+    commit: 75fbf0183001
+    license: MIT
+    notes: >
+      Bundles nvdiffrast / nvdiffrec (NVIDIA separate licenses). Opt-in documented in
+      references/local-gpu-licences.md. Default image-to-3D path.
+  hunyuan3d_21:
+    url: https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1
+    commit: cb8965df64dd
+    license: Tencent Hunyuan Community License
+    opt_in_required: true
+    geo_restrictions: [EU, UK, KR]
+  skintokens:
+    url: https://github.com/VAST-AI-Research/SkinTokens
+    commit: 273b691d3598
+    license: Apache-2.0
+  kimodo:
+    url: https://github.com/nv-tlabs/kimodo
+    commit: e1c219c99b4b
+    license: NVIDIA Source Code License
+    notes: Character motion; verify licence before commercial ship.
+  qwen3_tts:
+    url: https://github.com/QwenLM/Qwen3-TTS
+    commit: 022e286b98fb
+    license: Apache-2.0
+  stable_audio_3:
+    url: https://github.com/Stability-AI/stable-audio-3
+    commit: 4007b6f2987b
+    license: Stability AI Community License
+  gltf_transform:
+    url: https://github.com/donmccurdy/glTF-Transform
+    commit: c5cfdeb0d571
+    license: MIT
+    npm: "@gltf-transform/cli@^4.0.0"
+
+bundled_d20:
+  ace_step:
+    repo: ACE-Step/ACE-Step-1.5
+    commit: 2e59c9d0
+  mesh2motion:
+    repo: Mesh2Motion/mesh2motion-app
+    commit: 342da149
+    animation_license: CC0-1.0
+
+defaults:
+  comfyui_host: 127.0.0.1
+  comfyui_port: 8188
+  gpu_jobs_serial: true
+  character_max_tris: 30000
+  texture_max_px: 1024
+  install_root: ~/.local/share/ogs-local-gpu
