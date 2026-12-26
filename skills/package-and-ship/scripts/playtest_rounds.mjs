@@ -4,7 +4,7 @@
  * phone-sized round, then measures restart time, frame times and leaks across restarts.
  *
  * The game must expose window.__GAME_TEST_HOOKS__ with getDiagnostics() returning { state, ... } where
- * state is "active" during play. Optional hooks: playBot(name), restart(). Missing hooks are reported
+ * state is "active" during play. Optional hooks: playBot(name), restart(), setState("lose"). Missing hooks are reported
  * as "not measured", never as a pass.
  *
  * Usage: node playtest_rounds.mjs --url http://127.0.0.1:5188 [--out artifacts/playtest] [--seconds 12]
@@ -121,19 +121,28 @@ async function restartChecks(page) {
   return page.evaluate(async () => {
     const hooks = window.__GAME_TEST_HOOKS__;
     if (typeof hooks.restart !== "function") return null;
-    const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const begin = performance.now();
-    hooks.restart();
-    await settle();
-    const restartMs = Math.round(performance.now() - begin);
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const state = () => hooks.getDiagnostics().state;
+    const restart = async () => {
+      const begin = performance.now();
+      await hooks.restart();
+      do await frame();
+      while (state() !== "active" && performance.now() - begin < 1000);
+      await frame();
+      return { ms: Math.round(performance.now() - begin), active: state() === "active" };
+    };
+
+    // Start from a lost game when possible: restarting one that is still running would hide a dead retry.
+    if (typeof hooks.setState === "function") await hooks.setState("lose");
+    await frame();
+    const from = state();
+    const first = await restart();
     const before = hooks.getDiagnostics();
-    for (let i = 0; i < 10; i++) {
-      hooks.restart();
-      await settle();
-    }
+    let active = first.active;
+    for (let i = 0; i < 10 && active; i++) active = (await restart()).active;
     const after = hooks.getDiagnostics();
     const count = (d) => (typeof d.geometries === "number" ? d.geometries + (d.textures ?? 0) : null);
-    return { restartMs, resourcesBefore: count(before), resourcesAfter: count(after), state: after.state };
+    return { restartMs: first.ms, from, active, state: after.state, resourcesBefore: count(before), resourcesAfter: count(after) };
   });
 }
 
@@ -186,7 +195,11 @@ async function main() {
 
       if (name === "bot") {
         const restart = await restartChecks(page);
-        check("restart under 1 s", restart && restart.restartMs < 1000, restart ? `${restart.restartMs} ms` : "no restart() hook");
+        check(
+          "restart returns to play under 1 s",
+          restart && restart.active && restart.restartMs < 1000,
+          !restart ? "no restart() hook" : restart.active ? `${restart.restartMs} ms from "${restart.from}"` : `still "${restart.state}"`
+        );
         const known = restart && restart.resourcesBefore !== null;
         check(
           "no GPU leak over 10 restarts",
