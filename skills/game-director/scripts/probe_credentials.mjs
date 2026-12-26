@@ -14,6 +14,8 @@ const KEYS = [
   "ELEVENLABS_API_KEY",
   "ACESTEP_API_KEY",
   "BUTLER_API_KEY",
+  "TYPESAFE_API_KEY",
+  "JEV_API_KEY",
 ];
 
 for (const key of KEYS) {

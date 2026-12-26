@@ -1,0 +1,94 @@
+{
+  "id": "game-production",
+  "version": "1.0.0",
+  "description": "Deterministic D20 skill chain: brief → graph branch → stage gates → specialist load → visual QA. Jev decides; LLMs only feed; high-end reserved for qualitative review escalations.",
+  "graph": {
+    "seed": "d20-graph-v1",
+    "start": {
+      "gameplay": "action_roguelite",
+      "aesthetics": "lowpoly_stylized",
+      "features": "procedural_runs"
+    }
+  },
+  "steps": [
+    {
+      "id": "S01_route_models",
+      "type": "deterministic",
+      "role": "scaffold",
+      "action": "route_policy_banner"
+    },
+    {
+      "id": "S02_graph_orient",
+      "type": "deterministic",
+      "role": "scaffold",
+      "action": "resolve_graph_node"
+    },
+    {
+      "id": "S03_branch_choice",
+      "type": "jev",
+      "role": "skill_select",
+      "jevKind": "choice",
+      "feedRole": "candidate_gen",
+      "answerKey": "branch",
+      "fixture": "choice-branch",
+      "choiceLimit": 6,
+      "instructions": "Which neighboring design node best matches user intent, stated innovation, and focus?",
+      "onAct": "advance_graph",
+      "gate": { "act": 0.75, "askHuman": 0.5, "deny": 0.3 }
+    },
+    {
+      "id": "S04_innovation_score",
+      "type": "jev",
+      "role": "score",
+      "jevKind": "score",
+      "feedRole": "rubric_draft",
+      "answerKey": "innovation_fit",
+      "fixture": "score-innovation",
+      "instructions": "Score distinctive fit to the stated innovation (also reused as token budget multiplier).",
+      "scoreCriteria": ["Generic", "Familiar with a twist", "Clear novelty", "Strong signature"]
+    },
+    {
+      "id": "S05_stage_batch",
+      "type": "jev",
+      "role": "stage_gate",
+      "jevKind": "batch_stage_gate",
+      "feedRole": "feed_generation",
+      "fixture": "batch-stage-gate",
+      "criteria": {
+        "greybox_and_feel": "Grey box fun and feel before art",
+        "engine_3d_threejs": "Browser 3D scaffold and lookdev",
+        "engine_2d_phaser": "Browser 2D / pixel pipeline",
+        "worlds_and_atmosphere": "Lighting, sky, water, terrain",
+        "audio_and_music": "Adaptive soundtrack",
+        "package_and_ship": "QA, intro video, ship",
+        "other": "Another specialist"
+      }
+    },
+    {
+      "id": "S06_visual_box",
+      "type": "jev",
+      "role": "visual_qa",
+      "jevKind": "box",
+      "feedRole": "feed_generation",
+      "fixture": "box-focus",
+      "answerKey": "focus_box",
+      "optional": true,
+      "requiresImages": true,
+      "instructions": "the region of `capture` that most needs lookdev attention given focus"
+    },
+    {
+      "id": "S07_reuse_and_evolve",
+      "type": "deterministic",
+      "role": "scaffold",
+      "action": "apply_reuse_and_optimize"
+    },
+    {
+      "id": "S08_qualitative_escalation",
+      "type": "conditional",
+      "role": "qualitative_review",
+      "when": "escalateQualitativeReview",
+      "action": "request_high_end_review",
+      "note": "Opus/Astra/high-end only — no token-heavy generation"
+    }
+  ]
+}

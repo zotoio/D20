@@ -16,6 +16,12 @@
           "why": "Brief, rigor tier, lifecycle gates"
         },
         {
+          "id": "skill-chain-orchestrator",
+          "path": "skills/skill-chain-orchestrator/SKILL.md",
+          "load": "reference",
+          "why": "Jev-routed skill chains + 1024-node design graph steering"
+        },
+        {
           "id": "engine-3d-threejs",
           "path": "skills/engine-3d-threejs/SKILL.md",
           "load": "skill",

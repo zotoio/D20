@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  BOX_MIN_CONF,
+  assertModelPolicy,
+  choiceEntropy,
+  compressState,
+  createBranchingGraph,
+  createJevClient,
+  decideFromBox,
+  decideFromNoul,
+  emptyOptimizerMemory,
+  fingerprint,
+  fractalSibling,
+  generateJevFeed,
+  loadChain,
+  loadMemory,
+  prepareRequestMeta,
+  recordFeedback,
+  deriveReuseSignals,
+  routeModel,
+  runSkillChain,
+  saveMemory,
+  sameCluster,
+} from "./skill-chains/index.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+test("design graph has exactly 1024 nodes (16×8×8)", () => {
+  const g = createBranchingGraph({ seed: "d20-graph-v1" });
+  assert.equal(g.nodeCount, 1024);
+  const nodes = g.allNodes();
+  assert.equal(nodes.length, 1024);
+  assert.equal(nodes[0].id, 0);
+  assert.equal(nodes[1023].id, 1023);
+  assert.equal(new Set(nodes.map((n) => n.id)).size, 1024);
+});
+
+test("graph is reproducible from seed", () => {
+  const a = createBranchingGraph({ seed: "alpha" });
+  const b = createBranchingGraph({ seed: "alpha" });
+  const c = createBranchingGraph({ seed: "beta" });
+  assert.equal(a.summary().fingerprint, b.summary().fingerprint);
+  assert.notEqual(a.summary().fingerprint, c.summary().fingerprint);
+  const wa = a.walk(0, 8, { walkSeed: "w" });
+  const wb = b.walk(0, 8, { walkSeed: "w" });
+  assert.deepEqual(wa.path, wb.path);
+});
+
+test("fractal sibling flips halves within parent bucket", () => {
+  assert.equal(fractalSibling(3, 1, 16), 11);
+  assert.equal(fractalSibling(11, 1, 16), 3);
+  assert.equal(fractalSibling(1, 2, 16), 5);
+  assert.equal(sameCluster(0, 1, 4, 16), true);
+  // depth 2 → parent buckets of size 8; 0 and 15 are in opposite halves
+  assert.equal(sameCluster(0, 15, 2, 16), false);
+});
+
+test("human steering pins, forbids, and reshape bias change edges without rewriting base seed", () => {
+  const base = createBranchingGraph({ seed: "steer-test" });
+  const steered = base.withSteer({
+    pins: [100],
+    forbid: [101],
+    reshapeBias: { aesthetics: 2 },
+  });
+  assert.equal(base.summary().fingerprint !== steered.summary().fingerprint, true);
+  assert.equal(base.seed, steered.seed);
+  const from = 0;
+  const edges = steered.neighbors(from);
+  assert.ok(edges.some((e) => e.to === 100));
+  assert.ok(!edges.some((e) => e.to === 101));
+  assert.ok(edges.some((e) => String(e.via).includes("reshape")));
+});
+
+test("model router reserves high-end for qualitative review only", () => {
+  const review = routeModel({ role: "qualitative_review", requestedModel: "opus" });
+  assert.equal(review.tier, "high_end");
+  const heavy = routeModel({ role: "feed_generation", requestedModel: "opus", tokenHeavy: true });
+  assert.equal(heavy.tier, "cheap_llm");
+  assert.throws(() => assertModelPolicy("feed_generation", "claude-opus-4"), /Model policy/);
+  const jev = routeModel({ role: "box", needsImages: true });
+  assert.equal(jev.tier, "jev");
+  assert.match(jev.suggestedModel, /1\.14/);
+});
+
+test("Jev client fixture mode + Danger-Zone header for Box/images", async () => {
+  const client = createJevClient({ mode: "fixture", fixture: "box-focus" });
+  const meta = prepareRequestMeta({
+    state: { capture: "uuid-img" },
+    questions: { focus_box: { type: "box", instructions: "subject in `capture`" } },
+    assets: { "uuid-img": { type: "image", format: "png", data_base64: "aa" } },
+  });
+  assert.equal(meta.usesImages, true);
+  assert.equal(meta.headers["TypeSafe-Danger-Zone-Images"], "true");
+  assert.equal(meta.model, "jev-1.14.0");
+  const res = await client.systemOne({
+    state: { capture: "x" },
+    questions: { focus_box: { type: "box", instructions: "x" } },
+  });
+  assert.equal(res.answers.focus_box.type, "box");
+  assert.equal(res._meta.mode, "fixture");
+});
+
+test("gates: noul confidence and box min conf safeguard", () => {
+  const n = decideFromNoul(0.92);
+  assert.equal(n.outcome, "act");
+  const weak = decideFromBox({ top: 0, bottom: 1, left: 0, right: 1 }, 0.1);
+  assert.equal(weak.outcome, "abstain");
+  const strong = decideFromBox({ top: 0.2, bottom: 0.8, left: 0.2, right: 0.8 }, BOX_MIN_CONF);
+  assert.equal(strong.outcome, "act");
+});
+
+test("unconventional rubric reuse with quality safeguards", () => {
+  const signals = deriveReuseSignals({
+    innovation_fit: { type: "score", score: 2.5, confidence: 0.8 },
+    focus_box: {
+      type: "box",
+      box: { top: 0.1, bottom: 0.5, left: 0.1, right: 0.4 },
+      confidence: 0.2,
+    },
+    next_skill: {
+      type: "choice",
+      choice: "greybox_and_feel",
+      confidence: 0.4,
+      probabilities: { a: 0.34, b: 0.33, c: 0.33 },
+    },
+    phase_ready: { type: "noul", noul: 0.2 },
+  });
+  assert.ok(signals.tokenBudgetMultiplier > 1);
+  assert.equal(signals.focusBox, null); // below BOX_MIN_CONF
+  assert.ok(signals.escalateQualitativeReview);
+  assert.equal(signals.reviewRoute.tier, "high_end");
+  assert.ok(signals.softPruneDownstream);
+  assert.ok(signals.qualitySafeguards.length >= 2);
+});
+
+test("token optimizer prunes low-yield questions organically", () => {
+  let mem = emptyOptimizerMemory();
+  for (let i = 0; i < 3; i++) {
+    mem = recordFeedback(mem, {
+      answers: [
+        { key: "phase_ready", confidence: 0.9, outcome: "act" },
+        { key: "noise_metric", confidence: 0.1, outcome: "abstain" },
+      ],
+      usage: { input_tokens: 800 },
+      innovationScore: 2,
+      nodeId: 7,
+    });
+  }
+  assert.ok(mem.runs === 3);
+  assert.ok(mem.highYieldQuestions.includes("phase_ready"));
+  assert.ok(mem.pruneQuestionKeys.includes("noise_metric") || mem.lowYieldQuestions.includes("noise_metric"));
+  const compressed = compressState(
+    { intent: "x", memory_hints: { avg_input_tokens: 800 }, node: { id: 1, gameplay: "a", aesthetics: "b", features: "c", clusters: {} }, unused: null },
+    { ...mem, tokenBudgetMultiplier: 0.8 },
+  );
+  assert.equal(compressed.memory_hints, undefined);
+  assert.equal(compressed.unused, undefined);
+  assert.equal(compressed.node.clusters, undefined);
+});
+
+test("LLM feed is deterministic by default and rejects high-end for feed role", async () => {
+  const feed = await generateJevFeed(
+    { intent: "racer", innovation: "musical engines", focus: "handling" },
+    { jevKind: "choice", answerKey: "select" },
+  );
+  assert.equal(feed.source, "deterministic_feed");
+  assert.equal(feed.questions.select.type, "choice");
+  assert.equal(feed.route.tier, "cheap_llm");
+  assert.throws(() => assertModelPolicy("candidate_gen", "astra"), /Model policy/);
+});
+
+test("memory store refuses secret-like keys", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ogs-mem-"));
+  try {
+    const file = path.join(dir, "memory.json");
+    const mem = loadMemory(file);
+    mem.optimizer.runs = 1;
+    saveMemory(file, mem);
+    assert.throws(() => saveMemory(file, { ...mem, TYPESAFE_API_KEY: "sk-test" }), /secret/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("skill chain run is fixture-complete and fingerprint-stable", async () => {
+  const chain = loadChain("game-production");
+  assert.equal(chain.id, "game-production");
+  const a = await runSkillChain({
+    chain,
+    seed: "d20-graph-v1",
+    jevMode: "fixture",
+    includeImages: true,
+    intent: {
+      text: "make a roguelite",
+      innovation: "adaptive musical engines",
+      focus: "feel",
+    },
+  });
+  const b = await runSkillChain({
+    chain,
+    seed: "d20-graph-v1",
+    jevMode: "fixture",
+    includeImages: true,
+    intent: {
+      text: "make a roguelite",
+      innovation: "adaptive musical engines",
+      focus: "feel",
+    },
+  });
+  assert.equal(a.fingerprint, b.fingerprint);
+  assert.equal(a.graph.nodeCount, 1024);
+  assert.ok(a.steps.some((s) => s.id === "S03_branch_choice" && s.status === "ok"));
+  assert.ok(a.steps.some((s) => s.id === "S06_visual_box" && s.status === "ok"));
+  assert.ok(a.usageTotals.input_tokens > 0);
+  assert.ok(a.decisions.length >= 3);
+});
+
+test("choice entropy helper", () => {
+  assert.ok(choiceEntropy({ a: 0.5, b: 0.5 }) > 0.9);
+  assert.ok(choiceEntropy({ a: 1 }) < 0.01);
+});
+
+test("fingerprint stability for objects", () => {
+  assert.equal(fingerprint({ b: 1, a: 2 }), fingerprint({ a: 2, b: 1 }));
+});

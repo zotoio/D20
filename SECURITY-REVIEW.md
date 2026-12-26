@@ -225,3 +225,16 @@ Tested `jsfxr@1.4.1` alone and paired with `kokoro-js@1.2.1` using `pnpm install
 - Part 3 was performed via static code inspection, automated scanners (`gitleaks`, `osv-scanner`, `zizmor`, `semgrep`), and npm registry/consumer lockfile audits; GPU model inference for `TRELLIS`, `TRELLIS.2`, `HY-Motion-1.0`, and `Kokoro` was not executed on this CPU-only VM.
 - Semgrep reported 79 parse errors on large C++/TypeScript files inside `ChiR24/Unreal_mcp`; its native transport, capability-authorization, consent-ledger, remote-access, and console-policy files were audited manually.
 - Findings apply strictly to the pinned 8-character commits listed above.
+
+---
+
+## Addendum — Skill-chain Jev client (no new npm dependency)
+
+`scripts/skill-chains/` talks to TypeSafe System One with a **raw HTTPS client** (Node `fetch`) or offline fixtures. It does **not** add `@typesafe-ai/sdk` (that package’s 0.7.x line requires Node >= 22; this plugin stays on Node >= 20 with zero runtime npm deps).
+
+| Control | Mitigation |
+| --- | --- |
+| Secrets | `TYPESAFE_API_KEY` / `JEV_API_KEY` via env only; `probe_credentials.mjs` prints `SET`/`MISSING`; memory JSON refuses `api_key` / `sk-` shaped payloads |
+| Images / Box | Opt-in header `TypeSafe-Danger-Zone-Images: true` only when assets or Box questions are present; upstream marks the feature dreamer-ready |
+| Spend | Fixture mode default; confirm before live calls |
+| Model policy | High-end model ids rejected for token-heavy feed roles in `model-router.mjs` |

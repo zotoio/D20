@@ -1,0 +1,278 @@
+/**
+ * Deterministic skill-chain executor with Jev decisioning, LLM feed generation,
+ * 1024-node branching graph, token optimization, and model-tier routing.
+ *
+ * Same seed + chain version + memory snapshot → same run fingerprint.
+ * Evolution happens only through recorded feedback into memory (organic over time).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createBranchingGraph } from "./branching-graph.mjs";
+import { createJevClient, estimateRequestTokens } from "./jev-client.mjs";
+import {
+  decideFromBox,
+  decideFromChoice,
+  decideFromNoul,
+  decideFromScore,
+  formatUsage,
+} from "./gates.mjs";
+import { generateJevFeed } from "./llm-feed.mjs";
+import { routeModel } from "./model-router.mjs";
+import { compressState, recordFeedback } from "./token-optimizer.mjs";
+import { deriveReuseSignals } from "./rubric-reuse.mjs";
+import { fingerprint } from "./hash.mjs";
+import { defaultMemory } from "./memory-store.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const CHAINS_DIR = path.join(__dirname, "chains");
+
+export function loadChain(chainIdOrPath) {
+  if (chainIdOrPath.endsWith(".json")) {
+    return JSON.parse(readFileSync(chainIdOrPath, "utf8"));
+  }
+  const candidates = [
+    path.join(CHAINS_DIR, `${chainIdOrPath}.chain.json`),
+    path.join(CHAINS_DIR, `${chainIdOrPath}.json`),
+  ];
+  const file = candidates.find((p) => existsSync(p));
+  if (!file) throw new Error(`Chain not found: ${chainIdOrPath} (tried ${candidates.join(", ")})`);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/**
+ * @param {object} opts
+ * @param {string|object} opts.chain chain id or loaded definition
+ * @param {string} [opts.seed]
+ * @param {object} [opts.memory]
+ * @param {object} [opts.intent]
+ * @param {"fixture"|"live"} [opts.jevMode]
+ * @param {object} [opts.jev]
+ * @param {Function} [opts.generateFeed]
+ * @param {boolean} [opts.includeImages]
+ */
+export async function runSkillChain(opts) {
+  const chain = typeof opts.chain === "string" ? loadChain(opts.chain) : opts.chain;
+  const memory = opts.memory || defaultMemory();
+  const seed = opts.seed || memory.graphSeed || chain.graph?.seed || "d20-graph-v1";
+  const graph = createBranchingGraph({ seed, steer: memory.steer || {} });
+  const jev = opts.jev || createJevClient({ mode: opts.jevMode || "fixture" });
+
+  const intent = opts.intent || {};
+  let nodeId =
+    graph.findByLabels(chain.graph?.start || {}) ??
+    graph.encode(0, 0, 0);
+
+  const run = {
+    chainId: chain.id,
+    chainVersion: chain.version,
+    seed: String(seed),
+    startedAt: new Date().toISOString(),
+    steps: [],
+    graph: graph.summary(),
+    nodeId,
+    node: graph.nodeLabel(nodeId),
+    decisions: [],
+    reuse: null,
+    escalation: null,
+    usageTotals: { input_tokens: 0, output_tokens: 0 },
+  };
+
+  let optimizer = memory.optimizer;
+  let lastReuse = null;
+
+  for (const step of chain.steps) {
+    if (step.type === "conditional") {
+      if (step.when === "escalateQualitativeReview" && lastReuse?.escalateQualitativeReview) {
+        const route = routeModel({
+          role: "qualitative_review",
+          requestedModel: intent.reviewModel || "opus",
+        });
+        run.escalation = {
+          step: step.id,
+          route,
+          note: step.note,
+        };
+        run.steps.push({ id: step.id, type: step.type, status: "escalated", route });
+      } else {
+        run.steps.push({ id: step.id, type: step.type, status: "skipped" });
+      }
+      continue;
+    }
+
+    if (step.type === "deterministic") {
+      const result = runDeterministicStep(step, { graph, nodeId, run, optimizer, lastReuse });
+      if (result.nodeId != null) {
+        nodeId = result.nodeId;
+        run.nodeId = nodeId;
+        run.node = graph.nodeLabel(nodeId);
+      }
+      if (result.reuse) {
+        lastReuse = result.reuse;
+        run.reuse = result.reuse;
+      }
+      if (result.optimizer) optimizer = result.optimizer;
+      run.steps.push({ id: step.id, type: step.type, status: "ok", ...result.trace });
+      continue;
+    }
+
+    if (step.type === "jev") {
+      if (step.requiresImages && !opts.includeImages && step.optional) {
+        run.steps.push({ id: step.id, type: step.type, status: "skipped_no_images" });
+        continue;
+      }
+
+      const route = routeModel({
+        role: step.role || "decision",
+        needsImages: Boolean(step.requiresImages),
+      });
+
+      const feed = await generateJevFeed(
+        {
+          intent: intent.text || intent.intent || "make a game",
+          innovation: intent.innovation,
+          focus: intent.focus,
+          brief: intent.brief,
+          graph,
+          nodeId,
+          memory: optimizer,
+        },
+        step,
+        { generate: opts.generateFeed, model: intent.feedModel },
+      );
+
+      feed.state = compressState(feed.state, optimizer);
+
+      const estimated = estimateRequestTokens({ state: feed.state, questions: feed.questions });
+      const response = await jev.systemOne(
+        {
+          model: route.suggestedModel,
+          state: feed.state,
+          questions: feed.questions,
+          assets: feed.assets,
+        },
+        { fixture: step.fixture, forceFixture: jev.mode === "fixture" },
+      );
+
+      const decided = decideAnswers(response.answers, step);
+      run.usageTotals.input_tokens += response.usage?.input_tokens || 0;
+      run.usageTotals.output_tokens += response.usage?.output_tokens || 0;
+
+      // Advance graph when Choice names n<id>.
+      const branchChoice = decided.find((d) => d.key === (step.answerKey || "branch") || d.key === "branch");
+      if (step.onAct === "advance_graph" && branchChoice?.outcome === "act") {
+        const m = String(branchChoice.proposal?.choice || "").match(/^n(\d+)$/);
+        if (m) {
+          const nextId = Number(m[1]);
+          if (nextId >= 0 && nextId < graph.nodeCount) {
+            // Blend Jev probs into entropy walk for organic branching.
+            const walked = graph.step(nodeId, {
+              stepSeed: `${run.chainId}:${step.id}`,
+              jevProbabilities: response.answers?.[branchChoice.key]?.probabilities,
+            });
+            // Prefer explicit Jev choice when it is a neighbor; else entropy step.
+            const neighborIds = new Set(graph.neighbors(nodeId).map((e) => e.to));
+            nodeId = neighborIds.has(nextId) ? nextId : walked.to;
+            run.nodeId = nodeId;
+            run.node = graph.nodeLabel(nodeId);
+          }
+        }
+      }
+
+      const reuse = deriveReuseSignals(response.answers, { preferredReviewModel: intent.reviewModel });
+      lastReuse = reuse;
+      run.reuse = reuse;
+
+      optimizer = recordFeedback(optimizer, {
+        answers: decided.map((d) => ({
+          key: d.key,
+          confidence: d.confidence,
+          outcome: d.outcome,
+        })),
+        usage: response.usage,
+        nodeId,
+        innovationScore: response.answers?.innovation_fit?.score,
+      });
+
+      run.decisions.push(...decided.map((d) => ({ step: step.id, ...d })));
+      run.steps.push({
+        id: step.id,
+        type: step.type,
+        status: "ok",
+        route,
+        feedSource: feed.source,
+        feedFingerprint: feed.feedFingerprint,
+        estimatedTokens: estimated,
+        usage: formatUsage(response.usage),
+        model: response.model,
+        decisions: decided,
+        reuse,
+      });
+      continue;
+    }
+
+    run.steps.push({ id: step.id, type: step.type, status: "unknown_type" });
+  }
+
+  run.finishedAt = new Date().toISOString();
+  run.fingerprint = fingerprint({
+    chainId: chain.id,
+    chainVersion: chain.version,
+    seed,
+    nodeId: run.nodeId,
+    decisions: run.decisions,
+    graphFingerprint: run.graph.fingerprint,
+    optimizerFingerprint: optimizer.fingerprint,
+  });
+  run.optimizer = optimizer;
+
+  return run;
+}
+
+function runDeterministicStep(step, ctx) {
+  if (step.action === "route_policy_banner") {
+    return {
+      trace: {
+        policy: {
+          high_end: "qualitative_review | human_interaction | design_review only",
+          jev: "decision bulk including Box + images",
+          cheap_llm: "feed generation for Jev inputs",
+          deterministic: "scaffolds, hashing, gates, graph walk",
+        },
+      },
+    };
+  }
+  if (step.action === "resolve_graph_node") {
+    return {
+      nodeId: ctx.nodeId,
+      trace: { node: ctx.run.node, graphNodes: ctx.graph.nodeCount },
+    };
+  }
+  if (step.action === "apply_reuse_and_optimize") {
+    return {
+      reuse: ctx.lastReuse,
+      optimizer: ctx.optimizer,
+      trace: {
+        tokenBudgetMultiplier: ctx.optimizer?.tokenBudgetMultiplier,
+        pruneQuestionKeys: ctx.optimizer?.pruneQuestionKeys,
+        reuseSafeguards: ctx.lastReuse?.qualitySafeguards || [],
+      },
+    };
+  }
+  return { trace: { action: step.action, note: "noop" } };
+}
+
+function decideAnswers(answers, step) {
+  const out = [];
+  for (const [key, ans] of Object.entries(answers || {})) {
+    if (!ans || typeof ans !== "object") continue;
+    let decided;
+    if (ans.type === "noul") decided = decideFromNoul(ans.noul, step.gate);
+    else if (ans.type === "choice") decided = decideFromChoice(ans.choice, ans.confidence, step.gate);
+    else if (ans.type === "score") decided = decideFromScore(ans.score, ans.confidence, { thresholds: step.gate });
+    else if (ans.type === "box") decided = decideFromBox(ans.box, ans.confidence);
+    else continue;
+    out.push({ key, type: ans.type, ...decided });
+  }
+  return out;
+}
