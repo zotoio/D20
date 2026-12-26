@@ -23,7 +23,7 @@ from .hf import (
     model_access_report,
     snapshot_download,
 )
-from .python_runtime import create_venv, resolve_python
+from .python_runtime import create_venv, resolve_python, venv_bin_dir
 
 TOOL_KEYS = (
     "comfyui",
@@ -57,7 +57,8 @@ def build_tmp_dir(root: Path) -> Path:
 def install_env(py: Path, root: Path | None = None) -> dict[str, str]:
     """Env for pip/builds: venv bin on PATH; TMPDIR on the install-root filesystem when known."""
     env = os.environ.copy()
-    bin_dir = str(Path(py).resolve().parent)
+    # absolute() — not resolve() — so uv-symlinked bin/python still yields venvs/<tool>/bin.
+    bin_dir = str(venv_bin_dir(py))
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
     if root is not None:
         tmp = str(build_tmp_dir(root))

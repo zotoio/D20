@@ -229,6 +229,40 @@ class PipNoIsolationContractTests(unittest.TestCase):
         self.assertNotIn('_pip_git(py, dep["repo"], dep["commit"])', src)
 
 
+class VenvBinPathSymlinkTests(unittest.TestCase):
+    def test_venv_bin_dir_does_not_follow_python_symlink(self) -> None:
+        from local_gpu.install.python_runtime import venv_bin_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Simulate uv: venvs/kimodo/bin/python → ~/.local/share/uv/python/.../python3.10
+            uv_dir = root / "uv" / "cpython-3.10" / "bin"
+            uv_dir.mkdir(parents=True)
+            real_py = uv_dir / "python3.10"
+            real_py.write_text("#!/bin/sh\nexit 0\n")
+            real_py.chmod(0o755)
+
+            venv_bin = root / "venvs" / "kimodo" / "bin"
+            venv_bin.mkdir(parents=True)
+            link_py = venv_bin / "python"
+            link_py.symlink_to(real_py)
+            cmake = venv_bin / "cmake"
+            cmake.write_text("#!/bin/sh\necho cmake\n")
+            cmake.chmod(0o755)
+
+            self.assertTrue(link_py.is_symlink())
+            self.assertEqual(venv_bin_dir(link_py), venv_bin.absolute())
+            # resolve() would wrongly yield the uv directory (the bug on zoto).
+            self.assertEqual(link_py.resolve().parent, uv_dir.resolve())
+            self.assertNotEqual(venv_bin_dir(link_py), link_py.resolve().parent)
+
+            env = core.install_env(link_py, root)
+            path_head = env["PATH"].split(os.pathsep)[0]
+            self.assertEqual(path_head, str(venv_bin.absolute()))
+            self.assertNotEqual(path_head, str(uv_dir.resolve()))
+            self.assertTrue((Path(path_head) / "cmake").is_file())
+
+
 class BuildTmpAndFlashAttnTests(unittest.TestCase):
     def test_build_tmp_under_install_root_not_system_tmp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -239,7 +273,7 @@ class BuildTmpAndFlashAttnTests(unittest.TestCase):
             env = core.install_env(Path("/venv/bin/python"), root)
             self.assertEqual(env["TMPDIR"], str(d))
             self.assertEqual(env["TEMP"], str(d))
-            self.assertTrue(env["PATH"].startswith(str(Path("/venv/bin"))))
+            self.assertTrue(env["PATH"].startswith(str(Path("/venv/bin").absolute())))
 
     def test_install_flash_attn_tries_only_binary_then_source(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

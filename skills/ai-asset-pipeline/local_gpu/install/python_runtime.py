@@ -6,6 +6,17 @@ import subprocess
 from pathlib import Path
 
 
+def venv_bin_dir(python_path: Path | str) -> Path:
+    """Absolute ``…/bin`` for a venv interpreter **without** following symlinks.
+
+    uv-managed venvs often symlink ``bin/python`` to a shared cpython under
+    ``~/.local/share/uv/python/…``. ``Path.resolve()`` would put that uv directory
+    on ``PATH``, hiding pip-installed console scripts (``cmake``, ``ninja``, …)
+    that live next to the venv's ``python`` link.
+    """
+    return Path(python_path).expanduser().absolute().parent
+
+
 def resolve_python(version: str, install_root: Path) -> str:
     """Return a Python interpreter for the given X.Y version (no silent fallback to wrong runtime)."""
     ver = version.strip()
