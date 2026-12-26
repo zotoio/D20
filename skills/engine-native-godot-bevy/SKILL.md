@@ -1,24 +1,26 @@
 ---
 name: engine-native-godot-bevy
-description: Build desktop and native 2D/3D games or deterministic engine-rendered videos with Godot 4 (GDScript or C#/.NET using built-in Jolt Physics) and Bevy (Rust ECS). Covers build-time SceneTree scene generation, silent Godot serialization and physics traps, deterministic movie/offscreen capture, Bevy offscreen RenderTarget::Image capture, and Godot deserialization security rules (banning str_to_var and ConfigFile on untrusted data). Use for native Godot 4 or Bevy games and engine-rendered trailers.
+description: Build desktop and native 2D/3D games or deterministic engine-rendered videos with Godot 4 (GDScript or C#/.NET using built-in Jolt Physics), Bevy (Rust ECS), Unity Editor via Unity MCP (CoplayDev/unity-mcp), and Unreal Engine 5 via EngineWire MCP (ChiR24/Unreal_mcp). Covers build-time SceneTree scene generation, silent Godot serialization and physics traps, deterministic movie/offscreen capture, Bevy offscreen RenderTarget::Image capture, Godot deserialization security rules (banning str_to_var and ConfigFile on untrusted data), and ask-first loopback security guardrails for Unity and Unreal MCP bridges. Use for native Godot 4, Bevy, Unity, or Unreal games and engine-rendered trailers.
 license: MIT
 metadata:
   plugin: open-game-studio
   version: "1.1.0"
-  repos: htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics
+  repos: htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics, CoplayDev/unity-mcp, ChiR24/Unreal_mcp
 ---
 
-# Native Engines: Godot 4 (+ Jolt Physics) & Bevy
+# Native Engines: Godot 4 (+ Jolt), Bevy, Unity MCP & Unreal MCP
 
-Pick **Godot 4** when you want a mature 2D/3D desktop engine with built-in **Jolt Physics** and deterministic `--write-movie` capture, or **Bevy** when you want a pure-Rust ECS codebase with compile-time guarantees and high entity counts.
+Pick **Godot 4** when you want a mature open-source 2D/3D desktop engine with built-in **Jolt Physics** and deterministic `--write-movie` capture, **Bevy** when you want a pure-Rust ECS codebase with compile-time guarantees, or connect to an existing **Unity** (`CoplayDev/unity-mcp`) or **Unreal Engine 5** (`ChiR24/Unreal_mcp` EngineWire) editor project via MCP when the user is building in those engines.
 
 ## Choosing
 
-| Stack | Choose When | Build Gate |
+| Stack | Choose When | Build Gate / Entrypoint |
 | --- | --- | --- |
 | **Godot 4 (GDScript)** | User will also edit in Godot editor; fastest iteration; broadest export targets | `godot --headless --import` → `godot --headless --check-only --script <f>.gd` → `godot --headless --quit` (grep logs for `SCRIPT ERROR`) |
 | **Godot 4 (C# / .NET)** | Long unattended builds where `dotnet build` catches type errors early | `dotnet build` → `godot --headless --import` → `godot --headless --quit` |
 | **Bevy (Rust ECS)** | Pure-code Rust game, thousands of entities, strict type safety | `cargo fmt` → `cargo check` → `cargo build` |
+| **Unity Editor + Unity MCP** | Existing Unity project needing scene/prefab/script/test automation | `DISABLE_TELEMETRY=true uvx --from mcpforunityserver==10.3.0 mcp-for-unity --transport stdio` (ask first!) |
+| **Unreal Engine 5 + EngineWire MCP** | Existing UE5 project needing Blueprint/level/lighting/Sequencer automation | `pnpm dlx unreal-engine-mcp-server@0.6.0` on `127.0.0.1:3000` (ask first!) |
 
 Always check installed versions first (`godot --version`, `dotnet --version`, `cargo --version`) and match `project.godot` `config_version`, `.csproj` `Godot.NET.Sdk`, or `Cargo.toml` `bevy` minor version to the installed toolchain rather than guessing from memory.
 
@@ -50,3 +52,12 @@ Read `references/bevy-guide.md` for manifest profiles and the offscreen capture 
 3. Verify current API shapes in `~/.cargo/registry/src/.../bevy-*` rather than guessing from older releases.
 4. Enable `features = ["jpeg"]` on `bevy` if glTF textures use `.jpg` (otherwise textures silently load white).
 5. Capture headless Linux builds with a dedicated offscreen binary using `RenderTarget::Image` and `TimeUpdateStrategy::ManualDuration` — never the windowed binary under virtual X.
+
+## Unity MCP & Unreal EngineWire MCP High-Impact Rules
+
+Read `references/unity-and-unreal-mcp.md` for full MCP configs, capability-token hygiene, and tool guardrails.
+
+1. **Always ask first (`runs-code`) and save open scenes:** Both `CoplayDev/unity-mcp` (`execute_code` / C# script compile) and `ChiR24/Unreal_mcp` (`system_control.execute_python`) run arbitrary code inside the user's live editor process.
+2. **Loopback or `stdio` only:** Keep Unity MCP on `--transport stdio` or `--http-host 127.0.0.1` (never `0.0.0.0` as in upstream Docker/README examples) and keep Unreal EngineWire on `127.0.0.1:3000` with its optional OpenTunnel remote access **OFF** unless explicitly requested.
+3. **Disable Unity MCP opt-out telemetry:** Always set `DISABLE_TELEMETRY=true`, and never pass `--no-safety-checks` (blocked by `hooks/security-guard.mjs`).
+4. **Protect Unreal's capability token:** Keep `<Project>/Saved/MCP/capability-token` out of git and agent transcripts (`hooks/security-guard.mjs` blocks reads/writes to it).

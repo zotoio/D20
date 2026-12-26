@@ -1,6 +1,6 @@
 # Third-Party Notices & Upstream Licensing
 
-`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 32 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20) and 2026-12-25 (12). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
+`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 44 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20), 2026-12-25 (12), and 2026-12-26 (12). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
 
 ## Reviewed Repositories & Licenses
 
@@ -38,10 +38,22 @@
 | `mxgmn/WaveFunctionCollapse` | `de7d22e7` | MIT (code). Many sample pictures belong to others | Layouts from an example picture. Draw your own samples. The bundled tile solver is original code. |
 | `takram-design-engineering/three-geospatial` | `b012ad06` | MIT | Sky, haze and clouds (`@takram/three-atmosphere`, `@takram/three-clouds`, `@takram/three-geospatial`). |
 | `pmndrs/postprocessing` | `a1f10355` | Zlib. Demo textures: CC-BY-4.0. Demo colour lookup files: no licence | Bloom, anti-aliasing and tone mapping (`postprocessing`). Do not copy the demo files. |
+| `gamedev-skills/awesome-gamedev-agent-skills` | `2edd54a2` | Apache-2.0 (with `NOTICE`) | 82 reference skills across 12 game engines, disciplines and genres. Keep `NOTICE` if adapting files; do not install its conflicting router alongside `game-director`. |
+| `CoplayDev/unity-mcp` | `504ac098` | MIT | Unity Editor MCP bridge (`mcpforunityserver`). Separate authoring tool; disable opt-out telemetry (`DISABLE_TELEMETRY=true`) and keep loopback/`stdio`. |
+| `ChiR24/Unreal_mcp` | `667ee013` | MIT | Unreal Engine 5 EngineWire MCP bridge (`unreal-engine-mcp-server`). Separate authoring tool; protect `Saved/MCP/capability-token` and keep Remote Access off by default. |
+| `genex-games/genex-desktop` | `7eb13fa0` | MIT | Electron AI-native multi-engine game studio and playtest loop (`genex-desktop`). Separate desktop tool. |
+| `microsoft/TRELLIS` | `193e0502` | MIT (code & weights). Submodules `NVlabs/nvdiffrast`, `JeffreyXiang/diffoctreerast` and modified `nv-tlabs/FlexiCubes` carry non-commercial research-only licences | Local 3D generation model. Check sub-dependency licence terms before commercial use. |
+| `microsoft/TRELLIS.2` | `75fbf018` | MIT (code & weights). `NVlabs/nvdiffrast` and `nvdiffrec` carry NVIDIA non-commercial licences; DINOv3 carries Meta's gated DINOv3 licence | Local 4B O-Voxel PBR 3D generation model. Check sub-dependency and DINOv3 terms before commercial use. |
+| `Tencent-Hunyuan/HY-Motion-1.0` | `c71ea6c6` | Tencent HY-Motion 1.0 Community License Agreement (**EU, UK and South Korea excluded for BOTH model and Outputs**; 1M MAU commercial cap; no AI training on Outputs; mandatory Notice) | Text-to-3D humanoid motion model. Do not ship Outputs in the EU, UK or South Korea without a written Tencent licence. |
+| `jaisurya-dev-art/rigby2d` | `bca60e9c` | MIT OR Apache-2.0 (code & 9 runtimes). Demo assets (NILA, Rigbytron, Mammoth, scene demo): proprietary non-commercial Rigby2D Demo Content License v1.0 | 2D skeletal animation editor, runtimes, Kokoro lip-sync and sandboxed MCP. Never ship demo characters or voices. |
+| `RodZill4/material-maker` | `bc8ed144` | MIT | Procedural PBR texture authoring and 3D painting desktop tool with headless CLI export. |
+| `ACE-Music/ACE-Step` | `2571b814` | Apache-2.0 (code & weights) | Legacy v1 local AI music generation model; prefer `ACE-Step/ACE-Step-1.5` (MIT) for new projects. |
+| `chr15m/jsfxr` | `b7b6aa27` | Unlicense (Public Domain) | Zero-dependency procedural arcade/retro SFX synthesizer and WAV exporter (`jsfxr`). |
+| `hexgrad/kokoro` | `dfb907a0` | Apache-2.0 (code & Kokoro-82M weights). Optional system `espeak-ng` fallback is GPL-3.0 | Local 82M-parameter TTS voice acting and lip-sync audio source (`kokoro`, `kokoro-js`). Use `espeak-ng` at authoring time only; never statically link it into proprietary binaries. |
 
 ## Adapted Workflow Ideas
 
-The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 32 repositories above. Its licence:
+The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 44 repositories above. Its licence:
 
 ```text
 MIT License

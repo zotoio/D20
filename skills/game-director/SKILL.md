@@ -1,11 +1,11 @@
 ---
 name: game-director
-description: Entrypoint and orchestrator for designing, building, upgrading, polishing, and shipping 2D or 3D games across any agent client. Runs a short genre-aware brief, checks the computer's hardware, picks two to four fitting libraries from a security-reviewed catalog of 32 open-source repositories, and takes the game through eight stages that prove it is fun in grey boxes before any art, with user checkpoints, security defaults and test evidence. Use for any broad request to make, improve, or ship a game.
+description: Entrypoint and orchestrator for designing, building, upgrading, polishing, and shipping 2D or 3D games across any agent client. Runs a short genre-aware brief, checks the computer's hardware, picks two to four fitting libraries from a security-reviewed catalog of 44 open-source repositories, and takes the game through eight stages that prove it is fun in grey boxes before any art, with user checkpoints, security defaults, test evidence, and a zoto-rendered intro video with real audio. Use for any broad request to make, improve, or ship a game.
 license: MIT
 metadata:
   plugin: open-game-studio
   version: "1.1.0"
-  repos: Donchitos/Claude-Code-Game-Studios, majidmanzarpour/threejs-game-skills, seeconever/game-studio (workflow ideas)
+  repos: Donchitos/Claude-Code-Game-Studios, majidmanzarpour/threejs-game-skills, gamedev-skills/awesome-gamedev-agent-skills, seeconever/game-studio (workflow ideas)
 ---
 
 # Game Director
@@ -65,18 +65,20 @@ Match the brief to the right specialist skills — **load them phase-by-phase as
 | Grey-box prototype, balance bots, controls and hit feel | `greybox-and-feel` | Bundled starter and bots |
 | 2D browser or mobile game, tilemaps, pixel art | `engine-2d-phaser` | Phaser 4, Tiled, Pixelorama |
 | 3D browser world, foliage, PBR lookdev, shaders | `engine-3d-threejs` | Three.js, EZ-Tree, Vite + TypeScript |
-| Desktop native 2D/3D (editor or Rust ECS) | `engine-native-godot-bevy` | Godot 4 (GDScript/C# + Jolt), Bevy |
+| Desktop native 2D/3D (Godot, Bevy, Unity MCP, Unreal MCP) | `engine-native-godot-bevy` | Godot 4 (GDScript/C# + Jolt), Bevy, Unity MCP, Unreal EngineWire MCP |
 | Sky, light, reflections, water, grass, terrain | `worlds-and-atmosphere` | three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains |
 | Random dungeons, mazes and maps that can be finished | `procedural-levels` | Bundled tile solver, WaveFunctionCollapse |
 | Hand, face or body control by webcam | `gesture-controls` | MediaPipe |
 | Rigid bodies, vehicles, ragdolls, destruction, CCD | `physics-and-destruction` | Rapier 2D/3D, Jolt Physics |
 | Fire, smoke, explosions, trails, optical impact | `vfx-and-particles` | three.quarks (WebGL & WebGPU), pixelfx |
-| 3D heroes, anime avatars, rigging, 170+ animations | `characters-and-animation` | Mesh2Motion, three-vrm, UniRig, Kimodo |
+| 2D/3D heroes, anime avatars, rigging, lip-sync, motion | `characters-and-animation` | Mesh2Motion, three-vrm, Rigby2D, UniRig, Kimodo, HY-Motion-1.0 |
 | Autonomous enemies (vision, memory, chase, NavMesh) | `game-ai-yuka` | Yuka |
-| Procedural synths, adaptive soundtrack, AI music | `audio-and-music` | Tone.js, ACE-Step 1.5 |
-| Generated 2D sprites, 3D GLBs, voice lines, Blender | `ai-asset-pipeline` | Local GPU / Blender / paid APIs, Blender MCP, img2threejs |
+| Procedural synths, arcade SFX, AI music, local voice acting | `audio-and-music` | Tone.js, ACE-Step 1.5/v1, jsfxr, Kokoro-82M |
+| Generated 2D sprites, PBR textures, 3D GLBs, Blender | `ai-asset-pipeline` | Local GPU / TRELLIS & TRELLIS.2 / Material Maker / Blender MCP / img2threejs / paid APIs |
 | Authoritative online multiplayer & rooms | `multiplayer-colyseus` | Colyseus 0.18 |
-| QA captures, profiling, PC/Mac/iOS/Android/itch.io | `package-and-ship` | Canvas inspector, Tauri 2, Capacitor 9, butler |
+| QA captures, intro videos, profiling, PC/Mac/iOS/Android/itch.io | `package-and-ship` | Canvas inspector, `zoto` intro video pipeline, Genex Desktop, Tauri 2, Capacitor 9, butler |
+
+**Optional external discipline reference (`gamedev-skills/awesome-gamedev-agent-skills`):** 82 Apache-2.0 engine/discipline/genre reference skills (Godot, Unity, Unreal, Bevy, Phaser, Three.js, Ebitengine, Defold, LÖVE, pygame, Roblox). Reference individual discipline patterns when helpful, but **do not install its router or overwrite `AGENTS.md`** alongside Open Game Studio (`game-director` stays the single studio director).
 
 **Engine selection rule of thumb:**
 - Remote/shareable browser 2D → `engine-2d-phaser` (Phaser 4 + Tiled + Pixelorama)
@@ -95,8 +97,15 @@ Prove the game is fun with plain boxes before paying for art. Scale the depth to
 | 4. Game feel | Controls respond at once and hits land. **Stop: show the user** | `greybox-and-feel` |
 | 5. Lighting and reflections | One sun, one sky and one colour plan, still on boxes. **Stop: show the user** | `worlds-and-atmosphere` |
 | 6. World and biomes | Real shapes, characters and enemies in place of the boxes | `worlds-and-atmosphere`, `characters-and-animation`, `game-ai-yuka`, `procedural-levels` |
-| 7. VFX and audio | The main action, hit, reward and loss can each be seen and heard | `vfx-and-particles`, `audio-and-music` |
-| 8. Playtest | At least three rounds, each fixing the worst problem found; the last one is clean | `package-and-ship` |
+| 7. VFX & adaptive audio | The main action, hit, reward and loss can each be seen and heard, driven by an **adaptive soundtrack** that responds to gameplay state, intensity, speed, and transitions | `vfx-and-particles`, `audio-and-music` |
+| 8. Playtest & intro video | At least three rounds, each fixing the worst problem found (the last one clean), **plus a creative, engaging intro video rendered on `zoto` with an adaptive soundtrack** embedded in `README.md` | `package-and-ship`, `audio-and-music` |
+
+### Standing Studio Rules
+
+1. **All games must have creative and engaging intro videos, rendered on `zoto`.**
+   Before calling any game complete (Stage 8), produce a creative, engaging intro video (10–25 s, showcasing the world, hook, core action, impact juice, and title sting) captured on **real GPU hardware on `zoto` (RTX 4090)** with real mixed audio (never a silent software-rendered clip). Embed it in the game's `README.md` with a clickable poster fallback image for GitHub, and optionally wire it as a skippable in-game title/attract sequence.
+2. **All intros and games must have an adaptive soundtrack.**
+   Every game **and** its `zoto`-rendered intro video must feature an adaptive soundtrack that dynamically responds to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop. Build it with the 4-pillar `audio-and-music` stack (`Tone.js` real-time layering/filters/beat-synced transitions + `ACE-Step` BPM/key-locked stems + `jsfxr` SFX + `Kokoro-82M` voiceover/ducking). Full capture, adaptive mixing, and verification steps live in `audio-and-music/SKILL.md` and `package-and-ship/SKILL.md`.
 
 **How the stops work**
 - At a stop, give the user the link or build, the controls, and one question. End the turn and wait. Record the answer in `artifacts/game-progress.md`.
@@ -120,7 +129,8 @@ For larger jobs, `references/studio-roles.md` says who owns what when work is sp
 - **Confirm before spending:** Always state an estimated cost and get explicit user approval before the first paid image/3D/audio API call.
 - **Confirm before publishing:** Never run live `butler push`, store uploads, or public releases without a passing dry-run/preview and explicit user approval.
 - **Confirm before a model licence:** Model weights can have different terms from their code. Show the user the terms before downloading.
-- **Keep local servers on loopback:** Bind Vite (`127.0.0.1`), ACE-Step (`127.0.0.1:8001`), Kimodo (`SERVER_NAME=127.0.0.1`), and debug servers to localhost.
+- **Keep local servers on loopback:** Bind Vite (`127.0.0.1`), ACE-Step (`127.0.0.1:8001`), Kimodo (`SERVER_NAME=127.0.0.1`), Unity MCP (`127.0.0.1:8080` or `stdio`), Unreal EngineWire (`127.0.0.1:3000`, remote tunnel off), and local Gradio model UIs to localhost.
+- **Ask before connecting to editor MCPs or running outside code:** Blender MCP, Unity MCP, Unreal EngineWire MCP, and Genex Desktop native plugins execute code inside live user tools — always save work and get explicit approval first.
 - **Package manager:** Use `pnpm` for JavaScript dependencies and install current patched stable versions (`vite >= 8.3.7`, `@capacitor/android|ios >= 8.5.1` or `9.x`, Tauri `>= 2.11.1`).
 
 ## 6. Evidence Verification

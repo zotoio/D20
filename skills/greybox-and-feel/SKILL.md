@@ -75,7 +75,7 @@ Add feedback to the most frequent action first, in this order, and stop when it 
 6. knock-back
 7. a number, only if the player needs it
 
-Five sounds cover most games: action, hit, hurt, reward, end. Vary pitch by about 5% so repeats do not grate.
+Five sounds cover most games: action, hit, hurt, reward, end. Use `jsfxr` (`audio-and-music`) for instant zero-asset arcade presets during Stage 4, and vary pitch by about 5% so repeats do not grate. For deeper genre-specific feel, camera, or input tuning patterns, you can also consult individual discipline guides in `gamedev-skills/awesome-gamedev-agent-skills` (without installing its router).
 
 **Always include** a switch for screen shake, and respect the system's reduced-motion setting. Never flash the full screen more than three times a second.
 

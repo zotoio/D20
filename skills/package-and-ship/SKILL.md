@@ -1,11 +1,11 @@
 ---
 name: package-and-ship
-description: Run browser QA, canvas pixel inspection, performance profiling, desktop PC/Mac/Linux packaging with Tauri 2 (v2.13+), iOS and Android packaging with Capacitor 9 (v9.2+), and itch.io release uploads with butler. Enforces strict security defaults: explicit Tauri CSP (never null) and Tauri >= 2.11.1, Capacitor >= 8.5.1/9.x (fixing CVE-2026-103922) without production server.url, and mandatory butler dry-run/preview plus explicit user approval before live publish. Use for QA verification, debugging, packaging, or releasing any game.
+description: Run browser QA, canvas pixel inspection, performance profiling, zoto GPU-rendered intro video production (real audio + README embed with poster fallback), Genex Desktop playtest studio workflows, desktop PC/Mac/Linux packaging with Tauri 2 (v2.13+), iOS and Android packaging with Capacitor 9 (v9.2+), and itch.io release uploads with butler. Enforces strict security defaults: explicit Tauri CSP (never null) and Tauri >= 2.11.1, Capacitor >= 8.5.1/9.x (fixing CVE-2026-103922) without production server.url, and mandatory butler dry-run/preview plus explicit user approval before live publish. Use for QA verification, intro videos, debugging, packaging, or releasing any game.
 license: MIT
 metadata:
   plugin: open-game-studio
   version: "1.1.0"
-  repos: tauri-apps/tauri, ionic-team/capacitor, itchio/butler, majidmanzarpour/threejs-game-skills
+  repos: tauri-apps/tauri, ionic-team/capacitor, itchio/butler, genex-games/genex-desktop, majidmanzarpour/threejs-game-skills
 ---
 
 # QA, Packaging & Shipping: Canvas Inspector + Tauri 2 + Capacitor 9 + `butler`
@@ -46,7 +46,45 @@ It plays four rounds: a bot, a player who does nothing, random key mashing, and 
 - Gate debug overlays (`lil-gui`, stats, test hooks) behind dev mode or an explicit query flag.
 - Confirm zero console errors, zero page errors, zero 404 asset requests, non-blank varied pixels, and responsive HUD fit on desktop (`1280x720`) and mobile (`390x844`).
 
-## 2. Desktop PC / Mac / Linux Packaging (`Tauri 2`)
+## 2. Standing Studio Rules: `zoto` Intro Videos & Adaptive Soundtracks
+
+> **All games must have creative and engaging intro videos, rendered on `zoto`.**
+> **All intros and games must have an adaptive soundtrack.**
+
+Every finished game (Stage 8) must ship with a short, high-craft intro video — **never** a silent software-rendered clip, **never** a static title screen, and **never** a flat static music loop:
+
+1. **Render on real GPU hardware (`zoto` RTX 4090):** Capture on `zoto` using GPU-accelerated rendering (never SwiftShader / CPU fallback):
+   - **Browser games (Three.js / Phaser 4):** Drive a choreographed camera/gameplay script against `http://127.0.0.1:5188` with hardware GPU Chromium (`--enable-gpu`, real WebGL2/WebGPU) or capture the headed GPU window with `ffmpeg` (`x11grab`/NVENC `h264_nvenc`).
+   - **Godot 4:** Run deterministic GPU movie capture (`godot --write-movie artifacts/intro_raw.avi --fixed-fps 60`) or hardware display capture on `zoto`.
+   - **Bevy / Unity / Unreal:** Capture offscreen/sequencer frames at 60 fps on `zoto` and encode with `ffmpeg`.
+2. **Direct it like a real trailer (10–25 seconds, 1280x720 or 1920x1080, 30–60 fps):**
+   - **0–3 s (Hook & World):** Dramatic camera sweep or atmospheric establishing beat that immediately sets the mood.
+   - **3–12 s (Core Action & Juice):** Choreographed real gameplay showing the signature verb, enemy pressure, hits/VFX, and escalating stakes.
+   - **12–18 s (Payoff & Title Sting):** Clean climax moment cutting into the readable game title and tagline.
+3. **Adaptive soundtrack & real mixed audio (mandatory — never silent, never a flat static loop):** Pair the GPU video stream with an **adaptive soundtrack** mastered from `audio-and-music` (BPM/key-locked ACE-Step/Tone.js stems that dynamically build from the atmospheric opening into action escalation, speed/intensity beats, and title resolution, ducked under `Kokoro-82M` narration and punctuated by `jsfxr` impact/UI stings), loudness-normalized to `-14 LUFS`, encoded as H.264 `yuv420p` + AAC (`-movflags +faststart`) for universal browser/GitHub playback. Verify the muxed file has an active, non-silent audio track:
+   ```bash
+   ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate -of compact public/assets/intro.mp4
+   ffmpeg -i public/assets/intro.mp4 -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume"
+   ```
+4. **Extract a crisp poster frame** from the peak visual frame (never frame 0 if it fades from black):
+   ```bash
+   ffmpeg -y -ss 00:00:06 -i public/assets/intro.mp4 -frames:v 1 -q:v 2 public/assets/intro-poster.png
+   ```
+5. **Embed in the game's `README.md` with clickable poster fallback** so GitHub always renders an eye-catching preview even where inline `<video>` tags don't autoplay:
+   ```markdown
+   ## Intro Video
+
+   [![Watch the intro video](public/assets/intro-poster.png)](public/assets/intro.mp4)
+
+   <video src="public/assets/intro.mp4" poster="public/assets/intro-poster.png" controls playsinline width="100%"></video>
+   ```
+   (For GitHub-hosted releases/PRs where a raw repo MP4 needs external hosting or GitHub user-attachment drag-and-drop, keep the clickable poster image linked to the hosted video URL and commit the poster PNG.)
+6. **Optional in-game attract / intro mode:** Play `public/assets/intro.mp4` (or the live scripted camera attract sequence with the same adaptive audio cues) on the title screen with instant skip on any key/click/tap and a mute toggle.
+
+### Optional Studio Companion: `genex-games/genex-desktop`
+For multi-engine desktop orchestration and an integrated visual playtest loop across Three.js, Godot, Unity, Unreal, Blender, and Roblox, **`genex-games/genex-desktop`** (MIT, Electron v43 desktop app) provides a hardened sandboxed renderer (`contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`) with opt-in telemetry. **Security gates before use:** keep its optional computer-use driver (`cua-driver`) off unless explicitly requested, get user approval before enabling unsandboxed native editor plugins (`runs-code`), and confirm before enabling paid cloud Genex Tools (`mcp.genex.games/mcp`).
+
+## 3. Desktop PC / Mac / Linux Packaging (`Tauri 2`)
 
 ```bash
 pnpm add @tauri-apps/api
@@ -60,7 +98,7 @@ pnpm exec tauri init
 - **Least-privilege capabilities:** Grant only the specific Tauri v2 capability permissions the game actually uses in `src-tauri/capabilities/default.json` (never broad filesystem wildcards).
 - **Never prefix updater private keys with `VITE_`** (`CVE-2023-46115` class leak into client bundles).
 
-## 3. iOS & Android Packaging (`Capacitor 9`)
+## 4. iOS & Android Packaging (`Capacitor 9`)
 
 ```bash
 pnpm add @capacitor/core @capacitor/ios @capacitor/android
@@ -76,7 +114,7 @@ pnpm exec cap sync
 - **Strip `server.url` in production builds:** Only use `server.url` temporarily for local LAN live-reload; shipping with `server.url` hands full native bridge origin access to that host.
 - **Mobile gameplay readiness:** Include `viewport-fit=cover`, CSS `env(safe-area-inset-*)` HUD padding, `touch-action: none`, and multi-touch controls.
 
-## 4. Publishing to itch.io (`butler`)
+## 5. Publishing to itch.io (`butler`)
 
 Read `references/tauri-capacitor-butler.md` for full configs and multi-platform channel layouts.
 

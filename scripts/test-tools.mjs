@@ -45,7 +45,7 @@ test("schema checker reports each kind of mistake and refuses keywords it cannot
 
 test("catalog passes its schema, and the schema rejects damaged entries", () => {
   assert.deepEqual(validateSchema(CATALOG, SCHEMA), []);
-  assert.equal(CATALOG.libraries.length, 32);
+  assert.equal(CATALOG.libraries.length, 44);
   const damage = [
     (l) => delete l.license,
     (l) => delete l.hardware,
@@ -64,7 +64,9 @@ test("catalog passes its schema, and the schema rejects damaged entries", () => 
 });
 
 test("catalog flags the libraries that need special care", () => {
-  const [kimodo, unirig, blender, img] = pick("kimodo", "unirig", "mcp-for-blender", "img2threejs");
+  const [kimodo, unirig, blender, img, hyMotion, trellis, trellis2, unityMcp, unrealMcp, jsfxr, kokoro] = pick(
+    "kimodo", "unirig", "mcp-for-blender", "img2threejs", "hy-motion", "trellis", "trellis-2", "unity-mcp", "unreal-mcp", "jsfxr", "kokoro"
+  );
   assert.match(kimodo.license.weights, /NVIDIA/);
   assert.match(kimodo.license.weights, /non-commercial/);
   assert.equal(kimodo.hardware.minVramGb, 17);
@@ -75,6 +77,17 @@ test("catalog flags the libraries that need special care", () => {
   assert.ok(blender.confirm.includes("runs-code"));
   assert.ok(img.confirm.includes("paid-api"));
   assert.ok(!img.hardware.os.includes("win32"));
+  assert.equal(hyMotion.commercial.status, "check");
+  assert.match(hyMotion.commercial.note, /EU, UK, and South Korea/);
+  assert.ok(hyMotion.confirm.includes("model-license"));
+  assert.equal(trellis.commercial.status, "check");
+  assert.equal(trellis2.commercial.status, "check");
+  assert.ok(trellis2.confirm.includes("model-license"));
+  assert.ok(unityMcp.confirm.includes("runs-code"));
+  assert.ok(unrealMcp.confirm.includes("runs-code"));
+  assert.equal(jsfxr.license.code, "Unlicense");
+  assert.equal(kokoro.license.code, "Apache-2.0");
+  assert.equal(kokoro.license.weights, "Apache-2.0");
   for (const id of ["weedsjs", "pixelfx"]) assert.notEqual(pick(id)[0].package?.source, "npm");
 });
 

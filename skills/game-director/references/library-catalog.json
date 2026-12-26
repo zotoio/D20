@@ -1,6 +1,6 @@
 {
   "$schema": "./library-catalog.schema.json",
-  "reviewed": "2026-12-25",
+  "reviewed": "2026-12-26",
   "libraries": [
     {
       "id": "claude-code-game-studios",
@@ -932,6 +932,380 @@
       "renderer": "webgl",
       "postPipeline": "postprocessing",
       "security": []
+    },
+    {
+      "id": "awesome-gamedev-agent-skills",
+      "repo": "gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "2edd54a2",
+      "kind": "workflow",
+      "skill": "game-director",
+      "since": "1.1.0",
+      "use": "Reference catalog of 82 engine, discipline and genre patterns (Godot, Unity, Unreal, Bevy, Phaser, Three.js, Ebitengine, Defold, LÖVE, pygame, Roblox) and game-loop playtesting.",
+      "avoid": "Do not install its router or overwrite AGENTS.md next to this plugin; two directors give conflicting instructions.",
+      "license": {
+        "code": "Apache-2.0",
+        "note": "Keep NOTICE when adapting files."
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "security": [
+        "README recommends `npx skills add ... -y` and contains a sponsor banner (`mable.gg/mcp`); selectively reference individual discipline skills instead of replacing `game-director`."
+      ]
+    },
+    {
+      "id": "unity-mcp",
+      "repo": "CoplayDev/unity-mcp",
+      "commit": "504ac098",
+      "kind": "tool",
+      "skill": "engine-native-godot-bevy",
+      "since": "1.1.0",
+      "use": "Automating scenes, prefabs, materials, C# scripts and Unity Test Runner inside an open Unity Editor.",
+      "avoid": "Projects not using Unity, or scenes with unsaved work.",
+      "license": {
+        "code": "MIT"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none",
+        "tools": [
+          "python",
+          "uv"
+        ]
+      },
+      "package": {
+        "source": "pypi",
+        "name": "mcpforunityserver",
+        "version": "10.3.0"
+      },
+      "security": [
+        "`execute_code` compiles and runs arbitrary C# in Unity Editor via Roslyn (`safety_checks` is only a string denylist, never pass `--no-safety-checks`), and `manage_script` writes C# scripts Unity compiles.",
+        "Sends opt-out usage telemetry to `api-prod.coplay.dev` by default; always set `DISABLE_TELEMETRY=true`.",
+        "Upstream Docker/README examples bind HTTP to `0.0.0.0`; use `--transport stdio` or `--http-host 127.0.0.1`."
+      ],
+      "confirm": [
+        "runs-code"
+      ]
+    },
+    {
+      "id": "unreal-mcp",
+      "repo": "ChiR24/Unreal_mcp",
+      "commit": "667ee013",
+      "kind": "tool",
+      "skill": "engine-native-godot-bevy",
+      "since": "1.1.0",
+      "use": "Automating Unreal Engine 5 levels, Blueprints, lighting and Sequencer through EngineWire's loopback capability-token server.",
+      "avoid": "Projects not using Unreal Engine 5, or scenes with unsaved work.",
+      "license": {
+        "code": "MIT"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "package": {
+        "source": "npm",
+        "name": "unreal-engine-mcp-server",
+        "version": "0.6.0"
+      },
+      "security": [
+        "Exposes `system_control.execute_python` to run arbitrary Python inside Unreal Editor; ask before running scripts.",
+        "Protect `<Project>/Saved/MCP/capability-token` from git commits and agent reads.",
+        "Leave optional OpenTunnel public HTTPS Remote Access (`Door 3001`) OFF unless explicitly requested."
+      ],
+      "confirm": [
+        "runs-code"
+      ]
+    },
+    {
+      "id": "genex-desktop",
+      "repo": "genex-games/genex-desktop",
+      "commit": "7eb13fa0",
+      "kind": "tool",
+      "skill": "package-and-ship",
+      "since": "1.1.0",
+      "use": "Desktop Electron studio coordinating AI agents across Three.js, Godot, Unity, Unreal, Blender and Roblox with an integrated playtest loop.",
+      "avoid": "Headless servers or workflows that only need a CLI.",
+      "license": {
+        "code": "MIT"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "package": {
+        "source": "release",
+        "name": "genex-desktop",
+        "version": "0.2.18"
+      },
+      "security": [
+        "Optional computer-use driver (`cua-driver`, off by default) can control the OS desktop; native engine plugins run unsandboxed (Blender plugin calls `exec()`).",
+        "Optional Genex Tools (`mcp.genex.games/mcp`) spends paid credits; release builds auto-check `update.electronjs.org` / `packages.genex.games`."
+      ],
+      "confirm": [
+        "runs-code",
+        "paid-api"
+      ]
+    },
+    {
+      "id": "trellis",
+      "repo": "microsoft/TRELLIS",
+      "commit": "193e0502",
+      "kind": "model",
+      "skill": "ai-asset-pipeline",
+      "since": "1.1.0",
+      "use": "Local image-to-3D and text-to-3D GLB/Gaussian generation on a 16 GB+ NVIDIA Linux GPU.",
+      "avoid": "Before the fun check, non-Linux/non-NVIDIA machines, or commercial games without clearing sub-dependency licences.",
+      "license": {
+        "code": "MIT",
+        "weights": "MIT",
+        "note": "`setup.sh` installs `NVlabs/nvdiffrast`, `JeffreyXiang/diffoctreerast` and modified `nv-tlabs/FlexiCubes`, which carry non-commercial research-only licences."
+      },
+      "commercial": {
+        "status": "check",
+        "note": "Core TRELLIS code and weights are MIT, but its CUDA renderer extensions (`nvdiffrast`, `diffoctreerast`, `FlexiCubes`) are non-commercial research only."
+      },
+      "hardware": {
+        "gpu": "nvidia-required",
+        "minVramGb": 16,
+        "os": [
+          "linux"
+        ],
+        "tools": [
+          "python"
+        ]
+      },
+      "security": [
+        "Loads `facebookresearch/dinov2` via `torch.hub.load` (runs GitHub hub Python code) and uses `weights_only=False` / `allow_pickle=True` in training/dataset helpers; use official safetensors inference weights only.",
+        "Keep Gradio bound to `GRADIO_SERVER_NAME=127.0.0.1` and never pass `--share`."
+      ],
+      "confirm": [
+        "model-license"
+      ]
+    },
+    {
+      "id": "trellis-2",
+      "repo": "microsoft/TRELLIS.2",
+      "commit": "75fbf018",
+      "kind": "model",
+      "skill": "ai-asset-pipeline",
+      "since": "1.1.0",
+      "use": "Local 4B-parameter O-Voxel PBR image-to-3D mesh and texture generation on a 24 GB NVIDIA Linux GPU (`zoto` RTX 4090).",
+      "avoid": "Machines below 24 GB NVIDIA VRAM, or commercial games without clearing sub-dependency licences.",
+      "license": {
+        "code": "MIT",
+        "weights": "MIT",
+        "note": "`setup.sh` installs `NVlabs/nvdiffrast` and `nvdiffrec` (non-commercial NVIDIA Source Code License), and inference pulls Meta's gated DINOv3 vision encoder."
+      },
+      "commercial": {
+        "status": "check",
+        "note": "Core TRELLIS.2 code and weights are MIT, but `nvdiffrast`/`nvdiffrec` are non-commercial (`trellis2_texturing.py` imports `nvdiffrast`) and DINOv3 carries Meta's gated licence."
+      },
+      "hardware": {
+        "gpu": "nvidia-required",
+        "minVramGb": 24,
+        "os": [
+          "linux"
+        ],
+        "tools": [
+          "python"
+        ]
+      },
+      "security": [
+        "`BiRefNet.py` loads `ZhengPeng7/BiRefNet` with `trust_remote_code=True`, and `image_feature_extractor.py` runs `torch.hub.load('facebookresearch/dinov2')`; pin revisions and run in an isolated venv.",
+        "Keep Gradio bound to `GRADIO_SERVER_NAME=127.0.0.1` and never pass `--share`."
+      ],
+      "confirm": [
+        "model-license"
+      ]
+    },
+    {
+      "id": "hy-motion",
+      "repo": "Tencent-Hunyuan/HY-Motion-1.0",
+      "commit": "c71ea6c6",
+      "kind": "model",
+      "skill": "characters-and-animation",
+      "since": "1.1.0",
+      "use": "Local text-to-3D humanoid motion clips (SMPL-H/FBX) on a 24–26 GB NVIDIA GPU when Mesh2Motion and Kimodo do not suffice and the game will NOT be distributed in the EU, UK, or South Korea.",
+      "avoid": "Any game distributed to players in the EU, UK, or South Korea (Outputs are prohibited there!), or games over 1M MAU; prefer Mesh2Motion (CC0) or Kimodo (`Kimodo-SOMA-RP-v1.2`).",
+      "license": {
+        "code": "Tencent HY-Motion 1.0 Community License Agreement",
+        "weights": "Tencent HY-Motion 1.0 Community License Agreement (EU, UK and South Korea excluded for BOTH model and Outputs; 1M MAU commercial cap)",
+        "note": "Also downloads Qwen3-8B and OpenAI CLIP encoders, and `requirements.txt` uses an external Inria GitLab PyPI index for `fbxsdkpy`."
+      },
+      "commercial": {
+        "status": "check",
+        "note": "STRICT TERRITORY BAN: Sections 1(l) and 5(c) prohibit using or distributing HY-Motion OR its generated Outputs in the EU, UK, and South Korea, and cap commercial use at 1M MAU without a written Tencent licence."
+      },
+      "hardware": {
+        "gpu": "nvidia-required",
+        "minVramGb": 26,
+        "lowVramGb": 24,
+        "lowVramHow": "HY-Motion-1.0-Lite",
+        "os": [
+          "linux"
+        ],
+        "tools": [
+          "python"
+        ]
+      },
+      "security": [
+        "`motion_diffusion.py:188` loads inference checkpoints with `torch.load(..., weights_only=False)` (pickle RCE on untrusted checkpoints); `loaders.py` uses `yaml.FullLoader` and `smplh2woodfbx.py` uses `allow_pickle=True`.",
+        "`requirements.txt:1` adds `--extra-index-url https://gitlab.inria.fr/...` and pins packages with 51 OSV advisories; isolate in a dedicated venv and bind `GRADIO_SERVER_NAME=127.0.0.1`."
+      ],
+      "confirm": [
+        "model-license"
+      ]
+    },
+    {
+      "id": "rigby2d",
+      "repo": "jaisurya-dev-art/rigby2d",
+      "commit": "bca60e9c",
+      "kind": "tool",
+      "skill": "characters-and-animation",
+      "since": "1.1.0",
+      "use": "2D skeletal animation, mesh deformation, IK, Kokoro audio viseme lip-sync and 9 native game runtimes (Phaser 4, PixiJS 8, Godot 4, Unity, Defold, Cocos, Ren'Py, JS, Rust) with a `--root`-confined stdio MCP server.",
+      "avoid": "3D characters, or shipping its proprietary demo characters (NILA, Rigbytron, Mammoth).",
+      "license": {
+        "code": "MIT OR Apache-2.0",
+        "note": "Demo content (NILA, Rigbytron, Mammoth, scene demo) is under the non-commercial Rigby2D Demo Content License v1.0; never ship demo assets or train ML voices on NILA."
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "package": {
+        "source": "release",
+        "name": "rigby2d",
+        "version": "bca60e9c"
+      },
+      "security": [
+        "Always confine `rigby2d-mcp --root <project-dir>` (`run_script` is sandboxed inside Pyodide WASM).",
+        "Source `package.json` pins `vite@^8.3.4` (`GHSA-p4f5-76q4-ffq7`); use the official Tauri 2.12+ desktop release or upgrade Vite >= 8.3.7 on `127.0.0.1`."
+      ]
+    },
+    {
+      "id": "material-maker",
+      "repo": "RodZill4/material-maker",
+      "commit": "bc8ed144",
+      "kind": "tool",
+      "skill": "ai-asset-pipeline",
+      "since": "1.1.0",
+      "use": "Procedural PBR texture authoring (`.ptex` -> albedo/normal/roughness/metallic/AO) and 3D painting with headless CLI `--export`.",
+      "avoid": "Hand-drawn pixel-art sprites; use Pixelorama.",
+      "license": {
+        "code": "MIT"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "package": {
+        "source": "release",
+        "name": "material-maker",
+        "version": "bc8ed144"
+      },
+      "security": [
+        "Generator nodes evaluate Godot `Expression` strings and clipboard paste fetches `http*` URLs; open only trusted local `.ptex` graphs."
+      ]
+    },
+    {
+      "id": "ace-step-v1",
+      "repo": "ACE-Music/ACE-Step",
+      "commit": "2571b814",
+      "kind": "model",
+      "skill": "audio-and-music",
+      "since": "1.1.0",
+      "use": "Legacy v1 local AI music generation (Apache-2.0) when an existing v1 checkpoint is required; prefer `ace-step` (ACE-Step 1.5, MIT) for all new games.",
+      "avoid": "New games (use ACE-Step 1.5), or running `infer-api.py` / `trainer-api.py`.",
+      "license": {
+        "code": "Apache-2.0",
+        "weights": "Apache-2.0"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "recommended",
+        "tools": [
+          "python"
+        ]
+      },
+      "security": [
+        "`infer-api.py:106` and `trainer-api.py:250` hardcode unauthenticated `0.0.0.0:8000` (`infer-api.py` also allows arbitrary `output_path` file writes); blocked by the shell guard.",
+        "`pipeline_ace_step.py` calls `torch.load` without `weights_only=True` and `trainer.py` uses `trust_remote_code=True`; keep `acestep/gui.py` on `127.0.0.1` without `--share` and use official weights only."
+      ]
+    },
+    {
+      "id": "jsfxr",
+      "repo": "chr15m/jsfxr",
+      "commit": "b7b6aa27",
+      "kind": "library",
+      "skill": "audio-and-music",
+      "since": "1.1.0",
+      "use": "Zero-dependency procedural arcade/retro SFX (`pickupCoin`, `laserShoot`, `explosion`, `hitHurt`, `jump`, `powerUp`, `blipSelect`) live in Web Audio or baked to `.wav` via `sfxr-to-wav`.",
+      "avoid": "Realistic orchestral music or spoken dialogue; use ACE-Step 1.5 and Kokoro.",
+      "license": {
+        "code": "Unlicense"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none"
+      },
+      "package": {
+        "source": "npm",
+        "name": "jsfxr",
+        "version": "1.4.1"
+      },
+      "security": []
+    },
+    {
+      "id": "kokoro",
+      "repo": "hexgrad/kokoro",
+      "commit": "dfb907a0",
+      "kind": "model",
+      "skill": "audio-and-music",
+      "since": "1.1.0",
+      "use": "Fast local Apache-2.0 voice acting, NPC barks, narrator/intro-trailer voiceover (54 voices, 8 languages, 24 kHz WAV) and lip-sync audio handoff to Rigby2D and 3D VRM rigs.",
+      "avoid": "Paid cloud voice cloning when local voices fit, or bundling GPL `espeak-ng` into a proprietary game binary.",
+      "license": {
+        "code": "Apache-2.0",
+        "weights": "Apache-2.0",
+        "note": "Optional OOD/non-English fallback uses system `espeak-ng` (GPL-3.0) as an authoring tool; rendered WAV audio is yours, but do not statically link `espeak-ng` into proprietary binaries."
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "none",
+        "tools": [
+          "python"
+        ]
+      },
+      "package": {
+        "source": "pypi",
+        "name": "kokoro",
+        "version": "0.9.4"
+      },
+      "security": [
+        "Clean PyTorch loaders (`weights_only=True`, zero `trust_remote_code`); never run `demo/app.py` (hardcodes unauthenticated `0.0.0.0:40001`, blocked by shell guard).",
+        "Prefer local Python WAV baking; `kokoro-js@1.2.1` in Node pulls transitive `onnxruntime-node` (`tar`/`sharp`) advisories."
+      ]
     }
   ]
 }
