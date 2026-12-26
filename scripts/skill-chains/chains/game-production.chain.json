@@ -1,13 +1,14 @@
 {
   "id": "game-production",
-  "version": "1.0.0",
-  "description": "Deterministic D20 skill chain: brief → graph branch → stage gates → specialist load → visual QA. Jev decides; LLMs only feed; high-end reserved for qualitative review escalations.",
+  "version": "1.1.0",
+  "description": "Deterministic D20 skill chain: novelty steer → graph branch → stage gates → specialist load → visual QA. Always prefer novel variants or complete breaks from existing games and pop culture. Jev decides; LLMs only feed; high-end reserved for qualitative review.",
   "graph": {
     "seed": "d20-graph-v1",
+    "preferNovelStart": true,
     "start": {
-      "gameplay": "action_roguelite",
-      "aesthetics": "lowpoly_stylized",
-      "features": "procedural_runs"
+      "gameplay": "rhythm",
+      "aesthetics": "noir_high_contrast",
+      "features": "narrative_branching"
     }
   },
   "steps": [
@@ -24,6 +25,15 @@
       "action": "resolve_graph_node"
     },
     {
+      "id": "S02b_novelty_gate",
+      "type": "jev",
+      "role": "decision",
+      "jevKind": "novelty_gate",
+      "feedRole": "feed_generation",
+      "fixture": "novelty-gate",
+      "instructions": "Force novelty path; deny stock clones and pop-culture reskins."
+    },
+    {
       "id": "S03_branch_choice",
       "type": "jev",
       "role": "skill_select",
@@ -32,7 +42,7 @@
       "answerKey": "branch",
       "fixture": "choice-branch",
       "choiceLimit": 6,
-      "instructions": "Which neighboring design node best matches user intent, stated innovation, and focus?",
+      "instructions": "Which neighboring design node best advances a novel variant or complete break given intent, innovation, and focus?",
       "onAct": "advance_graph",
       "gate": { "act": 0.75, "askHuman": 0.5, "deny": 0.3 }
     },
@@ -44,8 +54,8 @@
       "feedRole": "rubric_draft",
       "answerKey": "innovation_fit",
       "fixture": "score-innovation",
-      "instructions": "Score distinctive fit to the stated innovation (also reused as token budget multiplier).",
-      "scoreCriteria": ["Generic", "Familiar with a twist", "Clear novelty", "Strong signature"]
+      "instructions": "Score break from stock genre and pop culture (also reused as token budget multiplier).",
+      "scoreCriteria": ["Stock clone", "Light twist", "Clear break", "Hostile or unprecedented"]
     },
     {
       "id": "S05_stage_batch",

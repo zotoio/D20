@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import {
   BOX_MIN_CONF,
   assertModelPolicy,
+  assessNoveltyRisk,
+  biasEdgesForNovelty,
   choiceEntropy,
   compressState,
   createBranchingGraph,
@@ -18,8 +20,11 @@ import {
   fingerprint,
   fractalSibling,
   generateJevFeed,
+  isSaturatedNode,
   loadChain,
   loadMemory,
+  noveltyGateFromCloneNoul,
+  preferNovelStart,
   prepareRequestMeta,
   recordFeedback,
   deriveReuseSignals,
@@ -27,6 +32,7 @@ import {
   runSkillChain,
   saveMemory,
   sameCluster,
+  SATURATED_CELLS,
 } from "./skill-chains/index.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -228,4 +234,67 @@ test("choice entropy helper", () => {
 
 test("fingerprint stability for objects", () => {
   assert.equal(fingerprint({ b: 1, a: 2 }), fingerprint({ a: 2, b: 1 }));
+});
+
+test("novelty risk flags clone language and tropes", () => {
+  const clone = assessNoveltyRisk("make a soulslike like Elden Ring with battle pass");
+  assert.ok(clone.cloneRisk >= 0.55);
+  assert.ok(clone.reasons.length >= 1);
+  const open = assessNoveltyRisk("make me a game");
+  assert.ok(open.cloneRisk >= 0.35);
+  const novel = assessNoveltyRisk("conduct burial rites that rewrite the map's gravity each dusk");
+  assert.ok(novel.cloneRisk < 0.35);
+});
+
+test("novelty edge bias demotes saturated cells and boosts fractal", () => {
+  const g = createBranchingGraph({ seed: "novelty-bias" });
+  const from = 0;
+  const raw = g.neighbors(from);
+  const biased = biasEdgesForNovelty(raw, (id) => g.nodeLabel(id), { noveltyPressure: 1 });
+  const sat = SATURATED_CELLS[0];
+  const satId = g.findByLabels(sat);
+  if (satId != null) {
+    const rawW = raw.find((e) => e.to === satId)?.weight;
+    const biasW = biased.find((e) => e.to === satId)?.weight;
+    if (rawW != null && biasW != null) assert.ok(biasW < rawW);
+  }
+  const fractal = biased.filter((e) => String(e.via).startsWith("fractal:"));
+  const rawFractal = raw.filter((e) => String(e.via).startsWith("fractal:"));
+  if (fractal.length && rawFractal.length) {
+    assert.ok(fractal[0].weight >= rawFractal.find((e) => e.to === fractal[0].to)?.weight);
+  }
+  assert.ok(biased.every((e) => e.noveltyBiased));
+});
+
+test("preferNovelStart avoids saturated cells", () => {
+  const g = createBranchingGraph({ seed: "d20-graph-v1" });
+  const id = preferNovelStart(g, "d20-graph-v1", "make me a game");
+  assert.equal(isSaturatedNode(g.nodeLabel(id)), false);
+  assert.equal(noveltyGateFromCloneNoul(0.8).outcome, "deny");
+  assert.equal(noveltyGateFromCloneNoul(0.5).outcome, "ask_human");
+  assert.equal(noveltyGateFromCloneNoul(0.2).outcome, "act");
+});
+
+test("novelty_gate feed and chain step run", async () => {
+  const feed = await generateJevFeed(
+    { intent: "soulslike like Dark Souls", innovation: "parry frames", focus: "bonfire" },
+    { jevKind: "novelty_gate" },
+  );
+  assert.ok(feed.state.novelty_rule);
+  assert.ok(feed.questions.clone_risk);
+  assert.ok(feed.questions.novelty_path);
+  assert.ok(feed.questions.break_strength);
+  assert.ok((feed.state.clone_risk_hints || []).length >= 1);
+
+  const run = await runSkillChain({
+    chain: "game-production",
+    seed: "d20-graph-v1",
+    jevMode: "fixture",
+    includeImages: true,
+    intent: { text: "musical burial rites", innovation: "map gravity rewrite", focus: "dusk" },
+  });
+  assert.ok(run.steps.some((s) => s.id === "S02b_novelty_gate" && s.status === "ok"));
+  assert.ok(run.novelty);
+  assert.equal(run.novelty.gate.outcome, "act");
+  assert.equal(isSaturatedNode(run.node), false);
 });

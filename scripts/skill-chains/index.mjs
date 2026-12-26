@@ -22,4 +22,13 @@ export { emptyOptimizerMemory, recordFeedback, compressState } from "./token-opt
 export { deriveReuseSignals } from "./rubric-reuse.mjs";
 export { loadMemory, saveMemory, defaultMemory } from "./memory-store.mjs";
 export { loadChain, runSkillChain, CHAINS_DIR } from "./chain-executor.mjs";
+export {
+  assessNoveltyRisk,
+  biasEdgesForNovelty,
+  isSaturatedNode,
+  noveltyGateFromCloneNoul,
+  noveltyQuestionPack,
+  preferNovelStart,
+  SATURATED_CELLS,
+} from "./novelty-steer.mjs";
 export { fingerprint, sha256Hex, stableStringify, newAssetRef } from "./hash.mjs";

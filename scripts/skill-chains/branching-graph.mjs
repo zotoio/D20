@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { fingerprint, stableStringify } from "./hash.mjs";
 import { createRng, weightedIndex } from "./seeded-rng.mjs";
 import { choiceEntropy } from "./gates.mjs";
+import { biasEdgesForNovelty } from "./novelty-steer.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DIMS_PATH = path.join(__dirname, "dimensions.json");
@@ -174,8 +175,14 @@ export function createBranchingGraph(opts = {}) {
    * @param {Record<string, number>} [stepOpts.jevProbabilities] optional Choice probs to blend entropy
    */
   function step(fromId, stepOpts = {}) {
-    const edges = neighbors(fromId).filter((e) => e.weight > 0);
+    let edges = neighbors(fromId).filter((e) => e.weight > 0);
     if (!edges.length) return { from: fromId, to: fromId, via: "dead-end", weight: 0, entropy: 0 };
+    // Default: steer away from saturated genre/pop clones unless explicitly disabled.
+    if (stepOpts.noveltySteer !== false) {
+      edges = biasEdgesForNovelty(edges, nodeLabel, {
+        noveltyPressure: stepOpts.noveltyPressure ?? 0.75,
+      });
+    }
     let weights = edges.map((e) => e.weight);
     if (stepOpts.jevProbabilities) {
       const h = choiceEntropy(stepOpts.jevProbabilities);

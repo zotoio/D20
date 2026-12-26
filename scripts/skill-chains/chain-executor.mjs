@@ -23,6 +23,12 @@ import { compressState, recordFeedback } from "./token-optimizer.mjs";
 import { deriveReuseSignals } from "./rubric-reuse.mjs";
 import { fingerprint } from "./hash.mjs";
 import { defaultMemory } from "./memory-store.mjs";
+import {
+  assessNoveltyRisk,
+  isSaturatedNode,
+  noveltyGateFromCloneNoul,
+  preferNovelStart,
+} from "./novelty-steer.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const CHAINS_DIR = path.join(__dirname, "chains");
@@ -59,9 +65,18 @@ export async function runSkillChain(opts) {
   const jev = opts.jev || createJevClient({ mode: opts.jevMode || "fixture" });
 
   const intent = opts.intent || {};
+  const intentText = [intent.text, intent.intent, intent.innovation, intent.focus].filter(Boolean).join(" | ");
   let nodeId =
     graph.findByLabels(chain.graph?.start || {}) ??
     graph.encode(0, 0, 0);
+  // Novelty-first start: keep unsaturated labeled starts; otherwise re-pick away from saturated cells.
+  if (chain.graph?.preferNovelStart !== false) {
+    const startLabel = graph.nodeLabel(nodeId);
+    const risk = assessNoveltyRisk(intentText);
+    if (isSaturatedNode(startLabel) || risk.cloneRisk >= 0.55 || !chain.graph?.start) {
+      nodeId = preferNovelStart(graph, seed, intentText || "open brief");
+    }
+  }
 
   const run = {
     chainId: chain.id,
@@ -75,6 +90,7 @@ export async function runSkillChain(opts) {
     decisions: [],
     reuse: null,
     escalation: null,
+    novelty: null,
     usageTotals: { input_tokens: 0, output_tokens: 0 },
   };
 
@@ -158,6 +174,31 @@ export async function runSkillChain(opts) {
       run.usageTotals.input_tokens += response.usage?.input_tokens || 0;
       run.usageTotals.output_tokens += response.usage?.output_tokens || 0;
 
+      if (step.jevKind === "novelty_gate") {
+        const cloneAns = response.answers?.clone_risk;
+        const gate =
+          cloneAns?.type === "noul"
+            ? noveltyGateFromCloneNoul(cloneAns.noul)
+            : { outcome: "act", reason: "novelty_unscored" };
+        run.novelty = {
+          path: response.answers?.novelty_path?.choice || null,
+          breakStrength: response.answers?.break_strength?.score ?? null,
+          cloneRiskNoul: cloneAns?.noul ?? null,
+          gate,
+        };
+        if (gate.outcome === "deny" || gate.outcome === "ask_human") {
+          lastReuse = {
+            ...(lastReuse || {}),
+            escalateQualitativeReview: true,
+            qualitySafeguards: [
+              ...((lastReuse && lastReuse.qualitySafeguards) || []),
+              `novelty:${gate.reason}`,
+            ],
+          };
+          run.reuse = lastReuse;
+        }
+      }
+
       // Advance graph when Choice names n<id>.
       const branchChoice = decided.find((d) => d.key === (step.answerKey || "branch") || d.key === "branch");
       if (step.onAct === "advance_graph" && branchChoice?.outcome === "act") {
@@ -165,10 +206,12 @@ export async function runSkillChain(opts) {
         if (m) {
           const nextId = Number(m[1]);
           if (nextId >= 0 && nextId < graph.nodeCount) {
-            // Blend Jev probs into entropy walk for organic branching.
+            // Blend Jev probs into entropy walk for organic branching; novelty bias on by default.
             const walked = graph.step(nodeId, {
               stepSeed: `${run.chainId}:${step.id}`,
               jevProbabilities: response.answers?.[branchChoice.key]?.probabilities,
+              noveltySteer: true,
+              noveltyPressure: 0.75,
             });
             // Prefer explicit Jev choice when it is a neighbor; else entropy step.
             const neighborIds = new Set(graph.neighbors(nodeId).map((e) => e.to));
@@ -180,8 +223,18 @@ export async function runSkillChain(opts) {
       }
 
       const reuse = deriveReuseSignals(response.answers, { preferredReviewModel: intent.reviewModel });
-      lastReuse = reuse;
-      run.reuse = reuse;
+      lastReuse = {
+        ...reuse,
+        escalateQualitativeReview:
+          Boolean(reuse.escalateQualitativeReview) || Boolean(lastReuse?.escalateQualitativeReview),
+        qualitySafeguards: [
+          ...(reuse.qualitySafeguards || []),
+          ...((lastReuse && lastReuse.qualitySafeguards) || []).filter(
+            (s) => !(reuse.qualitySafeguards || []).includes(s),
+          ),
+        ],
+      };
+      run.reuse = lastReuse;
 
       optimizer = recordFeedback(optimizer, {
         answers: decided.map((d) => ({
@@ -267,7 +320,16 @@ function decideAnswers(answers, step) {
   for (const [key, ans] of Object.entries(answers || {})) {
     if (!ans || typeof ans !== "object") continue;
     let decided;
-    if (ans.type === "noul") decided = decideFromNoul(ans.noul, step.gate);
+    // clone_risk Noul is inverted: high = bad (deny art spend / escalate).
+    if (key === "clone_risk" && ans.type === "noul") {
+      const gate = noveltyGateFromCloneNoul(ans.noul);
+      decided = {
+        outcome: gate.outcome,
+        confidence: ans.confidence ?? Math.abs(0.5 - ans.noul) * 2,
+        proposal: { noul: ans.noul, reason: gate.reason },
+        reason: gate.reason,
+      };
+    } else if (ans.type === "noul") decided = decideFromNoul(ans.noul, step.gate);
     else if (ans.type === "choice") decided = decideFromChoice(ans.choice, ans.confidence, step.gate);
     else if (ans.type === "score") decided = decideFromScore(ans.score, ans.confidence, { thresholds: step.gate });
     else if (ans.type === "box") decided = decideFromBox(ans.box, ans.confidence);

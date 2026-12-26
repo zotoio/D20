@@ -35,6 +35,11 @@ export function deriveReuseSignals(answers, ctx = {}) {
       if ((ans.confidence ?? 1) < 0.5) {
         signals.qualitySafeguards.push(`score:${key}:low_confidence`);
       }
+      // Low break_strength / innovation_fit → stock clone; escalate qualitative review.
+      if ((key.includes("break") || key.includes("innovation")) && ans.score < 1.5) {
+        signals.escalateQualitativeReview = true;
+        signals.qualitySafeguards.push(`score:${key}:stock_or_weak_break`);
+      }
     }
 
     if (ans.type === "box" && ans.box) {
@@ -66,6 +71,14 @@ export function deriveReuseSignals(answers, ctx = {}) {
         if (!yes || conf < 0.6) {
           signals.softPruneDownstream = true;
           signals.qualitySafeguards.push(`noul:${key}:not_ready`);
+        }
+      }
+      // High clone_risk Noul = derivative pitch → escalate; soft-prune art spend path.
+      if (key.includes("clone")) {
+        if (ans.noul >= 0.45) {
+          signals.escalateQualitativeReview = true;
+          signals.softPruneDownstream = true;
+          signals.qualitySafeguards.push(`noul:${key}:clone_risk`);
         }
       }
     }

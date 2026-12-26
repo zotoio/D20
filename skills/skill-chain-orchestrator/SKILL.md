@@ -11,6 +11,8 @@ metadata:
 
 Own **decision routing** for Open Game Studio: reproducible skill chains, a **1024-node** multidimensional design graph, and TypeSafe **Jev** as the bulk decision engine. Large language models only **generate the feed** Jev consumes (candidates, rubrics, compressed state). Opus, Astra, and other high-end models are reserved for **design / qualitative human-interaction review**.
 
+**Novelty standing rule:** always bias walks and Jev feeds toward **novel variants or complete breaks** from existing games and pop culture (see `../game-director/references/novelty-and-tropes.md` and plugin-root scripts/skill-chains/novelty-steer.mjs). Saturated default cells are demoted; clone-risk Noul high or break Score low → escalate qualitative review, do not proceed to art spend.
+
 ## 1. Load Shared Runtime (not every reference)
 
 Reusable code lives at plugin-root scripts/skill-chains/ (shared across skills; not under this skill folder):
@@ -68,9 +70,9 @@ node skills/game-director/scripts/probe_credentials.mjs   # includes TYPESAFE_AP
 
 ## 4. Wire Into Game Director
 
-1. After the one-round brief, orient on the graph (`cli.mjs graph` / `walk`) using intent, innovation, and focus.
-2. Run `game-production` chain (fixture or live) to select next specialist skill and stage readiness.
-3. When reuse signals set `escalateQualitativeReview`, call a **high-end** model for human-facing design review only — do not dump token-heavy generation onto Opus/Astra.
+1. After the one-round brief (with novelty path recorded), orient on the graph (`cli.mjs graph` / `walk`) using intent, innovation, and focus — novelty edge bias is on by default.
+2. Run `game-production` chain (fixture or live): `S02b_novelty_gate` forces clone-risk / novelty-path / break-strength decisions before branch Choice.
+3. When reuse signals set `escalateQualitativeReview` (including high clone-risk), call a **high-end** model for human-facing design review only — do not dump token-heavy generation onto Opus/Astra, and do not spend art until novelty is cleared.
 4. Persist optimizer memory under `artifacts/chain-memory.json` so token use improves organically across sessions.
 5. Continue phase skills from `game-director` / `d20-orchestrator` as usual.
 

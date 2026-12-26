@@ -8,6 +8,7 @@
 import { assertModelPolicy, routeModel } from "./model-router.mjs";
 import { neighborsAsChoiceCriteria } from "./branching-graph.mjs";
 import { fingerprint } from "./hash.mjs";
+import { noveltyQuestionPack } from "./novelty-steer.mjs";
 
 /**
  * @typedef {object} FeedContext
@@ -69,6 +70,7 @@ function buildDeterministicFeed(ctx, stepDef) {
   const focus = ctx.focus || "core loop";
   const kind = stepDef.jevKind || "choice";
 
+  const novelty = noveltyQuestionPack({ intent, innovation, focus });
   const state = {
     intent,
     innovation,
@@ -77,12 +79,15 @@ function buildDeterministicFeed(ctx, stepDef) {
     player_promise: ctx.brief?.playerPromise || null,
     node: ctx.graph && ctx.nodeId != null ? ctx.graph.nodeLabel(ctx.nodeId) : null,
     memory_hints: compressMemoryHints(ctx.memory),
+    ...novelty.stateExtras,
   };
 
   /** @type {Record<string, object>} */
   let questions = {};
 
-  if (kind === "skill_select" || kind === "choice") {
+  if (kind === "novelty_gate") {
+    questions = { ...novelty.questions };
+  } else if (kind === "skill_select" || kind === "choice") {
     const criteria =
       stepDef.criteria ||
       (ctx.graph && ctx.nodeId != null
@@ -93,7 +98,7 @@ function buildDeterministicFeed(ctx, stepDef) {
         type: "choice",
         instructions:
           stepDef.instructions ||
-          `Given intent, innovation, and focus, which option best advances the game design? Prefer the innovation axis when intent is open.`,
+          `Given intent, innovation, and focus, which option best advances a novel variant or complete break (never a stock clone or pop-culture reskin)?`,
         criteria,
       },
     };
@@ -103,12 +108,12 @@ function buildDeterministicFeed(ctx, stepDef) {
         type: "score",
         instructions:
           stepDef.instructions ||
-          `Score how strongly this design fits the stated innovation and focus (repurposed later as a token budget multiplier).`,
+          `Score distinctive break from stock genre and pop culture (also reused as token budget multiplier).`,
         criteria: stepDef.scoreCriteria || [
-          "Misaligned or generic",
-          "Partially fits",
-          "Strong fit",
-          "Distinctive flagship fit",
+          "Stock clone",
+          "Light twist",
+          "Clear break",
+          "Hostile or unprecedented",
         ],
       },
     };
@@ -153,9 +158,10 @@ function buildDeterministicFeed(ctx, stepDef) {
       },
       innovation_fit: {
         type: "score",
-        instructions: "How distinctive is the current slice versus the stated innovation?",
-        criteria: ["Generic", "Familiar with a twist", "Clear novelty", "Strong signature"],
+        instructions: "How far does this slice break from stock genre and pop-culture expectations?",
+        criteria: ["Stock clone", "Light twist", "Clear break", "Hostile or unprecedented"],
       },
+      clone_risk: novelty.questions.clone_risk,
     };
   } else {
     questions = {
