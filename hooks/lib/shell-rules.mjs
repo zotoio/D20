@@ -13,7 +13,9 @@ const BLOCK_STARTS = new Set(["if", "while", "until", "for", "case"]);
 const BLOCK_ENDS = new Set(["}", "done", "fi", "esac"]);
 /** Programs that checkProgram has a rule for. Other words are skipped early to keep long commands fast. */
 const CHECKED = [
-  "git", "chmod", "vite", "vite.js", "uvicorn", "kimodo_demo", "kimodo_textencoder", "npm", "pnpm", "yarn", "bun", "npx", "bunx", "pnpx", "butler", "gh",
+  "git", "chmod", "vite", "vite.js", "uvicorn", "kimodo_demo", "kimodo_textencoder",
+  "mcp-for-unity", "mcpforunityserver", "unity-mcp", "acestep",
+  "npm", "pnpm", "yarn", "bun", "npx", "bunx", "pnpx", "butler", "gh",
 ];
 const MAX_CHECK_MS = 2000;
 const MAX_EXPANSION = 100_000;
@@ -120,11 +122,12 @@ function prefixAssignments(words, end) {
 
 function checkProgram(words, i, scope) {
   const word = words[i];
-  if (!is(word, CHECKED) && !/\.sh$|acestep-api|openrouter_api_server/.test(word.text)) return null;
+  if (!is(word, CHECKED) && !/\.(?:sh|py)$|acestep-api|openrouter_api_server/i.test(word.text)) return null;
   const args = words.slice(i + 1);
   const prefix = prefixAssignments(words, i);
   const variable = (name) => prefix.get(name) ?? scope.get(name);
   const publishAllowed = () => variable("ALLOW_LIVE_PUBLISH") === "1";
+  const resolved = path.posix.join(scope.cwd, word.text);
 
   if (is(word, ["git"])) {
     const at = (name) => subcommandAt(args, [name]);
@@ -157,6 +160,48 @@ function checkProgram(words, i, scope) {
     return "Refusing ACE-Step API server bound to 0.0.0.0 without authentication. Bind to `--host 127.0.0.1` or require `ACESTEP_API_KEY`.";
   }
 
+  if (/(?:^|\/)(?:infer-api|trainer-api)\.py$/i.test(word.text)) {
+    return "Refusing ACE-Step v1 `infer-api.py`/`trainer-api.py`, which hardcode an unauthenticated `0.0.0.0:8000` bind. Use ACE-Step 1.5 bound to `127.0.0.1` with `ACESTEP_API_KEY` instead.";
+  }
+
+  if (is(word, ["acestep"]) || /(?:^|\/)acestep[/.]gui(?:\.py)?$/i.test(resolved)) {
+    const serverName = optionValue(args, "--server_name") ?? optionValue(args, "--server-name") ?? variable("GRADIO_SERVER_NAME");
+    const shareVal = optionValue(args, "--share");
+    const shared = shareVal !== undefined && !/^(?:false|0|no|off)$/i.test(shareVal);
+    if (shared || (EVERY_ADDRESS.has(serverName) && !variable("ACESTEP_API_KEY"))) {
+      return "Refusing network-exposed or Gradio-shared ACE-Step UI. Keep `--server_name 127.0.0.1` and omit `--share`.";
+    }
+  }
+
+  if (/(?:^|\/)kokoro\/demo\/app\.py$/i.test(resolved)) {
+    return "Refusing `kokoro/demo/app.py`, which hardcodes an unauthenticated `0.0.0.0:40001` Gradio server. Use `python3 -m kokoro` or `KPipeline` locally instead.";
+  }
+
+  if (
+    /(?:^|\/)(?:gradio_app|app_text|app_texturing)\.py$/i.test(word.text) ||
+    /(?:^|\/)trellis(?:\.2)?\/app\.py$/i.test(resolved)
+  ) {
+    const gradioHost = optionValue(args, "--server_name") ?? optionValue(args, "--server-name") ?? variable("GRADIO_SERVER_NAME");
+    const shareVal = optionValue(args, "--share");
+    const shared = shareVal !== undefined && !/^(?:false|0|no|off)$/i.test(shareVal);
+    if (EVERY_ADDRESS.has(gradioHost) || shared) {
+      return "Refusing network-exposed or Gradio-shared local AI model UI (`0.0.0.0` / `--share`). Bind to `127.0.0.1` instead.";
+    }
+  }
+
+  if (is(word, ["mcp-for-unity", "mcpforunityserver", "unity-mcp"])) {
+    if (args.some((a) => a.text === "--no-safety-checks")) {
+      return "Refusing Unity MCP with `--no-safety-checks`. Keep Unity MCP safety checks enabled and confirm with the user before executing code in Unity Editor.";
+    }
+    const httpHost = optionValue(args, "--http-host") ?? variable("UNITY_MCP_HTTP_HOST");
+    const httpUrl = optionValue(args, "--http-url") ?? variable("UNITY_MCP_HTTP_URL") ?? "";
+    const exposedUrl = /^https?:\/\/(?:0\.0\.0\.0|\[::\]|::)(?::|\/|$)/i.test(httpUrl);
+    const remoteAuthed = /^(?:true|1|yes|on)$/i.test(variable("UNITY_MCP_HTTP_REMOTE_HOSTED") ?? "") && Boolean(variable("UNITY_MCP_API_KEY_VALIDATION_URL"));
+    if ((EVERY_ADDRESS.has(httpHost) || exposedUrl) && !remoteAuthed) {
+      return "Refusing Unity MCP HTTP server bound to 0.0.0.0/:: without remote auth. Use `--transport stdio` or `--http-host 127.0.0.1` instead.";
+    }
+  }
+
   const kimodo = is(word, ["kimodo_demo"]) ? "SERVER_NAME" : is(word, ["kimodo_textencoder"]) ? "GRADIO_SERVER_NAME" : null;
   if (kimodo && !LOOPBACK.test(variable(kimodo) ?? "")) {
     return `Refusing Kimodo server on its default 0.0.0.0 bind (no authentication). Prefix the command with \`${kimodo}=127.0.0.1\`.`;
@@ -174,7 +219,7 @@ function checkProgram(words, i, scope) {
   }
 
   // UniRig's launch scripts eval their arguments, so shell characters in a file name would run as commands.
-  if (/(?:^|\/)launch\/inference\/(?:extract|generate_skeleton|generate_skin|merge)\.sh$/.test(path.posix.join(scope.cwd, word.text))) {
+  if (/(?:^|\/)launch\/inference\/(?:extract|generate_skeleton|generate_skin|merge)\.sh$/.test(resolved)) {
     if (args.some((a) => !/^[\w ./=,:-]*$/.test(a.text))) {
       return "Refusing UniRig launch script with special characters in its arguments: the script passes them through `eval`. Rename the files to letters, digits, dot, dash and underscore.";
     }

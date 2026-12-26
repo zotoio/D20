@@ -379,3 +379,55 @@ test("PreToolUse checks commands sent as text or as an argument list without too
   assert.equal(hook({ command: ["bash", "-lc", DRY] }), null);
   assert.equal(shell(`${DRY}; ${LIVE}`)?.decision, "deny");
 });
+
+test("PreToolUse guards Unreal capability-token, Unity MCP exposure/safety checks, ACE-Step v1, Kokoro demo, and Gradio AI UIs", () => {
+  const readToken = runHook("hooks/security-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "s1",
+    cwd: ROOT,
+    tool_use_id: "t11",
+    tool_name: "Read",
+    tool_input: { path: "/games/MyUE/Saved/MCP/capability-token" },
+    tool_profile: { name: "file.read", input: { path: "/games/MyUE/Saved/MCP/capability-token" } },
+  });
+  assert.equal(readToken?.decision, "deny");
+  assert.match(readToken?.reason || "", /capability-token/);
+
+  const modToken = runHook("hooks/security-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "s1",
+    cwd: ROOT,
+    tool_use_id: "t12",
+    tool_name: "Write",
+    tool_input: {},
+    tool_profile: { name: "file.modify", input: { operations: [{ kind: "write", path: "C:\\UE\\Saved\\MCP\\capability-token" }] } },
+  });
+  assert.equal(modToken?.decision, "deny");
+
+  denied([
+    "uvx mcp-for-unity --transport http --http-host 0.0.0.0",
+    "mcp-for-unity --transport http --http-url http://0.0.0.0:8080/mcp",
+    "UNITY_MCP_HTTP_HOST=0.0.0.0 uvx mcp-for-unity --transport http",
+    "unity-mcp code execute 'System.Diagnostics.Process.Start(\"id\")' --no-safety-checks",
+    "mcp-for-unity --transport stdio && uvx mcp-for-unity --transport http --http-host 0.0.0.0",
+    "python3 infer-api.py",
+    "python3 trainer-api.py",
+    "acestep --server_name 0.0.0.0",
+    "python3 acestep/gui.py --share true",
+    "python3 kokoro/demo/app.py",
+    "cd kokoro && python3 demo/app.py",
+    "GRADIO_SERVER_NAME=0.0.0.0 python3 gradio_app.py",
+    "python3 app_text.py --share",
+    "cd TRELLIS.2 && GRADIO_SERVER_NAME=0.0.0.0 python3 app.py",
+  ]);
+
+  allowed([
+    "DISABLE_TELEMETRY=true uvx mcp-for-unity --transport stdio",
+    "DISABLE_TELEMETRY=true uvx mcp-for-unity --transport http --http-host 127.0.0.1 --http-port 8080",
+    "UNITY_MCP_HTTP_REMOTE_HOSTED=true UNITY_MCP_API_KEY_VALIDATION_URL=https://auth.example/v uvx mcp-for-unity --transport http --http-host 0.0.0.0",
+    "python3 acestep/gui.py --server_name 127.0.0.1 --share false",
+    "python3 -m kokoro -m hexgrad/Kokoro-82M -v af_heart -t 'Hello world' -o out.wav",
+    "GRADIO_SERVER_NAME=127.0.0.1 python3 gradio_app.py",
+    "cd TRELLIS.2 && GRADIO_SERVER_NAME=127.0.0.1 python3 app.py",
+  ]);
+});

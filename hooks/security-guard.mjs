@@ -47,6 +47,10 @@ function isSensitiveSecretPath(rawPath) {
     return "Refusing access to legacy ACE-Step plaintext config.json. Pass ACESTEP_API_KEY via environment variables instead.";
   }
 
+  if (/(?:^|\/)saved\/mcp\/capability-token$/i.test(normalized)) {
+    return 'Refusing access to Unreal EngineWire capability token ("Saved/MCP/capability-token"). Keep MCP tokens out of git and agent transcripts.';
+  }
+
   return null;
 }
 
