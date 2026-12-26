@@ -54,18 +54,49 @@ def build_tmp_dir(root: Path) -> Path:
     return d
 
 
-def install_env(py: Path, root: Path | None = None) -> dict[str, str]:
-    """Env for pip/builds: venv bin on PATH; TMPDIR on the install-root filesystem when known."""
+def install_env(
+    py: Path,
+    root: Path | None = None,
+    *,
+    extra_path_dirs: list[Path] | None = None,
+) -> dict[str, str]:
+    """Env for pip/builds: venv bin on PATH; TMPDIR on the install-root filesystem when known.
+
+    ``extra_path_dirs`` are prepended (e.g. pip ``cmake`` package's native ``data/bin``) so
+    subprocesses find real ELF tools before the Python console-script wrappers in ``venv/bin``.
+    """
     env = os.environ.copy()
     # absolute() — not resolve() — so uv-symlinked bin/python still yields venvs/<tool>/bin.
-    bin_dir = str(venv_bin_dir(py))
-    env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+    parts: list[str] = []
+    for d in extra_path_dirs or []:
+        parts.append(str(d))
+    parts.append(str(venv_bin_dir(py)))
+    env["PATH"] = os.pathsep.join(parts) + os.pathsep + env.get("PATH", "")
     if root is not None:
         tmp = str(build_tmp_dir(root))
         env["TMPDIR"] = tmp
         env["TEMP"] = tmp
         env["TMP"] = tmp
     return env
+
+
+def pip_cmake_native_bin_dir(py: Path) -> Path | None:
+    """Locate the standalone CMake ELF from the pip ``cmake`` package (``cmake/data/bin``).
+
+    The ``venv/bin/cmake`` console script imports the ``cmake`` Python package and breaks under
+    pip build isolation (sitecustomize strips site-packages). The native binary does not.
+    """
+    code = "from cmake import CMAKE_BIN_DIR; print(CMAKE_BIN_DIR)"
+    try:
+        out = subprocess.check_output([str(py), "-c", code], text=True).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    if not out:
+        return None
+    bin_dir = Path(out)
+    if (bin_dir / "cmake").is_file():
+        return bin_dir
+    return None
 
 
 def _pip(py: Path, *args: str, root: Path | None = None, env: dict[str, str] | None = None) -> None:
@@ -104,9 +135,16 @@ def _ensure_cuda_build_deps(py: Path, root: Path | None = None) -> None:
     _pip(py, *CUDA_BUILD_DEPS, root=root)
 
 
-def _ensure_cmake_tools(py: Path, root: Path) -> None:
-    """Install cmake+ninja into the venv so scikit-build packages find them on PATH (no sudo)."""
+def _ensure_cmake_tools(py: Path, root: Path) -> Path:
+    """Install cmake+ninja via pip and return the native CMake ``data/bin`` directory (no sudo)."""
     _pip(py, *CMAKE_BUILD_TOOLS, root=root)
+    native = pip_cmake_native_bin_dir(py)
+    if native is None:
+        raise RuntimeError(
+            "pip cmake is installed but cmake/data/bin/cmake was not found; "
+            "cannot put a build-isolation-safe CMake on PATH"
+        )
+    return native
 
 
 def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) -> list[str]:
@@ -393,9 +431,18 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
         "https://download.pytorch.org/whl/cu124",
         root=root,
     )
-    # scikit-build deps need `cmake` on PATH; provide it via pip (no sudo / system packages).
-    _ensure_cmake_tools(py, root)
-    _pip(py, "-e", str(dest), root=root)
+    # Native cmake/data/bin on PATH (not venv/bin/cmake wrapper — broken under pip build isolation).
+    cmake_bin = _ensure_cmake_tools(py, root)
+    # setup.py builds MotionCorrection via CMakeExtension; needs setuptools + a C++17 toolchain.
+    _pip(py, "setuptools>=61.0", "wheel", "pybind11", root=root)
+    if not shutil.which("c++") and not shutil.which("g++"):
+        warnings.append(
+            "no c++/g++ on PATH; Kimodo MotionCorrection CMake build needs a system C++17 compiler "
+            "(cannot install via pip without sudo)"
+        )
+    env = install_env(py, root, extra_path_dirs=[cmake_bin])
+    # --no-build-isolation: keep site-packages visible; PATH still prefers the native cmake ELF.
+    _pip_no_isolation(py, "-e", str(dest), root=root, env=env)
     km = (pins.get("models") or {}).get("kimodo") or {}
     try:
         snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])

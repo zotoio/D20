@@ -343,20 +343,53 @@ class BuildTmpAndFlashAttnTests(unittest.TestCase):
 
 
 class KimodoCmakeTests(unittest.TestCase):
-    def test_ensure_cmake_tools_installs_pip_cmake_and_ninja(self) -> None:
+    def test_ensure_cmake_tools_returns_native_bin_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             py = Path(tmp) / "venvs" / "kimodo" / "bin" / "python"
+            native = root / "site-packages" / "cmake" / "data" / "bin"
+            native.mkdir(parents=True)
+            (native / "cmake").write_text("#!/bin/sh\necho 4.5.1\n")
+            (native / "cmake").chmod(0o755)
             seen: list[tuple] = []
 
             def fake_pip(p, *args, root=None, env=None):
                 seen.append((args, root))
 
-            with mock.patch.object(core, "_pip", side_effect=fake_pip):
-                core._ensure_cmake_tools(py, root)
+            with mock.patch.object(core, "_pip", side_effect=fake_pip), mock.patch.object(
+                core, "pip_cmake_native_bin_dir", return_value=native
+            ):
+                got = core._ensure_cmake_tools(py, root)
             self.assertEqual(seen, [(("cmake", "ninja"), root)])
+            self.assertEqual(got, native)
 
-    def test_install_kimodo_puts_venv_bin_on_path_and_installs_cmake(self) -> None:
+    def test_native_cmake_bin_precedes_venv_wrapper_on_path(self) -> None:
+        """pip build isolation strips site-packages; venv/bin/cmake wrapper then fails import."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            venv_bin = root / "venvs" / "kimodo" / "bin"
+            venv_bin.mkdir(parents=True)
+            wrapper = venv_bin / "cmake"
+            wrapper.write_text("#!/bin/sh\n# python console_script wrapper\nexit 1\n")
+            wrapper.chmod(0o755)
+            py = venv_bin / "python"
+            py.write_text("#!/bin/sh\nexit 0\n")
+            py.chmod(0o755)
+
+            native = root / "lib" / "python3.10" / "site-packages" / "cmake" / "data" / "bin"
+            native.mkdir(parents=True)
+            native_cmake = native / "cmake"
+            native_cmake.write_bytes(b"\x7fELF native cmake")
+            native_cmake.chmod(0o755)
+
+            env = core.install_env(py, root, extra_path_dirs=[native])
+            path_dirs = env["PATH"].split(os.pathsep)
+            self.assertEqual(path_dirs[0], str(native))
+            self.assertEqual(path_dirs[1], str(venv_bin.absolute()))
+            # which would find native first
+            self.assertNotEqual(path_dirs[0], str(venv_bin.absolute()))
+
+    def test_install_kimodo_uses_native_cmake_and_no_build_isolation(self) -> None:
         pins = load_pins(SKILL)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -367,33 +400,35 @@ class KimodoCmakeTests(unittest.TestCase):
             py.parent.mkdir(parents=True)
             py.write_text("#!/bin/sh\nexit 0\n")
             py.chmod(0o755)
+            native = root / "cmake-native" / "bin"
+            native.mkdir(parents=True)
+            (native / "cmake").write_text("#!/bin/sh\necho ok\n")
+            (native / "cmake").chmod(0o755)
 
-            path_snapshots: list[str] = []
-            cmake_called = {"ok": False}
+            no_iso_calls: list[tuple] = []
+            pip_calls: list[tuple] = []
 
             def fake_pip(p, *args, root=None, env=None):
-                if args[:2] == ("cmake", "ninja") or (args and args[0] == "cmake"):
-                    cmake_called["ok"] = True
-                if env is None and root is not None:
-                    env = core.install_env(p, root)
-                if env:
-                    path_snapshots.append(env["PATH"])
+                pip_calls.append(args)
                 return None
 
-            def fake_snapshot(*a, **k):
+            def fake_pip_no_iso(p, *args, root=None, env=None):
+                no_iso_calls.append((args, env or {}))
                 return None
 
             with mock.patch.object(core, "_pip", side_effect=fake_pip), mock.patch.object(
-                core, "snapshot_download", fake_snapshot
+                core, "_pip_no_isolation", side_effect=fake_pip_no_iso
+            ), mock.patch.object(core, "_ensure_cmake_tools", return_value=native), mock.patch.object(
+                core, "snapshot_download", return_value=None
             ):
                 core.install_kimodo(py, dest, pins, py, root)
 
-            self.assertTrue(cmake_called["ok"], "cmake/ninja must be pip-installed into the kimodo venv")
-            self.assertTrue(path_snapshots)
-            self.assertTrue(
-                any(str(py.parent) == p.split(os.pathsep)[0] for p in path_snapshots),
-                msg=f"venv bin must lead PATH; got {path_snapshots!r}",
-            )
+            self.assertTrue(no_iso_calls, "kimodo must install with --no-build-isolation")
+            args, env = no_iso_calls[0]
+            self.assertEqual(args[0], "-e")
+            path_head = env["PATH"].split(os.pathsep)[0]
+            self.assertEqual(path_head, str(native))
+            self.assertTrue(any("setuptools" in " ".join(a) for a in pip_calls))
 
 
 if __name__ == "__main__":
