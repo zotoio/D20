@@ -219,6 +219,13 @@ test("PreToolUse blocks the unsafe defaults of Kimodo, UniRig, weedsjs and pixel
     "pnpm add weedsjs",
     "pnpm add three pixelfx@latest",
     "npm install weedsjs@0.24.1",
+    "pnpm add three && pnpm add weedsjs",
+    "pnpm add three; npm i pixelfx",
+    "pnpm add three \\\n  weedsjs",
+    "pnpm --filter game add weedsjs",
+    "SERVER_NAME=127.0.0.1 kimodo_demo & kimodo_demo",
+    "GRADIO_SERVER_NAME=127.0.0.1 kimodo_textencoder & kimodo_demo",
+    `${merge} ok.glb --output b.glb && ${merge} 'x;touch pwned.glb'`,
     `${merge} 'x;touch pwned.glb'`,
     `${merge} "x$(id).glb"`,
     `${merge} "a|b.glb"`,
@@ -239,6 +246,10 @@ test("PreToolUse allows the documented commands for the same tools", () => {
     "bash launch/inference/generate_skeleton.sh --input work/crab.glb --output work/crab_skeleton.fbx",
     "bash launch/inference/generate_skin.sh --input a.fbx --output b.fbx && ls work",
     "pnpm add postprocessing procedural-terrains",
+    "pnpm add three && pnpm add postprocessing",
+    "GRADIO_SERVER_NAME=127.0.0.1 kimodo_textencoder & SERVER_NAME=127.0.0.1 kimodo_demo",
+    "export SERVER_NAME=127.0.0.1; kimodo_demo",
+    "bash launch/inference/merge.sh --source a.fbx \\\n  --target b.glb --output c.glb",
   ]) {
     assert.equal(shell(command), null, `should be allowed: ${command}`);
   }

@@ -97,24 +97,35 @@ function checkShellCommand(command) {
     return "Refusing ACE-Step API server bound to 0.0.0.0 without authentication. Bind to `--host 127.0.0.1` or require `ACESTEP_API_KEY`.";
   }
 
-  if (/(?:^|[\s;&|/])kimodo_(?:demo|textencoder)\b/.test(command)) {
-    const variable = /kimodo_textencoder\b/.test(command) ? "GRADIO_SERVER_NAME" : "SERVER_NAME";
-    if (!new RegExp(`(?:^|\\s)${variable}=["']?(?:127\\.0\\.0\\.1|localhost)\\b`).test(command)) {
+  // Rules 4b to 6 look at every match, because one safe command must not excuse the next one in a chain.
+  const joined = command.replace(/\\\r?\n/g, " ");
+  const args = String.raw`((?:"[^"\n]*"|'[^'\n]*'|[^|;&\n"'])*)`;
+
+  for (const match of joined.matchAll(/(?:^|[\s;&|/])kimodo_(demo|textencoder)\b/g)) {
+    const variable = match[1] === "textencoder" ? "GRADIO_SERVER_NAME" : "SERVER_NAME";
+    const loopback = String.raw`${variable}=["']?(?:127\.0\.0\.1|localhost)["']?(?=[\s;&|]|$)`;
+    const before = joined.slice(0, match.index + 1);
+    const sameCommand = new RegExp(String.raw`(?:^|\s)${loopback}`).test(before.split(/[;&|\n]/).pop());
+    if (!sameCommand && !new RegExp(String.raw`\bexport\s+${loopback}`).test(before)) {
       return `Refusing Kimodo server on its default 0.0.0.0 bind (no authentication). Prefix the command with \`${variable}=127.0.0.1\`.`;
     }
   }
 
   // 5. Packages whose names are unregistered on npm, so a registry install could fetch a stranger's code
-  const install = /\b(?:npm|pnpm|yarn|bun)\s+(?:-\S+\s+)*(?:add|install|i)\b([^|;&\n]*)/.exec(command);
-  const unregistered = install && /(?:^|\s)["']?(weedsjs|pixelfx)(?:@(?!https?:)[^\s"']*)?["']?(?=\s|$)/.exec(install[1]);
-  if (unregistered) {
-    return `Refusing registry install of \`${unregistered[1]}\`: that name is not registered by its authors. Install the reviewed commit tarball instead (see the package entry in game-director/references/library-catalog.json and its skill).`;
+  const installs = new RegExp(String.raw`\b(?:npm|pnpm|yarn|bun)\s+(?:-\S+\s+(?:[^\s-]\S*\s+)??)*(?:add|install|i)\b${args}`, "g");
+  for (const [, packages] of joined.matchAll(installs)) {
+    const unregistered = /(?:^|\s)["']?(weedsjs|pixelfx)(?:@(?!https?:)[^\s"']*)?["']?(?=\s|$)/.exec(packages);
+    if (unregistered) {
+      return `Refusing registry install of \`${unregistered[1]}\`: that name is not registered by its authors. Install the reviewed commit tarball instead (see the package entry in game-director/references/library-catalog.json and its skill).`;
+    }
   }
 
   // 6. UniRig launch scripts eval their arguments, so shell characters in a file name would run as commands
-  const unirig = /\blaunch\/inference\/(?:extract|generate_skeleton|generate_skin|merge)\.sh\b((?:"[^"\n]*"|'[^'\n]*'|[^|;&\n"'])*)/.exec(command);
-  if (unirig && /[^\w\s./=,:"'-]/.test(unirig[1])) {
-    return "Refusing UniRig launch script with special characters in its arguments: the script passes them through `eval`. Rename the files to letters, digits, dot, dash and underscore.";
+  const unirig = new RegExp(String.raw`\blaunch\/inference\/(?:extract|generate_skeleton|generate_skin|merge)\.sh\b${args}`, "g");
+  for (const [, files] of joined.matchAll(unirig)) {
+    if (/[^\w\s./=,:"'-]/.test(files)) {
+      return "Refusing UniRig launch script with special characters in its arguments: the script passes them through `eval`. Rename the files to letters, digits, dot, dash and underscore.";
+    }
   }
 
   // 7. Live publishing commands without dry-run or explicit opt-in
