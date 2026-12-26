@@ -49,6 +49,33 @@ function isVulnerableCapacitor(spec) {
   return maj < 6;
 }
 
+/** Libraries that need an older or newer three than the current release: [name, first minor, first unsupported minor]. */
+const THREE_RANGES = [
+  ["postprocessing", 168, 188],
+  ["weedsjs", 185, 188],
+  ["procedural-terrains", 185, 186],
+  ["three.quarks", 182, Infinity],
+];
+const UNREGISTERED = ["weedsjs", "pixelfx"];
+
+function checkGameLibraries(base, deps) {
+  const findings = [];
+  const three = /0\.(\d+)/.exec(String(deps.three ?? ""));
+  if (three) {
+    for (const [name, from, below] of THREE_RANGES) {
+      if (!deps[name] || (Number(three[1]) >= from && Number(three[1]) < below)) continue;
+      const range = below === Infinity ? `0.${from} or later` : `0.${from} to 0.${below - 1}`;
+      findings.push(`${base}: ${name} supports three ${range}, but three@${deps.three} is set. Pin three and @types/three to a shared version.`);
+    }
+  }
+  for (const name of UNREGISTERED) {
+    const spec = deps[name];
+    if (spec === undefined || /^(?:file|link|workspace):/.test(spec) || /[0-9a-f]{40}/.test(spec)) continue;
+    findings.push(`${base}: ${name}@${spec} is not pinned to a reviewed commit, and the name is not registered on npm. Use the commit tarball URL.`);
+  }
+  return findings;
+}
+
 function inspectFile(filePath) {
   const findings = [];
   if (!filePath || !existsSync(filePath)) return findings;
@@ -84,6 +111,7 @@ function inspectFile(filePath) {
         );
       }
     }
+    findings.push(...checkGameLibraries(base, deps));
     if (deps["@colyseus/auth"]) {
       findings.push(
         `${base}: @colyseus/auth detected — fail-closed check required: verify JWT_SECRET is non-empty at startup (otherwise @colyseus/auth silently accepts client tokens) and pin pnpm.overrides for uuid >= 11.1.1 and semver >= 7.8.6.`

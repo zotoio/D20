@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { checkShellCommand } from "./lib/shell-rules.mjs";
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -46,69 +47,8 @@ function isSensitiveSecretPath(rawPath) {
     return "Refusing access to legacy ACE-Step plaintext config.json. Pass ACESTEP_API_KEY via environment variables instead.";
   }
 
-  return null;
-}
-
-function checkShellCommand(command) {
-  if (typeof command !== "string" || !command.trim()) return null;
-
-  // 1. Destructive filesystem / git history commands
-  if (/\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*[rR]|\brm\s+--recursive\s+--force|\brm\s+--force\s+--recursive/.test(command)) {
-    if (/(?:^|\s)(?:\/|~|\/\*|\$HOME|\.\.)(?:\s|$|\/)/.test(command)) {
-      return "Refusing destructive recursive rm targeting root, home, or parent directory.";
-    }
-  }
-
-  if (/\bgit\s+(?:-[^\s]+\s+)*push\b[^|;&\n]*(?:--force(?![-\w])|-f\b|\+refs\/heads\/(?:main|master))/.test(command)) {
-    return "Refusing force-push command. Ask the user explicitly before rewriting shared git history.";
-  }
-
-  if (/\bgit\s+(?:-[^\s]+\s+)*reset\s+--hard\b/.test(command)) {
-    return "Refusing `git reset --hard` to protect uncommitted work. Confirm explicitly with the user first.";
-  }
-
-  if (/\bgit\s+(?:-[^\s]+\s+)*clean\b[^|;&\n]*-[a-zA-Z]*f/.test(command)) {
-    return "Refusing `git clean -f` to protect untracked assets and work in progress.";
-  }
-
-  if (/\bchmod\s+(?:-R\s+)?777\b/.test(command)) {
-    return "Refusing `chmod 777` (world-writable permissions). Use least-privilege file modes.";
-  }
-
-  // 2. Remote pipe-to-shell installers
-  if (/\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b/i.test(command)) {
-    return "Refusing pipe-to-shell remote installer (`curl/wget | sh`). Download, inspect, or install via a pinned package manager instead.";
-  }
-  if (/\b(?:irm|Invoke-RestMethod|iwr|Invoke-WebRequest)\b[^|\n]*\|\s*(?:iex|Invoke-Expression)\b/i.test(command)) {
-    return "Refusing remote PowerShell download-and-execute (`irm | iex`).";
-  }
-
-  // 3. Credentials leaked on CLI argv (visible in ps / shell history)
-  if (/\s--api-key(?:=|\s+)(?!\$|\s*$)\S+/.test(command)) {
-    return "Refusing `--api-key` passed directly on the command line (leaks into process listings and shell history). Set the provider's environment variable instead.";
-  }
-
-  // 4. Network-exposed dev servers / unauthenticated local model servers
-  if (/\bvite\b[^|;&\n]*--host(?:\s+0\.0\.0\.0|\s*$|(?=\s+-))/.test(command)) {
-    return "Refusing network-exposed Vite dev server (`--host` / `0.0.0.0`), which widens RCE exposure (GHSA-p4f5-76q4-ffq7). Bind to `--host 127.0.0.1` instead.";
-  }
-
-  if (/\b(?:uvicorn\s+acestep|acestep-api|openrouter_api_server)\b[^|;&\n]*--host\s+0\.0\.0\.0/.test(command) && !/\bACESTEP_API_KEY=/.test(command)) {
-    return "Refusing ACE-Step API server bound to 0.0.0.0 without authentication. Bind to `--host 127.0.0.1` or require `ACESTEP_API_KEY`.";
-  }
-
-  // 5. Live publishing commands without dry-run or explicit opt-in
-  const livePublishAllowed = /\bALLOW_LIVE_PUBLISH=1\b/.test(command);
-  if (!livePublishAllowed) {
-    if (/\bbutler(?:\.exe)?\s+push\b/.test(command) && !/--dry-run\b/.test(command)) {
-      return "Refusing live `butler push` without `--dry-run`. Run `butler validate` and `butler push --dry-run` (or `butler push-preview`), confirm with the user, then prefix with `ALLOW_LIVE_PUBLISH=1`.";
-    }
-    if (/\b(?:npm|pnpm)\s+publish\b/.test(command) && !/--dry-run\b/.test(command)) {
-      return "Refusing live package publish without `--dry-run`. Confirm with the user and prefix with `ALLOW_LIVE_PUBLISH=1` if publishing is explicitly requested.";
-    }
-    if (/\bgh\s+release\s+create\b/.test(command)) {
-      return "Refusing `gh release create` without explicit approval. Confirm with the user and prefix with `ALLOW_LIVE_PUBLISH=1`.";
-    }
+  if (/(?:^|\/)saved\/mcp\/capability-token$/i.test(normalized)) {
+    return 'Refusing access to Unreal EngineWire capability token ("Saved/MCP/capability-token"). Keep MCP tokens out of git and agent transcripts.';
   }
 
   return null;
@@ -160,8 +100,11 @@ function evaluateEvent(event) {
   // Fallback for clients that do not emit tool_profile
   const input = event.tool_input;
   if (input && typeof input === "object") {
-    if (typeof input.command === "string") return checkShellCommand(input.command);
-    if (typeof input.cmd === "string") return checkShellCommand(input.cmd);
+    for (const command of [input.command, input.cmd]) {
+      if (typeof command === "string") return checkShellCommand(command);
+      // Some clients send an argument list such as ["bash", "-lc", "..."]: quote each part so it stays one word.
+      if (Array.isArray(command)) return checkShellCommand(command.map((part) => `'${String(part).replaceAll("'", "'\\''")}'`).join(" "));
+    }
     if (typeof input.file_path === "string") return isSensitiveSecretPath(input.file_path);
     if (typeof input.path === "string") return isSensitiveSecretPath(input.path);
   }

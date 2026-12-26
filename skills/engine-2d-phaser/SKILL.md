@@ -4,7 +4,7 @@ description: Build 2D browser and mobile games with Phaser 4 (v4.3+), Tiled tile
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
+  version: "1.1.0"
   repos: phaserjs/phaser, mapeditor/tiled, Orama-Interactive/Pixelorama
 ---
 
@@ -77,6 +77,10 @@ Read `references/tiled-pixelorama-pipeline.md` for CLI export commands, tileset 
   ```bash
   pixelorama --headless --quit -- --export --spritesheet --json -o public/assets/hero.png art-src/hero.pxo
   ```
+
+- **Ready-made pixel effects:** `pixelfx` can render its effects to spritesheets for Phaser (see `vfx-and-particles`).
+- **Generated maps:** the solver in `procedural-levels` gives a grid of tile names. Map each to a tile number and pass the numbers to `this.make.tilemap({ data, tileWidth, tileHeight })`.
+- **Start grey:** use `this.add.rectangle(...)` in role colours until the fun check in `greybox-and-feel` passes.
 
 ## 4. Security & Licensing Guardrails
 

@@ -1,11 +1,11 @@
 ---
 name: vfx-and-particles
-description: Build real-time fire, smoke, explosions, muzzle flashes, magic trails, and impact VFX for Three.js games using three.quarks (v0.18+ WebGL and WebGPU BatchedRenderer) and layered anticipation-impact-aftermath VFX architecture. Covers BatchedRenderer lifecycle, WebGPU QuarksCompositor, soft particles, mobile budgets, hitstop and camera trauma synchronization, and HDR bloom NaN guards. Use for combat, explosion, ability, weather, or impact VFX.
+description: Build real-time fire, smoke, explosions, muzzle flashes, magic trails, and impact VFX for Three.js games using three.quarks (v0.18+ WebGL and WebGPU BatchedRenderer), ready-made pixel-art effects from pixelfx, and layered anticipation-impact-aftermath VFX architecture. Covers BatchedRenderer lifecycle, WebGPU QuarksCompositor, soft particles, mobile budgets, hitstop and camera trauma synchronization, and HDR bloom NaN guards. Use for combat, explosion, ability, weather, or impact VFX.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
-  repos: Alchemist0823/three.quarks, majidmanzarpour/threejs-game-skills
+  version: "1.1.0"
+  repos: Alchemist0823/three.quarks, patch-gg/pixelfx, majidmanzarpour/threejs-game-skills
 ---
 
 # VFX & Particles: `three.quarks` + Layered Impact Architecture
@@ -98,5 +98,9 @@ A convincing impact or explosion combines **three beats** driven by typed gamepl
 - **Keep player VFX calmer than enemy threats:** Player attacks should never blind the player to incoming enemy telegraphs.
 - **Guard HDR bloom against `NaN`:** Never pass zero-length vectors into `normalize()` or negative bases into `pow()` in custom particle shaders.
 - **Dispose on scene reset:** Call `batchRenderer.deleteSystem(sys)` and dispose pooled textures/geometries when tearing down a level.
+
+## 5. Pixel-Art Effects: pixelfx
+
+[patch-gg/pixelfx](https://github.com/patch-gg/pixelfx) (MIT) has 244 finished pixel-art effects: slashes, explosions, magic, weather. Use it for pixel or retro games. Skip it for realistic ones, where `three.quarks` fits better. Read `references/pixelfx.md` for a three.js recipe, spritesheet export for Phaser and Godot, and why it must be installed by commit rather than by name.
 
 Read `references/three-quarks-recipes.md` for fire + smoke + trail recipes, JSON effect loading, and procedural particle texture generation.

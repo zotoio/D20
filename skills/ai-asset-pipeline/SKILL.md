@@ -1,11 +1,11 @@
 ---
 name: ai-asset-pipeline
-description: Source, generate, slice, and validate 2D sprites, PBR textures, 3D GLB models, Blender headless meshes, and voice/SFX assets using local-first GPU tools, Blender bpy scripts, or paid APIs (OpenAI GPT-Image, Gemini Image/TTS/Lyria, Tripo 3D, ElevenLabs) with strict cost-confirmation and secret-handling rules. Includes grid_slice.py for sprite kits and find_loop_frame.py for seamless sprite animation loops. Use whenever a game needs generated art, textures, 3D props, or voice assets.
+description: Source, generate, slice, and validate 2D sprites, procedural PBR textures (Material Maker), local GPU 3D GLB/O-Voxel models (TRELLIS & TRELLIS.2), Blender headless meshes, live Blender MCP, img2threejs procedural Three.js props, and paid API assets (OpenAI GPT-Image, Gemini Image/TTS/Lyria, Tripo 3D, ElevenLabs) with strict cost-confirmation, model-license, and secret-handling rules. Includes grid_slice.py for sprite kits and find_loop_frame.py for seamless sprite animation loops. Use whenever a game needs generated art, PBR textures, 3D props, or asset slicing.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.0.0"
-  repos: htdt/godogen, majidmanzarpour/threejs-game-skills
+  version: "1.1.0"
+  repos: htdt/godogen, majidmanzarpour/threejs-game-skills, ahujasid/mcp-for-blender, img2threejs/img2threejs, microsoft/TRELLIS, microsoft/TRELLIS.2, RodZill4/material-maker
 ---
 
 # AI & Procedural Asset Pipeline
@@ -24,8 +24,10 @@ Pick the asset source from the user's constraints (**"free / local only"**, a **
 ## 1. Local & Zero-Cost Asset Paths
 
 - **Blender headless (`blender -b -P make_prop.py`):** Best for mechanical/articulated 3D assets (turrets, vehicles, snap-together level kits, clean collision proxies, decimating or re-pivoting generated GLBs), exported with `bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`.
+- **Live Blender (Blender MCP) and picture-to-code (img2threejs):** read `references/blender-mcp-and-img2threejs.md`. Use a headless script when one will do; it can be repeated and gives the agent less control over the computer.
 - **Procedural kits:** Repeated props, decals, skyboxes, foliage (`engine-3d-threejs` + `@dgreenheck/ez-tree`), particle textures (`vfx-and-particles`), and `Tone.js` SFX (`audio-and-music`).
-- **Local GPU generators (`godogen_assets` / `ACE-Step 1.5`):** Run sequentially (one GPU job at a time), pass explicit `-o` paths inside the game repo, and budget game characters around `<= 30,000` triangles and `1024x1024` textures.
+- **Local GPU generators (`microsoft/TRELLIS`, `microsoft/TRELLIS.2`, `godogen_assets`):** Read `references/trellis-and-material-maker.md` before installing. **TRELLIS** (16 GB NVIDIA VRAM, Linux) and **TRELLIS.2** (24 GB NVIDIA VRAM — ideal on `zoto` RTX 4090 — native PBR O-Voxel meshes) generate high-craft 3D GLBs locally. Core code/weights are MIT, **but check sub-dependency licenses first** (`nvdiffrast`/`nvdiffrec`/`diffoctreerast`/`FlexiCubes` carry non-commercial research terms; TRELLIS.2 also loads `BiRefNet` with `trust_remote_code=True` and references Meta's gated DINOv3). Run one GPU job at a time, keep Gradio on `127.0.0.1`, and budget game characters around `<= 30,000` triangles and `1024x1024` textures.
+- **Procedural PBR textures & 3D painting (`RodZill4/material-maker`, MIT):** Author seamless `.ptex` procedural PBR materials (albedo/normal/roughness/metallic/AO) and batch-export headlessly via `material_maker --export`. Open trusted `.ptex` graphs only; see `references/trellis-and-material-maker.md`.
 
 ## 2. Sprite Kits & Animation Loops (Bundled Scripts)
 

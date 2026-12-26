@@ -102,4 +102,4 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
 
 - Guard custom fragment shaders against `NaN`/`Inf` (`max(x, 0.0)`, avoid `normalize(vec3(0.0))`, clamp specular powers) — a single `NaN` pixel propagates across an HDR bloom pyramid and turns the whole screen black.
 - Use selective bloom with a luminance threshold `> 1.0` and emissive intensities (`emissiveIntensity: 1.8–3.0`) on glowing accents only, keeping base surfaces under `1.0` so UI and terrain stay crisp.
-- Stay within frame budgets for browser targets: typically `< 120` draw calls on desktop (`< 60` mobile), `< 300k` visible triangles desktop (`< 100k` mobile), and `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`.
+- Aim for `< 120` draw calls on desktop (`< 60` mobile), `< 300k` visible triangles desktop (`< 100k` mobile), and `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`. The upper limits for scenes with grass or water are in the `worlds-and-atmosphere` skill.
