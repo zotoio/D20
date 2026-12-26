@@ -49,11 +49,20 @@ class PostprocessAdapter:
             return StageOutput(ok=not issues, artifact=out, issues=issues, meta={"blender": "skipped"})
 
         headless = not (ctx.studio or {}).get("visible_blender", False)
+        lod_ratios = ctx.budgets.get("lod_ratios") if ctx.budgets.get("generate_lods") else []
+        import json as _json
+
         argv = blender_argv(
             blender_bin,
             headless=headless,
             script=script,
-            script_args=[str(glb_path), str(out), str(scale), str(max_tris)],
+            script_args=[
+                str(glb_path),
+                str(out),
+                str(scale),
+                str(max_tris),
+                _json.dumps(lod_ratios) if lod_ratios else "",
+            ],
         )
         if headless:
             proc = subprocess.run(argv, capture_output=True, text=True, check=False)

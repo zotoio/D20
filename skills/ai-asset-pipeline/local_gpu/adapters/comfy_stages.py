@@ -23,7 +23,22 @@ def comfy_base(ctx: AdapterContext) -> str:
 def load_workflow_template(name: str) -> dict[str, Any]:
     tpl_dir = Path(__file__).resolve().parents[1] / "comfy_workflows"
     path = tpl_dir / f"{name}.api.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    wf = json.loads(path.read_text(encoding="utf-8"))
+    pins_path = Path(__file__).resolve().parents[2] / "references" / "upstream-pins.json"
+    if pins_path.is_file():
+        pins = json.loads(pins_path.read_text(encoding="utf-8"))
+        models = pins.get("models") or {}
+        if name == "z_image_turbo" and models.get("z_image_turbo", {}).get("comfy_ckpt"):
+            ckpt = models["z_image_turbo"]["comfy_ckpt"]
+            for node in wf.values():
+                if isinstance(node, dict) and node.get("class_type") == "CheckpointLoaderSimple":
+                    node.setdefault("inputs", {})["ckpt_name"] = ckpt
+        if name == "flux2_klein_edit" and models.get("flux2_klein", {}).get("comfy_ckpt"):
+            ckpt = models["flux2_klein"]["comfy_ckpt"]
+            for node in wf.values():
+                if isinstance(node, dict) and node.get("class_type") == "CheckpointLoaderSimple":
+                    node.setdefault("inputs", {})["ckpt_name"] = ckpt
+    return wf
 
 
 def patch_text_encode(workflow: dict[str, Any], positive: str, negative: str | None) -> None:

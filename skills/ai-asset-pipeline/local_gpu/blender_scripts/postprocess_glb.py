@@ -10,6 +10,11 @@ def main() -> None:
     argv = sys.argv
     args = argv[argv.index("--") + 1 :]
     src, dst, scale_s, max_tris_s = args[0], args[1], float(args[2]), int(args[3])
+    lod_ratios = []
+    if len(args) > 4 and args[4]:
+        import json as _json
+
+        lod_ratios = _json.loads(args[4])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
     for obj in bpy.data.objects:
@@ -28,12 +33,28 @@ def main() -> None:
             mod.ratio = ratio
 
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=dst,
-        export_format="GLB",
-        export_apply=True,
-        export_yup=True,
-    )
+
+    def export_to(path: str) -> None:
+        bpy.ops.export_scene.gltf(
+            filepath=path,
+            export_format="GLB",
+            export_apply=True,
+            export_yup=True,
+        )
+
+    ratios = lod_ratios if lod_ratios else [1.0]
+    for idx, ratio in enumerate(ratios):
+        for obj in bpy.data.objects:
+            if obj.type != "MESH" or not obj.data:
+                continue
+            for mod in list(obj.modifiers):
+                if mod.name.startswith("OGS_Decimate"):
+                    obj.modifiers.remove(mod)
+            if ratio < 0.999:
+                mod = obj.modifiers.new(name=f"OGS_LOD{idx}", type="DECIMATE")
+                mod.ratio = max(0.02, ratio)
+        out = dst if idx == 0 else str(Path(dst).with_suffix(f".lod{idx}.glb"))
+        export_to(out)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Dry-run-capable installer for zoto / RTX 4090 local-GPU toolchain.
-
-Never curls to shell. Clones pinned commits into isolated venvs under
-~/.local/share/ogs-local-gpu (override with OGS_LOCAL_GPU_ROOT).
-
-  python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run
-  python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install comfyui trellis2
-"""
+"""Install pinned local-GPU toolchain + models (dry-run capable)."""
 
 from __future__ import annotations
 
@@ -18,6 +11,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
+DEFAULT_TOOLS = [
+    "comfyui",
+    "trellis2",
+    "skintokens",
+    "kimodo",
+    "qwen3_tts",
+    "stable_audio_3",
+]
 
 TOOL_REPOS: dict[str, str] = {
     "comfyui": "https://github.com/Comfy-Org/ComfyUI.git",
@@ -30,8 +31,16 @@ TOOL_REPOS: dict[str, str] = {
 }
 
 
-def load_pins(skill_dir: Path) -> dict[str, Any]:
-    return json.loads((skill_dir / "references/upstream-pins.json").read_text(encoding="utf-8"))
+def skill_dir() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def d20_root() -> Path:
+    return skill_dir().parents[1]
+
+
+def load_pins() -> dict[str, Any]:
+    return json.loads((skill_dir() / "references/upstream-pins.json").read_text(encoding="utf-8"))
 
 
 def install_root() -> Path:
@@ -39,82 +48,129 @@ def install_root() -> Path:
     return Path(os.path.expanduser(raw)).resolve()
 
 
+def run(cmd: list[str], **kwargs: Any) -> None:
+    subprocess.run(cmd, check=True, **kwargs)
+
+
+def clone_pin(repo: str, dest: Path, commit: str, *, recursive: bool = False) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        args = ["git", "clone", "--depth", "1"]
+        if recursive:
+            args.append("--recursive")
+        args.extend([repo, str(dest)])
+        run(args)
+    run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", commit])
+    run(["git", "-C", str(dest), "checkout", commit])
+
+
+def ensure_venv(tool: str, root: Path) -> Path:
+    venv = root / "venvs" / tool
+    if not venv.exists():
+        run([sys.executable, "-m", "venv", str(venv)])
+    return venv / "bin" / "python"
+
+
+def pip_install(py: Path, *args: str) -> None:
+    run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"])
+    run([str(py), "-m", "pip", "install", *args])
+
+
+def install_nvidia_deps(py: Path, pins: dict[str, Any]) -> None:
+    deps = pins.get("nvidia_deps") or {}
+    for name in ("nvdiffrast", "nvdiffrec"):
+        meta = deps.get(name) or {}
+        repo = meta.get("repo")
+        commit = meta.get("commit")
+        if repo and commit:
+            pip_install(py, f"{repo}@{commit}")
+
+
+def hf_download(repo_id: str, dest: Path, revision: str | None = None) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, "-m", "huggingface_hub", "cli", "download", repo_id, "--local-dir", str(dest)]
+    if revision:
+        cmd.extend(["--revision", revision])
+    run(cmd)
+
+
+def install_tool(tool: str, pins: dict[str, Any], root: Path) -> None:
+    repo = TOOL_REPOS[tool]
+    commit = (pins.get("repos") or {}).get(tool, {}).get("commit", "HEAD")
+    dest = root / "src" / tool
+    clone_pin(repo, dest, commit, recursive=(tool == "trellis2"))
+    py = ensure_venv(tool, root)
+    models = pins.get("models") or {}
+
+    if tool == "comfyui":
+        pip_install(py, "-r", str(dest / "requirements.txt"))
+        ckpt_dir = dest / "models" / "checkpoints"
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+    elif tool == "trellis2":
+        if (dest / "setup.py").is_file() or (dest / "pyproject.toml").is_file():
+            pip_install(py, "-e", str(dest))
+        install_nvidia_deps(py, pins)
+        m = models.get("trellis2", {})
+        if m.get("hf_repo"):
+            hf_download(m["hf_repo"], root / "models" / "trellis2", m.get("revision"))
+    elif tool == "skintokens":
+        pip_install(py, "-r", str(dest / "requirements.txt"))
+        run([str(py), str(dest / "download.py"), "--model"], cwd=str(dest))
+    elif tool == "kimodo":
+        pip_install(py, "-e", str(dest))
+    elif tool == "qwen3_tts":
+        pip_install(py, "-e", str(dest), "qwen-tts", "soundfile")
+        m = models.get("qwen3_tts", {})
+        if m.get("hf_repo"):
+            hf_download(m["hf_repo"], root / "models" / "qwen3_tts")
+    elif tool == "stable_audio_3":
+        pip_install(py, "-e", str(dest))
+    elif tool == "hunyuan3d_21":
+        pip_install(py, "-r", str(dest / "requirements.txt"))
+        m = models.get("hunyuan3d_21", {})
+        if m.get("hf_repo"):
+            hf_download(m["hf_repo"], root / "models" / "hunyuan3d_21")
+
+    entry_dir = root / "tools" / tool
+    entry_dir.mkdir(parents=True, exist_ok=True)
+    stub = skill_dir() / "install" / "ogs_tool_entry.py"
+    (entry_dir / "ogs_entry.py").write_bytes(stub.read_bytes())
+
+
 def plan_steps(tools: list[str], pins: dict[str, Any], root: Path) -> list[dict[str, Any]]:
-    steps: list[dict[str, Any]] = []
+    steps = []
     for tool in tools:
-        repo = TOOL_REPOS.get(tool)
-        if not repo:
-            steps.append({"tool": tool, "action": "skip", "reason": "unknown_tool"})
-            continue
-        commit = (pins.get("repos") or {}).get(tool, {}).get("commit", "HEAD")
-        dest = root / "src" / tool
-        venv = root / "venvs" / tool
-        steps.append(
-            {
-                "tool": tool,
-                "action": "git_clone_pin",
-                "repo": repo,
-                "commit": commit,
-                "dest": str(dest),
-                "venv": str(venv),
-                "loopback_note": "ComfyUI must bind 127.0.0.1 only",
-            }
-        )
-        if tool == "hunyuan3d_21":
-            steps[-1]["requires_opt_in"] = True
-        steps.append(
-            {
-                "tool": tool,
-                "action": "install_ogs_entry_wrapper",
-                "entry": str(root / "tools" / tool / "ogs_entry.py"),
-            }
-        )
+        steps.append({"tool": tool, "action": "install", "dest": str(root / "src" / tool)})
+        if tool == "trellis2":
+            steps.append({"action": "nvidia_deps", "packages": list((pins.get("nvidia_deps") or {}).keys())})
+        if tool in pins.get("models", {}):
+            steps.append({"tool": tool, "action": "download_models", "models": pins["models"][tool]})
     return steps
-
-
-def run_install(step: dict[str, Any]) -> None:
-    if step["action"] == "git_clone_pin":
-        dest = Path(step["dest"])
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if not dest.exists():
-            subprocess.run(["git", "clone", step["repo"], str(dest)], check=True)
-        subprocess.run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", step["commit"]], check=False)
-        subprocess.run(["git", "-C", str(dest), "checkout", step["commit"]], check=True)
-        venv = Path(step["venv"])
-        if not venv.exists():
-            subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-        req = dest / "requirements.txt"
-        if req.is_file():
-            py = venv / "bin" / "python"
-            subprocess.run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"], check=True)
-            subprocess.run([str(py), "-m", "pip", "install", "-r", str(req)], check=True)
-    elif step["action"] == "install_ogs_entry_wrapper":
-        entry = Path(step["entry"])
-        entry.parent.mkdir(parents=True, exist_ok=True)
-        stub = Path(__file__).resolve().parents[1] / "install" / "ogs_tool_entry.py"
-        entry.write_bytes(stub.read_bytes())
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--install", nargs="*", default=list(TOOL_REPOS.keys()))
+    parser.add_argument("--install", nargs="*", default=DEFAULT_TOOLS)
+    parser.add_argument("--with-hunyuan", action="store_true")
     args = parser.parse_args()
 
-    skill_dir = Path(__file__).resolve().parents[1]
-    pins = load_pins(skill_dir)
+    pins = load_pins()
     root = install_root()
-    steps = plan_steps(args.install, pins, root)
-    report = {"install_root": str(root), "pins_review_date": pins.get("review_date"), "steps": steps}
+    tools = list(args.install)
+    if args.with_hunyuan and os.environ.get("OGS_ALLOW_HUNYUAN3D") == "1":
+        tools.append("hunyuan3d_21")
 
+    os.environ["OGS_D20_ROOT"] = str(d20_root())
+    report = {"install_root": str(root), "tools": tools, "steps": plan_steps(tools, pins, root)}
     if args.dry_run:
         print(json.dumps(report, indent=2))
         return 0
 
-    for step in steps:
-        if step.get("requires_opt_in") and os.environ.get("OGS_ALLOW_HUNYUAN3D") != "1":
+    for tool in tools:
+        if tool == "hunyuan3d_21" and os.environ.get("OGS_ALLOW_HUNYUAN3D") != "1":
             continue
-        run_install(step)
+        install_tool(tool, pins, root)
     print(json.dumps({"ok": True, "install_root": str(root)}, indent=2))
     return 0
 

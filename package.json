@@ -9,7 +9,8 @@
     "test:hooks": "node --test scripts/test-hooks.mjs",
     "test:scripts": "python3 -m unittest discover -s scripts/tests -p 'test_*.py'",
     "test:local-gpu": "python3 -m unittest scripts/tests/test_local_gpu_handoff_mcp.py",
-    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts && pnpm run test:local-gpu"
+    "test": "pnpm run validate && pnpm run test:hooks && pnpm run test:scripts && pnpm run test:local-gpu && pnpm run test:upstream",
+    "test:upstream": "python3 -m unittest scripts/tests/test_upstream_interfaces.py"
   },
   "engines": {
     "node": ">=20.0.0"

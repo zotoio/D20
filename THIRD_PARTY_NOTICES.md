@@ -43,3 +43,10 @@ Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_
 | `QwenLM/Qwen3-TTS` | `022e286b98fb` | Apache-2.0 | Voice |
 | `Stability-AI/stable-audio-3` | `4007b6f2987b` | Stability Community | SFX |
 | `donmccurdy/glTF-Transform` | npm `@gltf-transform/cli` | MIT | GLB compression/LOD |
+
+### NVIDIA dependencies (default TRELLIS.2 install on studio hosts)
+
+| Repository | Pinned Commit | License | Role |
+| --- | --- | --- | --- |
+| `NVlabs/nvdiffrast` | `253ac4fcea7d` | NVIDIA Source Code License | TRELLIS.2 rendering / export |
+| `NVlabs/nvdiffrec` | `abf3a34b1eb6` | NVIDIA Source Code License | TRELLIS.2 PBR split-sum |

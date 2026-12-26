@@ -4,9 +4,44 @@
     "comfyui_host": "127.0.0.1",
     "comfyui_port": 8188,
     "gpu_jobs_serial": true,
-    "character_max_tris": 30000,
+    "character_max_tris_prototype": 30000,
     "texture_max_px": 1024,
     "install_root": "~/.local/share/ogs-local-gpu"
+  },
+  "nvidia_deps": {
+    "nvdiffrast": {
+      "repo": "https://github.com/NVlabs/nvdiffrast.git",
+      "commit": "253ac4fcea7d",
+      "license": "NVIDIA Source Code License (see LICENSE.txt)"
+    },
+    "nvdiffrec": {
+      "repo": "https://github.com/NVlabs/nvdiffrec.git",
+      "commit": "abf3a34b1eb6",
+      "license": "NVIDIA Source Code License (see LICENSE.txt)"
+    },
+    "notes": "Installed as part of default trellis2 setup on zoto (Andrew-approved)."
+  },
+  "models": {
+    "trellis2": {
+      "hf_repo": "microsoft/TRELLIS.2-4B",
+      "revision": "main"
+    },
+    "z_image_turbo": {
+      "hf_repo": "Tongyi-MAI/Z-Image-Turbo",
+      "comfy_ckpt": "z_image_turbo_bf16.safetensors"
+    },
+    "flux2_klein": {
+      "hf_repo": "black-forest-labs/FLUX.2-klein-4B",
+      "comfy_ckpt": "flux-2-klein-4b.safetensors"
+    },
+    "skintokens": { "hf_repo": "VAST-AI/SkinTokens", "script": "download.py --model" },
+    "kimodo": { "hf_model": "nvidia/Kimodo-SOMA-RP-v1.2" },
+    "qwen3_tts": { "hf_repo": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice" },
+    "stable_audio_3_sfx": { "hf_id": "small-sfx" },
+    "hunyuan3d_21": {
+      "hf_repo": "tencent/Hunyuan3D-2.1",
+      "opt_in_required": true
+    }
   },
   "repos": {
     "comfyui": { "commit": "42fcf290e59d", "license": "GPL-3.0" },

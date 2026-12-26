@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ..d20_root import find_d20_root
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture, try_existing_glb, try_existing_audio, try_mesh2motion_cc0
 
@@ -50,18 +51,17 @@ def _cli_or_mock(
             out_path.write_bytes(art.read_bytes())
         return StageOutput(ok=True, artifact=out_path, meta={"mock": True, "tool": tool})
 
-    py = ctx.env_venv_python(tool)
-    if not py.is_file():
+    ogs_tool = find_d20_root() / "skills/ai-asset-pipeline/scripts/ogs_tool.py"
+    if not ogs_tool.is_file():
+        return StageOutput(ok=False, issues=["missing_ogs_tool_runner"])
+    if not ctx.env_venv_python(tool).is_file():
         return StageOutput(
             ok=False,
-            issues=[f"missing_venv:{tool}", f"expected_python:{py}"],
-            meta={"install_hint": "python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run"},
+            issues=[f"missing_venv:{tool}"],
+            meta={"install_hint": "python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py"},
         )
-    entry = ctx.install_root / "tools" / tool / "ogs_entry.py"
-    if not entry.is_file():
-        return StageOutput(ok=False, issues=[f"missing_entry:{entry}"])
 
-    proc = _run_cli(ctx, [str(py), str(entry), *args])
+    proc = _run_cli(ctx, [sys.executable, str(ogs_tool), tool, *args])
     if proc.returncode != 0:
         ctx.telemetry.record(
             "stage_fail",
@@ -177,10 +177,10 @@ class MusicAdapter:
             out.write_bytes(mock_fixture(ctx, "voice.wav", ".wav").read_bytes())
             return StageOutput(ok=True, artifact=out, meta={"tool": "ace_step_mock"})
 
-        ace = ctx.project_root / "skills/audio-and-music/scripts/acestep_client.py"
+        ace = find_d20_root() / "skills/audio-and-music/scripts/acestep_client.py"
         if not ace.is_file():
             return StageOutput(ok=False, issues=["missing_acestep_client"])
-        prompt = (ctx.item.get("prompts") or {}).get("music") or "adventure game loop instrumental"
+        caption = (ctx.item.get("prompts") or {}).get("music") or "adventure game loop instrumental"
         out = ctx.work_dir / f"{ctx.item['id']}_music.mp3"
         proc = _run_cli(
             ctx,
@@ -188,8 +188,8 @@ class MusicAdapter:
                 sys.executable,
                 str(ace),
                 "generate",
-                "--prompt",
-                prompt,
+                "--caption",
+                caption,
                 "--duration",
                 "30",
                 "-o",

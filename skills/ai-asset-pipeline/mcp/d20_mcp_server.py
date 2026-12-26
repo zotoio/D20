@@ -18,7 +18,10 @@ sys.path.insert(0, str(SKILL_DIR))
 
 from local_gpu.handoff import compile_batch_manifest, handoff_from_path, validate_handoff  # noqa: E402
 from local_gpu.jobs import JobRegistry, await_job, compact_summary  # noqa: E402
-from local_gpu.compose import compose_workflow, check_external_skill  # noqa: E402
+from local_gpu.compose import compose_workflow, execute_workflow, check_external_skill  # noqa: E402
+MCP_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(MCP_DIR))
+from security import assert_handoff_approved, assert_project_path  # noqa: E402
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "d20-open-game-studio"
@@ -26,22 +29,17 @@ SERVER_VERSION = "1.0.0"
 
 
 def _read_messages() -> Any:
-    while True:
-        line = sys.stdin.buffer.readline()
+    """MCP stdio transport: newline-delimited JSON-RPC (one message per line)."""
+    for line in sys.stdin:
+        line = line.strip()
         if not line:
-            return
-        if not line.startswith(b"Content-Length:"):
             continue
-        length = int(line.decode().strip().split(":")[1])
-        sys.stdin.buffer.readline()
-        body = sys.stdin.buffer.read(length)
-        yield json.loads(body.decode("utf-8"))
+        yield json.loads(line)
 
 
 def _send(msg: dict[str, Any]) -> None:
-    data = json.dumps(msg).encode("utf-8")
-    sys.stdout.buffer.write(f"Content-Length: {len(data)}\r\n\r\n".encode("ascii") + data)
-    sys.stdout.buffer.flush()
+    sys.stdout.write(json.dumps(msg, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
 
 
 def _tools_list() -> list[dict[str, Any]]:
@@ -97,8 +95,23 @@ def _tools_list() -> list[dict[str, Any]]:
             },
         },
         {
+            "name": "d20_workflow_execute",
+            "description": "Run phase workflow: returns minimal skill excerpts for AI phases; runs handoff compile for uhd_production when handoff_path set.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "phase": {"type": "string"},
+                    "preset": {"type": "string"},
+                    "project_root": {"type": "string"},
+                    "handoff_path": {"type": "string"},
+                    "manifest_out": {"type": "string"},
+                },
+                "required": ["phase", "preset", "project_root"],
+            },
+        },
+        {
             "name": "d20_workflow_compose",
-            "description": "Ordered D20 + admitted external skill paths for a lifecycle phase and quality preset (names only, not full bodies).",
+            "description": "Ordered D20 + admitted external skill paths for a lifecycle phase and quality preset.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -194,6 +207,7 @@ class D20McpServer:
             "d20_batch_start": self._batch_start,
             "d20_batch_await": self._batch_await,
             "d20_workflow_compose": self._workflow_compose,
+            "d20_workflow_execute": self._workflow_execute,
             "d20_external_skill_check": self._external_check,
         }
         if name not in handlers:
@@ -202,17 +216,18 @@ class D20McpServer:
 
     def _handoff_validate(self, args: dict[str, Any]) -> dict[str, Any]:
         root = Path(args["project_root"]).resolve()
-        handoff = handoff_from_path(Path(args["handoff_path"]).resolve())
+        hp = assert_project_path(root, args["handoff_path"])
+        handoff = handoff_from_path(hp)
+        assert_handoff_approved(handoff)
         issues = validate_handoff(handoff, root)
         return {"ok": not issues, "issues": issues}
 
     def _handoff_compile(self, args: dict[str, Any]) -> dict[str, Any]:
         root = Path(args["project_root"]).resolve()
-        handoff_path = Path(args["handoff_path"]).resolve()
-        out = Path(args["manifest_out"]).resolve()
-        if not str(out).startswith(str(root)):
-            raise ValueError("manifest_out must be inside project_root")
+        handoff_path = assert_project_path(root, args["handoff_path"])
+        out = assert_project_path(root, args["manifest_out"])
         handoff = handoff_from_path(handoff_path)
+        assert_handoff_approved(handoff)
         issues = validate_handoff(handoff, root)
         if issues:
             return {"ok": False, "issues": issues}
@@ -223,10 +238,8 @@ class D20McpServer:
 
     def _batch_start(self, args: dict[str, Any]) -> dict[str, Any]:
         root = Path(args["project_root"]).resolve()
-        manifest = Path(args["manifest_path"]).resolve()
+        manifest = assert_project_path(root, args["manifest_path"])
         mock = bool(args.get("mock"))
-        if not str(manifest).startswith(str(root)):
-            raise ValueError("manifest_path must stay inside project_root")
         rec = self.registry.start_batch(
             project_root=root,
             manifest_path=manifest,
@@ -242,6 +255,26 @@ class D20McpServer:
 
     def _workflow_compose(self, args: dict[str, Any]) -> dict[str, Any]:
         return compose_workflow(args["phase"], args["preset"])
+
+    def _workflow_execute(self, args: dict[str, Any]) -> dict[str, Any]:
+        root = Path(args["project_root"]).resolve()
+        phase = args["phase"]
+        preset = args["preset"]
+        handoff_path = args.get("handoff_path")
+        manifest_out = args.get("manifest_out")
+        if handoff_path:
+            hp = assert_project_path(root, handoff_path)
+            handoff = handoff_from_path(hp)
+            assert_handoff_approved(handoff)
+        return execute_workflow(
+            REPO_ROOT,
+            root,
+            SKILL_DIR,
+            phase=phase,
+            preset=preset,
+            handoff_path=handoff_path,
+            manifest_out=manifest_out,
+        )
 
     def _external_check(self, args: dict[str, Any]) -> dict[str, Any]:
         return check_external_skill(args["skill_id"], args["source"], args["commit"])

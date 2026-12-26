@@ -4,7 +4,9 @@ The **D20 MCP server** exposes a small tool surface that reuses the same Python 
 
 ## Cursor / Claude Desktop config snippet
 
-Add to your user MCP config (paths assume the D20 plugin repo is cloned at `~/D20`):
+The plugin manifest registers the server under `plugin.json` → `extensions.dev.opengamestudio.d20.mcpServers` (Agent Plugins v1.1.0). Clients that read plugin extensions can launch it without duplicating config.
+
+You can also add to your user MCP config (paths assume the D20 plugin repo is cloned at `~/D20`):
 
 ```json
 {
