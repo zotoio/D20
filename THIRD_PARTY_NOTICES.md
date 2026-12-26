@@ -74,7 +74,7 @@ Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_
 | Repository | Pinned Commit | License | Role |
 | --- | --- | --- | --- |
 | `NVlabs/nvdiffrast` | `253ac4fcea7d` | NVIDIA Source Code License | TRELLIS.2 rendering / export |
-| `NVlabs/nvdiffrec` | `abf3a34b1eb6` | NVIDIA Source Code License | TRELLIS.2 PBR split-sum |
+| `JeffreyXiang/nvdiffrec` | `b296927cc7fd` | NVIDIA Source Code License (renderutils fork; package `nvdiffrec_render`) | TRELLIS.2 PBR environment light / split-sum |
 
 ## Adapted Workflow Ideas
 

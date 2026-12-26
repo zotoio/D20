@@ -25,12 +25,14 @@
     "nvdiffrast": {
       "repo": "https://github.com/NVlabs/nvdiffrast.git",
       "commit": "253ac4fcea7de5f396371124af597e6cc957bfae",
-      "license": "NVIDIA Source Code License"
+      "license": "NVIDIA Source Code License",
+      "note": "TRELLIS.2 setup.sh clones tag v0.4.0 and pip installs with --no-build-isolation"
     },
     "nvdiffrec": {
-      "repo": "https://github.com/NVlabs/nvdiffrec.git",
-      "commit": "abf3a34b1eb6e782abffefc2462c7e9bcd89f9bb",
-      "license": "NVIDIA Source Code License"
+      "repo": "https://github.com/JeffreyXiang/nvdiffrec.git",
+      "commit": "b296927cc7fd01c2ac1087c8065c4d7248f72da4",
+      "license": "NVIDIA Source Code License",
+      "note": "TRELLIS.2 setup.sh uses JeffreyXiang/nvdiffrec@renderutils (package nvdiffrec_render); NVlabs/nvdiffrec is the training tree, not pip-installable"
     }
   },
   "trellis_extensions": {
@@ -99,7 +101,9 @@
         "hf_paths": [
           "ckpts/ss_dec_conv3d_16l8_fp16.json",
           "ckpts/ss_dec_conv3d_16l8_fp16.safetensors"
-        ]
+        ],
+        "runtime_prefix": "microsoft/TRELLIS-image-large",
+        "note": "pipeline.json names microsoft/TRELLIS-image-large/ckpts/...; Trellis2ImageTo3DPipeline.from_pretrained first probes <model_dir>/<that path>.{json,safetensors}"
       },
       "gated_runtime": [
         {

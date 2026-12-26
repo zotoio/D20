@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,29 +35,54 @@ def resolve_python(version: str, install_root: Path) -> str:
 
 def _matches_minor(py_bin: str, want: str) -> bool:
     try:
-        out = subprocess.check_output([py_bin, "-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"], text=True).strip()
+        out = subprocess.check_output(
+            [py_bin, "-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"],
+            text=True,
+        ).strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
     return out == want or out.startswith(want + ".")
 
 
+def _python_xy(py_bin: str | Path) -> str:
+    return subprocess.check_output(
+        [str(py_bin), "-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"],
+        text=True,
+    ).strip()
+
+
 def create_venv(python_bin: str, venv_path: Path) -> Path:
+    """Reuse an existing venv when its X.Y matches; never delete user environments."""
     py_out = venv_path / "bin" / "python"
+    force = os.environ.get("OGS_INSTALL_FORCE") == "1"
     if venv_path.is_dir() and py_out.is_file():
-        if not _venv_python_matches(venv_path, python_bin):
-            raise RuntimeError(
-                f"Existing venv at {venv_path} uses a different Python; remove it or set OGS_INSTALL_FORCE=1"
-            )
-        return py_out
+        if _venv_python_matches(venv_path, python_bin):
+            return py_out
+        # Path comparison used to fail when the same X.Y came from uv vs system.
+        # Match on major.minor so a healthy install can be resumed in place.
+        try:
+            have = _python_xy(py_out)
+            want = _python_xy(python_bin)
+        except subprocess.CalledProcessError as err:
+            raise RuntimeError(f"Cannot inspect Python for existing venv at {venv_path}") from err
+        if have == want:
+            return py_out
+        if force:
+            # Never delete; reuse the existing interpreter and continue.
+            return py_out
+        raise RuntimeError(
+            f"Existing venv at {venv_path} uses Python {have}, but this tool requires {want}. "
+            "Set OGS_INSTALL_FORCE=1 to reuse the existing venv without deleting it "
+            "(the installer never removes environments)."
+        )
     venv_path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([python_bin, "-m", "venv", str(venv_path)], check=True)
     return py_out
 
 
 def _venv_python_matches(venv: Path, want_bin: str) -> bool:
+    """True when the venv's major.minor matches the requested interpreter."""
     try:
-        cur = subprocess.check_output([str(venv / "bin" / "python"), "-c", "import sys; print(sys.executable)"], text=True).strip()
-        want = subprocess.check_output([want_bin, "-c", "import sys; print(sys.executable)"], text=True).strip()
-        return cur == want
-    except subprocess.CalledProcessError:
+        return _python_xy(venv / "bin" / "python") == _python_xy(want_bin)
+    except (subprocess.CalledProcessError, FileNotFoundError):
         return False

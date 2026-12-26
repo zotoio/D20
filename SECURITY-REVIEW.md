@@ -82,7 +82,7 @@ We installed all 19 published JavaScript/WASM packages from these repositories t
 | Component | Risk | Mitigations in D20 |
 | --- | --- | --- |
 | **ComfyUI** (`Comfy-Org/ComfyUI` @ `42fcf290e59d`, GPL-3.0) | Network exposure of workflow API | `http_loopback.py` + `hooks/security-guard.mjs` patterns; bind `127.0.0.1:8188` only |
-| **TRELLIS.2** (`microsoft/TRELLIS.2` @ `75fbf0183001`) + **nvdiffrast / nvdiffrec** | NVIDIA Source Code licences | **Normal install** on studio hosts (Andrew-approved): pinned in `upstream-pins.json` and installed by `setup_local_gpu.py` with TRELLIS; recorded in `THIRD_PARTY_NOTICES.md` |
+| **TRELLIS.2** (`microsoft/TRELLIS.2` @ `75fbf0183001`) + **nvdiffrast** (`NVlabs/nvdiffrast` @ `253ac4fcea7d`) / **nvdiffrec** (`JeffreyXiang/nvdiffrec` @ `b296927cc7fd`, `nvdiffrec_render`) | NVIDIA Source Code licences | **Normal install** on studio hosts (Andrew-approved): pinned in `upstream-pins.json` and installed by `setup_local_gpu.py` with `--no-build-isolation`; recorded in `THIRD_PARTY_NOTICES.md` |
 | **Hunyuan3D 2.1** (`Tencent-Hunyuan/Hunyuan3D-2.1` @ `cb8965df64dd`) | Licence excludes EU/UK/KR | `allow_hunyuan3d_21` + `OGS_ALLOW_HUNYUAN3D=1` gates; not default |
 | **Kimodo** (`nv-tlabs/kimodo` @ `e1c219c99b4b`) | NVIDIA source licence | Opt-in via installer list; commercial review required |
 | **Stable Audio 3** | Community licence terms | Local venv only; no paid Stability API from plugin |

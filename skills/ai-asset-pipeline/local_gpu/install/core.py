@@ -4,11 +4,16 @@ import json
 import os
 import shutil
 import subprocess
-import sys
+import traceback
 from pathlib import Path
 from typing import Any
 
-from ..model_catalog import comfy_asset_path, expected_comfy_assets, expected_model_dir
+from ..model_catalog import (
+    expected_comfy_assets,
+    expected_model_dir,
+    trellis2_companion_legacy_path,
+    trellis2_companion_runtime_path,
+)
 from ..upstream.paths import comfy_models_dir, comfyui_dir, extensions_dir, install_root, model_tree
 from .hf import (
     bootstrap_hf_venv,
@@ -32,6 +37,9 @@ TOOL_KEYS = (
 
 UTILS3D_COMMIT = "9a4eb15e4021b67b12c460c7057d642626897ec8"
 
+# Build deps required before `--no-build-isolation` CUDA extension installs.
+CUDA_BUILD_DEPS = ("ninja", "psutil", "packaging", "setuptools", "wheel")
+
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, check=True, cwd=str(cwd) if cwd else None, env=env)
@@ -43,9 +51,23 @@ def _pip(py: Path, *args: str) -> None:
         _run([str(py), "-m", "pip", "install", *args])
 
 
-def _pip_git(py: Path, repo: str, commit: str) -> None:
+def _pip_no_isolation(py: Path, *args: str) -> None:
+    """Install a local/CUDA extension the way TRELLIS.2 setup.sh does (needs torch in-env)."""
+    _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"])
+    _run([str(py), "-m", "pip", "install", "--no-build-isolation", *args])
+
+
+def _pip_git(py: Path, repo: str, commit: str, *, no_build_isolation: bool = False) -> None:
     url = repo.rstrip("/").removesuffix(".git")
-    _pip(py, f"git+{url}@{commit}")
+    spec = f"git+{url}@{commit}"
+    if no_build_isolation:
+        _pip_no_isolation(py, spec)
+    else:
+        _pip(py, spec)
+
+
+def _ensure_cuda_build_deps(py: Path) -> None:
+    _pip(py, *CUDA_BUILD_DEPS)
 
 
 def checkout_repo(url: str, dest: Path, commit: str, *, recursive: bool = False) -> str:
@@ -108,7 +130,8 @@ def install_comfyui(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> 
 def _system_packages_report() -> list[str]:
     missing = []
     if not shutil.which("ninja"):
-        missing.append("ninja (pip install ninja)")
+        # pip-installed ninja is enough for CUDA builds; PATH check is advisory only.
+        missing.append("system ninja not on PATH (pip ninja in the venv is used for CUDA builds)")
     if not shutil.which("git"):
         missing.append("git")
     try:
@@ -121,9 +144,51 @@ def _system_packages_report() -> list[str]:
     return missing
 
 
+def _link_or_copy(src: Path, dest: Path) -> None:
+    """Make ``dest`` available without deleting ``src`` (hardlink preferred, else copy)."""
+    if dest.resolve() == src.resolve():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file():
+        return
+    try:
+        os.link(src, dest)
+    except OSError:
+        shutil.copy2(src, dest)
+
+
+def _install_trellis_companion(hf_py: Path, pins: dict[str, Any], local: Path) -> list[str]:
+    """Download companion sparse decoder into the runtime path TRELLIS.2 actually probes."""
+    warnings: list[str] = []
+    companion = (pins.get("models") or {}).get("trellis2", {}).get("companion") or {}
+    if not companion.get("hf_repo"):
+        return warnings
+    prefix = companion.get("runtime_prefix") or companion.get("hf_repo") or ""
+    # Download under the pipeline prefix so hf_hub_download(local_dir)/hf_path == runtime path.
+    download_root = local.joinpath(*prefix.split("/")) if prefix else local
+    for rel in companion.get("hf_paths") or []:
+        runtime = trellis2_companion_runtime_path(pins, rel)
+        legacy = trellis2_companion_legacy_path(pins, rel)
+        if runtime.is_file():
+            continue
+        if legacy.is_file():
+            _link_or_copy(legacy, runtime)
+            warnings.append(f"linked existing companion {legacy.name} into runtime path {runtime}")
+            continue
+        returned = download_file(
+            hf_py, companion["hf_repo"], rel, download_root, revision=companion["revision"]
+        )
+        install_hub_file(returned, runtime)
+        # Also keep a copy under the legacy ckpts/ location if absent (no deletion).
+        if not legacy.is_file():
+            _link_or_copy(runtime, legacy)
+    return warnings
+
+
 def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: dict[str, Any]) -> None:
     ext_root = extensions_dir()
     ext_root.mkdir(parents=True, exist_ok=True)
+    _ensure_cuda_build_deps(py)
     specs = pins.get("trellis_extensions") or {}
     for name, meta in specs.items():
         if meta.get("from_trellis_subdir"):
@@ -133,18 +198,23 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
                 pass
             else:
                 if dest.exists():
+                    # Only replace our managed extension copy under extensions/, never user src/.
                     shutil.rmtree(dest)
                 shutil.copytree(src, dest)
-            _pip(py, str(dest), "--no-build-isolation")
+            _pip_no_isolation(py, str(dest))
             continue
         dest = ext_root / name
         checkout_repo(meta["url"], dest, meta["commit"], recursive=True)
-        _pip(py, str(dest), "--no-build-isolation")
+        _pip_no_isolation(py, str(dest))
 
+    # Match TRELLIS.2 setup.sh: clone into extensions/ and pip install --no-build-isolation.
     for dep_name in ("nvdiffrast", "nvdiffrec"):
         dep = (pins.get("nvidia_deps") or {}).get(dep_name) or {}
-        if dep.get("repo") and dep.get("commit"):
-            _pip_git(py, dep["repo"], dep["commit"])
+        if not (dep.get("repo") and dep.get("commit")):
+            continue
+        dest = ext_root / dep_name
+        checkout_repo(dep["repo"], dest, dep["commit"], recursive=False)
+        _pip_no_isolation(py, str(dest))
 
 
 def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
@@ -154,6 +224,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     if skip:
         if (dest / "requirements.txt").is_file():
             _pip(py, "-r", str(dest / "requirements.txt"))
+        warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
 
     _pip(
@@ -163,6 +234,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "--index-url",
         "https://download.pytorch.org/whl/cu124",
     )
+    _ensure_cuda_build_deps(py)
     _pip(
         py,
         "imageio",
@@ -170,7 +242,6 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "tqdm",
         "easydict",
         "opencv-python-headless",
-        "ninja",
         "trimesh",
         "transformers",
         "tensorboard",
@@ -189,7 +260,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         warnings.append("pillow-simd build failed; installed pillow (install libjpeg-dev for simd)")
 
     try:
-        _pip(py, "flash-attn==2.7.3", "--no-build-isolation")
+        _pip_no_isolation(py, "flash-attn==2.7.3")
     except subprocess.CalledProcessError:
         warnings.append("flash-attn build failed (optional for TRELLIS on some hosts)")
 
@@ -198,11 +269,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     spec = (pins.get("models") or {}).get("trellis2") or {}
     local = expected_model_dir(pins, "trellis2")
     snapshot_download(hf_py, spec["hf_repo"], local, revision=spec["revision"])
-    companion = spec.get("companion") or {}
-    if companion.get("hf_repo"):
-        for rel in companion.get("hf_paths") or []:
-            returned = download_file(hf_py, companion["hf_repo"], rel, local, revision=companion["revision"])
-            install_hub_file(returned, local / rel)
+    warnings.extend(_install_trellis_companion(hf_py, pins, local))
 
     for gated in spec.get("gated_runtime") or []:
         try:
@@ -219,7 +286,8 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     return warnings
 
 
-def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> None:
+def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+    warnings: list[str] = []
     _pip(
         py,
         "torch==2.7.0",
@@ -228,38 +296,91 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) 
         "--index-url",
         "https://download.pytorch.org/whl/cu128",
     )
+    _ensure_cuda_build_deps(py)
     _pip(py, "-r", str(dest / "requirements.txt"))
     try:
-        _pip(py, "flash-attn", "--no-build-isolation")
+        _pip_no_isolation(py, "flash-attn==2.7.4.post1")
     except subprocess.CalledProcessError as err:
         raise RuntimeError("SkinTokens requires flash-attn; build failed") from err
     _run([str(py), str(dest / "download.py"), "--model"], cwd=dest)
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
-        snapshot_download(
-            hf_py,
-            weights["hf_repo"],
-            model_tree("skintokens", "hf_weights"),
-            revision=weights["revision"],
-        )
+        try:
+            snapshot_download(
+                hf_py,
+                weights["hf_repo"],
+                model_tree("skintokens", "hf_weights"),
+                revision=weights["revision"],
+            )
+        except subprocess.CalledProcessError:
+            warnings.append(
+                f"SkinTokens weights {weights['hf_repo']} unavailable (check HF access); package install completed"
+            )
+    return warnings
 
 
-def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> None:
+def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+    warnings: list[str] = []
+    # Kimodo's pyproject omits torch (NVIDIA container base supplies it); install CUDA torch first.
+    _pip(
+        py,
+        "torch==2.5.1",
+        "torchvision==0.20.1",
+        "torchaudio==2.5.1",
+        "--index-url",
+        "https://download.pytorch.org/whl/cu124",
+    )
     _pip(py, "-e", str(dest))
     km = (pins.get("models") or {}).get("kimodo") or {}
-    snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])
+    try:
+        snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])
+    except subprocess.CalledProcessError:
+        warnings.append(
+            f"Kimodo checkpoint {km.get('hf_repo')} unavailable (check HF access / licence); package install completed"
+        )
+    return warnings
 
 
-def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> None:
+def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+    warnings: list[str] = []
+    _pip(
+        py,
+        "torch==2.6.0",
+        "torchaudio==2.6.0",
+        "--index-url",
+        "https://download.pytorch.org/whl/cu124",
+    )
     _pip(py, "-e", str(dest), "soundfile")
     m = (pins.get("models") or {}).get("qwen3_tts") or {}
-    snapshot_download(hf_py, m["hf_repo"], expected_model_dir(pins, "qwen3_tts"), revision=m["revision"])
+    try:
+        snapshot_download(hf_py, m["hf_repo"], expected_model_dir(pins, "qwen3_tts"), revision=m["revision"])
+    except subprocess.CalledProcessError:
+        warnings.append(
+            f"Qwen3-TTS weights {m.get('hf_repo')} unavailable (check HF access); package install completed"
+        )
+    return warnings
 
 
-def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> None:
+def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
+    warnings: list[str] = []
+    # Pin CUDA torch before editable install so PyPI does not pull a CPU wheel.
+    _pip(
+        py,
+        "torch==2.7.1",
+        "torchaudio==2.7.1",
+        "--index-url",
+        "https://download.pytorch.org/whl/cu126",
+    )
     _pip(py, "-e", str(dest))
     m = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
-    snapshot_download(hf_py, m["hf_repo"], model_tree(*m["local_subdir"].split("/")), revision=m["revision"])
+    try:
+        snapshot_download(hf_py, m["hf_repo"], model_tree(*m["local_subdir"].split("/")), revision=m["revision"])
+    except subprocess.CalledProcessError:
+        warnings.append(
+            f"Gated model {m.get('hf_repo')}: accept licence on Hugging Face and set HF_TOKEN; "
+            "package install completed without weights"
+        )
+    return warnings
 
 
 def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> dict[str, Any]:
@@ -270,20 +391,21 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
     head = checkout_repo(meta["url"], dest, meta["commit"], recursive=(tool == "trellis2"))
     runtime = (pins.get("runtime_python") or {}).get(tool, "3.11")
     py = create_venv(resolve_python(str(runtime), root), root / "venvs" / tool)
-    record: dict[str, Any] = {"tool": tool, "head": head, "venv_python": str(py), "warnings": []}
+    record: dict[str, Any] = {"tool": tool, "head": head, "venv_python": str(py), "warnings": [], "ok": True}
 
+    warnings: list[str] = []
     if tool == "comfyui":
         install_comfyui(dest, py, pins, hf_py)
     elif tool == "trellis2":
-        record["warnings"] = install_trellis2(dest, py, root, pins, hf_py)
+        warnings = install_trellis2(dest, py, root, pins, hf_py)
     elif tool == "skintokens":
-        install_skintokens(dest, py, pins, hf_py)
+        warnings = install_skintokens(dest, py, pins, hf_py)
     elif tool == "kimodo":
-        install_kimodo(py, dest, pins, hf_py)
+        warnings = install_kimodo(py, dest, pins, hf_py)
     elif tool == "qwen3_tts":
-        install_qwen3_tts(py, dest, pins, hf_py)
+        warnings = install_qwen3_tts(py, dest, pins, hf_py)
     elif tool == "stable_audio_3":
-        install_stable_audio(py, dest, pins, hf_py)
+        warnings = install_stable_audio(py, dest, pins, hf_py)
     elif tool == "hunyuan3d_21":
         _pip(py, "-r", str(dest / "requirements.txt"))
         m = (pins.get("models") or {}).get("hunyuan3d_21") or {}
@@ -292,6 +414,7 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
                 hf_py, m["hf_repo"], model_tree(*m["local_subdir"].split("/")), revision=m["revision"]
             )
 
+    record["warnings"] = warnings
     record["src"] = str(dest)
     return record
 
@@ -310,13 +433,22 @@ def plan_steps(tools: list[str], pins: dict[str, Any], root: Path) -> list[dict[
             }
         )
         if tool == "trellis2":
-            steps.append({"tool": tool, "action": "trellis_rerunnable_install", "extensions_under": str(extensions_dir())})
+            steps.append(
+                {"tool": tool, "action": "trellis_rerunnable_install", "extensions_under": str(extensions_dir())}
+            )
         mkey = {"stable_audio_3": "stable_audio_3_sfx", "kimodo": "kimodo", "trellis2": "trellis2"}.get(tool, tool)
         if (pins.get("models") or {}).get(mkey):
             steps.append({"tool": tool, "action": "download_models", "spec": pins["models"][mkey]})
         if tool == "comfyui":
             for pack in ("z_image_turbo", "flux2_klein"):
-                steps.append({"tool": tool, "action": "comfy_assets", "pack": pack, "files": [str(p) for p in expected_comfy_assets(pins, pack)]})
+                steps.append(
+                    {
+                        "tool": tool,
+                        "action": "comfy_assets",
+                        "pack": pack,
+                        "files": [str(p) for p in expected_comfy_assets(pins, pack)],
+                    }
+                )
     return steps
 
 
@@ -328,14 +460,46 @@ def write_manifest(root: Path, records: list[dict[str, Any]], pins: dict[str, An
 def install_tools(tools: list[str], pins: dict[str, Any], root: Path) -> dict[str, Any]:
     os.environ.setdefault("OGS_LOCAL_GPU_ROOT", str(root))
     root.mkdir(parents=True, exist_ok=True)
-    hf_py = ensure_hf_bootstrap(root, pins)
-    records = []
+    records: list[dict[str, Any]] = []
+    failures: list[dict[str, str]] = []
+
+    try:
+        hf_py = ensure_hf_bootstrap(root, pins)
+    except Exception as err:
+        return {
+            "ok": False,
+            "install_root": str(root),
+            "tools": [],
+            "failed": [{"tool": "_bootstrap", "error": str(err)}],
+            "error": f"bootstrap failed: {err}",
+        }
+
     for tool in tools:
         if tool == "hunyuan3d_21" and os.environ.get("OGS_ALLOW_HUNYUAN3D") != "1":
             continue
-        records.append(install_tool(tool, pins, root, hf_py))
+        try:
+            records.append(install_tool(tool, pins, root, hf_py))
+        except Exception as err:
+            tb = traceback.format_exc(limit=8)
+            failures.append({"tool": tool, "error": str(err), "traceback": tb[-2000:]})
+            records.append({"tool": tool, "ok": False, "error": str(err), "warnings": []})
+
     write_manifest(root, records, pins)
-    return {"ok": True, "install_root": str(root), "tools": [r["tool"] for r in records]}
+    ok = not failures
+    result: dict[str, Any] = {
+        "ok": ok,
+        "install_root": str(root),
+        "tools": [r["tool"] for r in records if r.get("ok", True) and "error" not in r],
+        "installed": [r for r in records if r.get("ok", True) and "error" not in r],
+        "failed": failures,
+    }
+    if failures:
+        result["summary"] = (
+            f"{len(failures)} tool(s) failed: "
+            + ", ".join(f["tool"] for f in failures)
+            + f"; {len(result['tools'])} succeeded"
+        )
+    return result
 
 
 def _import_smoke(py: Path, stmt: str) -> tuple[bool, str]:
@@ -367,6 +531,9 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
         report["issues"].append(msg)
         report["ok"] = False
 
+    def warn(msg: str) -> None:
+        report["warnings"].append(msg)
+
     hf_py = root / "venvs" / "_bootstrap" / "bin" / "python"
     if hf_py.is_file():
         try:
@@ -393,9 +560,11 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
             except subprocess.CalledProcessError:
                 issue(f"{tool}: cannot read git HEAD")
         else:
-            issue(f"{tool}: missing checkout {src}")
+            # Missing checkout is only an issue when the tool was expected on disk;
+            # diagnose reports absence without requiring every optional tool.
+            entry["present"] = False
         if not py.is_file():
-            issue(f"{tool}: missing venv")
+            entry["present"] = False
         else:
             needed = (pins.get("runtime_python") or {}).get(tool)
             if needed:
@@ -416,7 +585,11 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
         report["comfy_assets"][pack] = {str(p): p.is_file() for p in paths}
         for p in paths:
             if not p.is_file():
-                issue(f"comfy asset missing: {p}")
+                # Comfy assets only fail hard when ComfyUI itself is present.
+                if (root / "venvs" / "comfyui" / "bin" / "python").is_file():
+                    issue(f"comfy asset missing: {p}")
+                else:
+                    warn(f"comfy asset missing: {p}")
 
     model_keys = {
         "trellis2": expected_model_dir(pins, "trellis2"),
@@ -427,14 +600,23 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
     for name, path in model_keys.items():
         ok = path.is_dir()
         report["models"][name] = {"path": str(path), "present": ok}
-        if not ok:
-            issue(f"model dir missing: {path}")
+        tool_venv = {
+            "trellis2": "trellis2",
+            "qwen3_tts": "qwen3_tts",
+            "stable_audio_3_sfx": "stable_audio_3",
+            "kimodo": "kimodo",
+        }[name]
+        if not ok and (root / "venvs" / tool_venv / "bin" / "python").is_file():
+            if name == "stable_audio_3_sfx":
+                warn(f"model dir missing (often gated): {path}")
+            else:
+                issue(f"model dir missing: {path}")
 
     sa = model_tree("stable_audio_3", "small-sfx")
     for fname in ("model_config.json", "model.safetensors"):
         fpath = sa / fname
-        if not fpath.is_file():
-            issue(f"stable_audio_3 missing file {fpath}")
+        if not fpath.is_file() and (root / "venvs" / "stable_audio_3" / "bin" / "python").is_file():
+            warn(f"stable_audio_3 missing file {fpath} (gated model; requires HF licence + token)")
 
     if hf_py.is_file():
         access_specs: list[dict[str, Any]] = []
@@ -446,30 +628,48 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
                     "probe_file": g.get("probe_file", "config.json"),
                 }
             )
-        sa = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
-        if sa.get("hf_repo"):
+        sa_spec = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
+        if sa_spec.get("hf_repo"):
             access_specs.append(
                 {
-                    "hf_repo": sa["hf_repo"],
-                    "revision": sa["revision"],
+                    "hf_repo": sa_spec["hf_repo"],
+                    "revision": sa_spec["revision"],
                     "probe_file": "model_config.json",
                 }
             )
-        report["gated_models"] = model_access_report(hf_py, access_specs)
-        for row in report["gated_models"]:
-            if not row.get("ok"):
-                issue(row.get("action") or row.get("error") or f"gated model inaccessible: {row['hf_repo']}")
+        try:
+            report["gated_models"] = model_access_report(hf_py, access_specs)
+            for row in report["gated_models"]:
+                if not row.get("ok"):
+                    # Gated absence must not fail diagnose / block other tools.
+                    warn(row.get("action") or row.get("error") or f"gated model inaccessible: {row['hf_repo']}")
+        except (subprocess.CalledProcessError, OSError) as err:
+            warn(f"gated model probe skipped (bootstrap hub unavailable): {err}")
 
-    if not (comfyui_dir() / "main.py").is_file():
+    if (root / "venvs" / "comfyui" / "bin" / "python").is_file() and not (comfyui_dir() / "main.py").is_file():
         issue(f"comfyui main.py missing under {comfyui_dir()}")
 
     tspec = (pins.get("models") or {}).get("trellis2") or {}
     companion = tspec.get("companion") or {}
-    trellis_local = expected_model_dir(pins, "trellis2")
+    companion_report: dict[str, Any] = {}
     for rel in companion.get("hf_paths") or []:
-        fp = trellis_local / rel
-        if not fp.is_file():
-            issue(f"trellis companion weight missing: {fp}")
+        runtime = trellis2_companion_runtime_path(pins, rel)
+        legacy = trellis2_companion_legacy_path(pins, rel)
+        companion_report[rel] = {
+            "runtime_path": str(runtime),
+            "runtime_present": runtime.is_file(),
+            "legacy_path": str(legacy),
+            "legacy_present": legacy.is_file(),
+        }
+        if (root / "venvs" / "trellis2" / "bin" / "python").is_file() and not runtime.is_file():
+            if legacy.is_file():
+                warn(
+                    f"trellis companion at legacy path only ({legacy}); "
+                    f"runtime probe expects {runtime} — re-run installer to link"
+                )
+            else:
+                issue(f"trellis companion weight missing at runtime path: {runtime}")
+    report["trellis2_companion"] = companion_report
 
     return report
 

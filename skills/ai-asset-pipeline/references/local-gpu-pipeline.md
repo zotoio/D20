@@ -4,8 +4,17 @@
 
 ```bash
 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run
-OGS_ALLOW_HUNYUAN3D=1 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install comfyui trellis2 skintokens
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install comfyui trellis2 skintokens kimodo qwen3_tts stable_audio_3
 ```
+
+**Resume a partial install** (reuse existing venvs/models under `~/.local/share/ogs-local-gpu`; never deletes environments):
+
+```bash
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install trellis2 skintokens kimodo qwen3_tts stable_audio_3
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
+```
+
+Independent tool failures no longer abort the rest; the JSON result lists `failed` and the process exits non-zero. Gated HF models (DINOv3, RMBG-2.0, Stable Audio 3 small-sfx) are warnings when no `HF_TOKEN` is set.
 
 ComfyUI must listen on `127.0.0.1:8188` only. One GPU job at a time (file lock in `.ogs-cache/local-gpu/gpu.lock`).
 
