@@ -17,9 +17,10 @@ import {
   decideFromScore,
   formatUsage,
 } from "./gates.mjs";
-import { generateJevFeed } from "./llm-feed.mjs";
+import { createFeedGenerator, generateJevFeed, generateOriginalDesign } from "./llm-feed.mjs";
+import { resolveLlmConfig } from "./llm-config.mjs";
 import { routeModel } from "./model-router.mjs";
-import { compressState, recordFeedback } from "./token-optimizer.mjs";
+import { compressState, recordFeedback, recordFeedUsage } from "./token-optimizer.mjs";
 import { deriveReuseSignals } from "./rubric-reuse.mjs";
 import { fingerprint } from "./hash.mjs";
 import { defaultMemory } from "./memory-store.mjs";
@@ -57,6 +58,10 @@ export function loadChain(chainIdOrPath) {
  * @param {Function} [opts.generateFeed]
  * @param {boolean} [opts.includeImages]
  * @param {Array<{ name?: string, format: "png"|"jpg"|"jpeg", data_base64: string }>} [opts.images]
+ * @param {object} [opts.llm] LLM feed config overrides (provider, mode, cachePath, models)
+ * @param {ReturnType<typeof createFeedGenerator>} [opts.feedGenerator]
+ * @param {Function} [opts.generateFeed] inject override for feed generation
+ * @param {Function} [opts.generateDesign] inject override for original design
  */
 export async function runSkillChain(opts) {
   const chain = typeof opts.chain === "string" ? loadChain(opts.chain) : opts.chain;
@@ -64,6 +69,18 @@ export async function runSkillChain(opts) {
   const seed = opts.seed || memory.graphSeed || chain.graph?.seed || "d20-graph-v1";
   const graph = createBranchingGraph({ seed, steer: memory.steer || {} });
   const jev = opts.jev || createJevClient({ mode: opts.jevMode || "fixture" });
+
+  const llmConfig = resolveLlmConfig({
+    ...(chain.llm || {}),
+    ...(opts.llm || {}),
+    mode: opts.llm?.mode || chain.llm?.mode || opts.feedMode || chain.feedMode || undefined,
+  });
+  const feedGenerator =
+    opts.feedGenerator ||
+    createFeedGenerator({
+      config: llmConfig,
+      generate: opts.generateFeed,
+    });
 
   const intent = opts.intent || {};
   const intentText = [intent.text, intent.intent, intent.innovation, intent.focus].filter(Boolean).join(" | ");
@@ -92,11 +109,21 @@ export async function runSkillChain(opts) {
     reuse: null,
     escalation: null,
     novelty: null,
+    design: null,
+    llm: {
+      mode: llmConfig.mode,
+      provider: llmConfig.provider,
+      feedModel: llmConfig.feedModel,
+      designModel: llmConfig.designModel,
+      cachePath: llmConfig.cachePath || null,
+    },
     usageTotals: { input_tokens: 0, output_tokens: 0 },
+    feedUsageTotals: { input_tokens: 0, output_tokens: 0 },
   };
 
   let optimizer = memory.optimizer;
   let lastReuse = null;
+  let designSeed = intent.design || null;
 
   for (const step of chain.steps) {
     if (step.type === "conditional") {
@@ -133,6 +160,46 @@ export async function runSkillChain(opts) {
       continue;
     }
 
+    if (step.type === "llm" && (step.role === "original_design" || step.action === "original_design")) {
+      const designOut = await generateOriginalDesign(
+        {
+          intent: intent.text || intent.intent || "make a game",
+          innovation: intent.innovation,
+          focus: intent.focus,
+        },
+        {
+          config: llmConfig,
+          adapter: feedGenerator.adapter,
+          cache: feedGenerator.cache,
+          model: intent.designModel || llmConfig.designModel,
+          generate: opts.generateDesign,
+          forceDeterministic:
+            opts.forceDeterministicFeed ||
+            llmConfig.mode === "deterministic" ||
+            (!opts.generateDesign && !llmConfig.liveReady),
+        },
+      );
+      designSeed = designOut.design;
+      run.design = designOut.design;
+      run.feedUsageTotals.input_tokens += designOut.usage?.input_tokens || 0;
+      run.feedUsageTotals.output_tokens += designOut.usage?.output_tokens || 0;
+      if (designOut.usage && (designOut.usage.input_tokens || designOut.usage.output_tokens)) {
+        optimizer = recordFeedUsage(optimizer, designOut.usage, "design");
+      }
+      run.steps.push({
+        id: step.id,
+        type: step.type,
+        status: "ok",
+        role: "original_design",
+        route: designOut.route,
+        source: designOut.source,
+        cache: designOut.cache,
+        usage: designOut.usage,
+        design: designOut.design,
+      });
+      continue;
+    }
+
     if (step.type === "jev") {
       const captureImages = resolveCaptureImages(opts, intent);
       if (step.requiresImages) {
@@ -157,19 +224,34 @@ export async function runSkillChain(opts) {
         needsImages: Boolean(step.requiresImages),
       });
 
-      const feed = await generateJevFeed(
+      const feed = await (feedGenerator.generate || generateJevFeed)(
         {
           intent: intent.text || intent.intent || "make a game",
           innovation: intent.innovation,
           focus: intent.focus,
           brief: intent.brief,
+          design: designSeed,
           graph,
           nodeId,
           memory: optimizer,
         },
         step,
-        { generate: opts.generateFeed, model: intent.feedModel },
+        {
+          generate: opts.generateFeed,
+          model: intent.feedModel || llmConfig.feedModel,
+          mode: opts.forceDeterministicFeed ? "deterministic" : llmConfig.mode,
+          forceDeterministic: opts.forceDeterministicFeed,
+          config: llmConfig,
+          adapter: feedGenerator.adapter,
+          cache: feedGenerator.cache,
+        },
       );
+
+      if (feed.usage && (feed.usage.input_tokens || feed.usage.output_tokens)) {
+        run.feedUsageTotals.input_tokens += feed.usage.input_tokens || 0;
+        run.feedUsageTotals.output_tokens += feed.usage.output_tokens || 0;
+        optimizer = recordFeedUsage(optimizer, feed.usage, "feed");
+      }
 
       if (step.requiresImages && captureImages.length) {
         const attached = attachImageAssets(feed.state, captureImages);
@@ -268,6 +350,8 @@ export async function runSkillChain(opts) {
         route,
         feedSource: feed.source,
         feedFingerprint: feed.feedFingerprint,
+        feedUsage: feed.usage,
+        feedCache: feed.cache || null,
         estimatedTokens: estimated,
         usage: formatUsage(response.usage),
         model: response.model,
@@ -287,6 +371,7 @@ export async function runSkillChain(opts) {
     seed,
     nodeId: run.nodeId,
     decisions: run.decisions,
+    design: run.design,
     graphFingerprint: run.graph.fingerprint,
     optimizerFingerprint: optimizer.fingerprint,
   });
@@ -340,10 +425,11 @@ function runDeterministicStep(step, ctx) {
     return {
       trace: {
         policy: {
-          high_end: "qualitative_review | human_interaction | design_review only",
+          high_end:
+            "original_design (short) | qualitative_review | human_interaction | design_review — never token-heavy feed",
           jev: "decision bulk including Box + images",
-          cheap_llm: "feed generation for Jev inputs",
-          deterministic: "scaffolds, hashing, gates, graph walk",
+          cheap_llm: "feed generation for Jev inputs (OpenAI-compatible / Ollama)",
+          deterministic: "scaffolds, hashing, gates, graph walk, offline feed fallback",
         },
       },
     };

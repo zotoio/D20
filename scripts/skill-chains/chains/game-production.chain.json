@@ -1,7 +1,11 @@
 {
   "id": "game-production",
-  "version": "1.1.0",
-  "description": "Deterministic D20 skill chain: novelty steer → graph branch → stage gates → specialist load → visual QA. Always prefer novel variants or complete breaks from existing games and pop culture. Jev decides; LLMs only feed; high-end reserved for qualitative review.",
+  "version": "1.2.0",
+  "description": "D20 skill chain: high-end original design (short) → novelty steer → LLM Jev feed (cached) → graph branch → stage gates → specialist load → visual QA. Novelty-first. Jev decides; cheap LLMs feed; high-end authors design and reviews — never token-heavy generation.",
+  "feedMode": "auto",
+  "llm": {
+    "mode": "auto"
+  },
   "graph": {
     "seed": "d20-graph-v1",
     "preferNovelStart": true,
@@ -23,6 +27,13 @@
       "type": "deterministic",
       "role": "scaffold",
       "action": "resolve_graph_node"
+    },
+    {
+      "id": "S02a_original_design",
+      "type": "llm",
+      "role": "original_design",
+      "action": "original_design",
+      "note": "High-end short authorship only — novel variant / complete break seed for downstream Jev feeds"
     },
     {
       "id": "S02b_novelty_gate",

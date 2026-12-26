@@ -13,13 +13,17 @@ import {
   choiceEntropy,
   compressState,
   createBranchingGraph,
+  createFeedCache,
+  createFeedGenerator,
   createJevClient,
+  createLlmAdapter,
   decideFromBox,
   decideFromNoul,
   emptyOptimizerMemory,
   fingerprint,
   fractalSibling,
   generateJevFeed,
+  generateOriginalDesign,
   isSaturatedNode,
   loadChain,
   loadMemory,
@@ -29,6 +33,8 @@ import {
   preferNovelStart,
   prepareRequestMeta,
   recordFeedback,
+  recordFeedUsage,
+  resolveLlmConfig,
   deriveReuseSignals,
   routeModel,
   runSkillChain,
@@ -88,12 +94,17 @@ test("human steering pins, forbids, and reshape bias change edges without rewrit
   assert.ok(edges.some((e) => String(e.via).includes("reshape")));
 });
 
-test("model router reserves high-end for qualitative review only", () => {
+test("model router: high-end for design+review; cheap feed; nano not high-end", () => {
   const review = routeModel({ role: "qualitative_review", requestedModel: "opus" });
   assert.equal(review.tier, "high_end");
+  const design = routeModel({ role: "original_design", requestedModel: "claude-opus-4" });
+  assert.equal(design.tier, "high_end");
+  assert.equal(design.tokenHeavy, false);
   const heavy = routeModel({ role: "feed_generation", requestedModel: "opus", tokenHeavy: true });
   assert.equal(heavy.tier, "cheap_llm");
   assert.throws(() => assertModelPolicy("feed_generation", "claude-opus-4"), /Model policy/);
+  assert.doesNotThrow(() => assertModelPolicy("feed_generation", "gpt-5.4-nano"));
+  assert.doesNotThrow(() => assertModelPolicy("original_design", "claude-opus-4"));
   const jev = routeModel({ role: "box", needsImages: true });
   assert.equal(jev.tier, "jev");
   assert.match(jev.suggestedModel, /1\.14/);
@@ -179,11 +190,101 @@ test("LLM feed is deterministic by default and rejects high-end for feed role", 
   const feed = await generateJevFeed(
     { intent: "racer", innovation: "musical engines", focus: "handling" },
     { jevKind: "choice", answerKey: "select" },
+    { mode: "deterministic", config: resolveLlmConfig({ mode: "deterministic", env: {} }) },
   );
   assert.equal(feed.source, "deterministic_feed");
   assert.equal(feed.questions.select.type, "choice");
   assert.equal(feed.route.tier, "cheap_llm");
   assert.throws(() => assertModelPolicy("candidate_gen", "astra"), /Model policy/);
+});
+
+test("resolveLlmConfig auto without creds stays deterministic", () => {
+  const cfg = resolveLlmConfig({ mode: "auto", env: {} });
+  assert.equal(cfg.provider, "off");
+  assert.equal(cfg.liveReady, false);
+  assert.equal(cfg.mode, "deterministic");
+});
+
+test("built-in LLM adapter refines feed, records cache, tracks tokens", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ogs-feed-"));
+  const cachePath = path.join(dir, "feed-cache.json");
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return {
+      ok: true,
+      status: 200,
+      async text() {
+        return JSON.stringify({
+          model: "gemma2:9b",
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  state: { intent: "racer", innovation: "musical engines", focus: "handling", novelty_rule: "Prefer novel variants" },
+                  questions: {
+                    select: {
+                      type: "choice",
+                      instructions: "Pick the least clone-like branch",
+                      criteria: { a: "novel", b: "stock" },
+                    },
+                  },
+                }),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 120, completion_tokens: 40 },
+        });
+      },
+    };
+  };
+
+  const config = resolveLlmConfig({
+    mode: "llm",
+    provider: "ollama",
+    feedModel: "gemma2:9b",
+    cachePath,
+    env: { D20_LLM_PROVIDER: "ollama" },
+  });
+  const adapter = createLlmAdapter({ config, fetchImpl });
+  const cache = createFeedCache(cachePath);
+  const gen = createFeedGenerator({ config, adapter, cache });
+
+  const first = await gen.generate(
+    { intent: "racer", innovation: "musical engines", focus: "handling" },
+    { id: "t1", jevKind: "choice", answerKey: "select" },
+  );
+  assert.match(first.source, /llm_feed/);
+  assert.equal(first.cache, "miss_recorded");
+  assert.equal(first.usage.input_tokens, 120);
+  assert.equal(first.questions.select.instructions, "Pick the least clone-like branch");
+  assert.equal(calls, 1);
+
+  const second = await gen.generate(
+    { intent: "racer", innovation: "musical engines", focus: "handling" },
+    { id: "t1", jevKind: "choice", answerKey: "select" },
+  );
+  assert.equal(second.source, "llm_feed_cache");
+  assert.equal(second.cache, "hit");
+  assert.equal(calls, 1);
+  assert.equal(second.usage.input_tokens, 120);
+
+  let mem = emptyOptimizerMemory();
+  mem = recordFeedUsage(mem, first.usage, "feed");
+  assert.equal(mem.feedRuns, 1);
+  assert.equal(mem.avgFeedInputTokens, 120);
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("original design uses high-end role with short deterministic fallback", async () => {
+  const out = await generateOriginalDesign(
+    { intent: "burial rites", innovation: "map gravity rewrite", focus: "dusk" },
+    { forceDeterministic: true, config: resolveLlmConfig({ mode: "deterministic", env: {} }) },
+  );
+  assert.equal(out.route.tier, "high_end");
+  assert.ok(out.design.novelty_path);
+  assert.ok(out.design.player_promise);
 });
 
 test("memory store refuses secret-like keys", () => {
@@ -379,8 +480,10 @@ test("novelty_gate feed and chain step run", async () => {
     images: [{ name: "capture", format: "png", data_base64: TINY_PNG_B64 }],
     intent: { text: "musical burial rites", innovation: "map gravity rewrite", focus: "dusk" },
   });
+  assert.ok(run.steps.some((s) => s.id === "S02a_original_design" && s.status === "ok"));
   assert.ok(run.steps.some((s) => s.id === "S02b_novelty_gate" && s.status === "ok"));
   assert.ok(run.novelty);
+  assert.ok(run.design);
   assert.equal(run.novelty.gate.outcome, "act");
   assert.equal(isSaturatedNode(run.node), false);
 });

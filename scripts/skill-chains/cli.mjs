@@ -5,6 +5,7 @@
  *   node scripts/skill-chains/cli.mjs graph --seed d20-graph-v1
  *   node scripts/skill-chains/cli.mjs walk --seed d20-graph-v1 --steps 5
  *   node scripts/skill-chains/cli.mjs run --chain game-production
+ *   node scripts/skill-chains/cli.mjs run --chain game-production --feed ollama --feed-cache ./artifacts/feed-cache.json
  *   node scripts/skill-chains/cli.mjs steer --pin 42 --reshape-gameplay 3
  */
 import path from "node:path";
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createBranchingGraph } from "./branching-graph.mjs";
 import { runSkillChain, loadChain } from "./chain-executor.mjs";
 import { loadMemory, saveMemory, defaultMemory } from "./memory-store.mjs";
+import { resolveLlmConfig } from "./llm-config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -82,6 +84,17 @@ async function main() {
       const format = capturePath.toLowerCase().endsWith(".jpg") || capturePath.toLowerCase().endsWith(".jpeg") ? "jpeg" : "png";
       images = [{ name: "capture", format, data_base64 }];
     }
+
+    const feedFlag = arg("--feed", "");
+    const llm = resolveLlmConfig({
+      mode: feedFlag || undefined,
+      provider: feedFlag === "ollama" || feedFlag === "openai" ? feedFlag : arg("--provider", undefined),
+      feedModel: arg("--feed-model", undefined),
+      designModel: arg("--design-model", undefined),
+      cachePath: arg("--feed-cache", memoryPath ? path.join(path.dirname(memoryPath), "feed-cache.json") : undefined),
+      baseURL: arg("--llm-base-url", undefined),
+    });
+
     const run = await runSkillChain({
       chain: chainId,
       seed: mem.graphSeed || seed,
@@ -89,10 +102,15 @@ async function main() {
       jevMode: has("--live") ? "live" : "fixture",
       includeImages: Boolean(images) || has("--images"),
       images,
+      llm,
+      forceDeterministicFeed: feedFlag === "deterministic" || has("--deterministic-feed"),
       intent: {
         text: arg("--intent", "make a distinctive roguelite with adaptive audio"),
         innovation: arg("--innovation", "musical engines that become the soundtrack"),
         focus: arg("--focus", "core loop feel"),
+        feedModel: arg("--feed-model", undefined),
+        designModel: arg("--design-model", undefined),
+        reviewModel: arg("--review-model", undefined),
       },
     });
     if (memoryPath) {
@@ -154,8 +172,19 @@ Commands:
   validate-chain [--chain ID]              Load and print chain metadata
 
 Flags:
-  --live       Use live TypeSafe API (TYPESAFE_API_KEY / JEV_API_KEY)
-  --images     Include optional Box/image steps
+  --live                 Use live TypeSafe API (TYPESAFE_API_KEY / JEV_API_KEY)
+  --images               Include optional Box/image steps
+  --capture PATH         Attach a capture image for visual QA
+  --feed MODE            auto|llm|deterministic|ollama|openai (default: auto → deterministic without creds)
+  --feed-model NAME      Cheap model for Jev feed generation
+  --design-model NAME    High-end model for short original design (not token-heavy feed)
+  --feed-cache PATH      Record/replay LLM feeds for deterministic reruns
+  --llm-base-url URL     OpenAI-compatible base (default Ollama http://127.0.0.1:11434/v1)
+  --deterministic-feed   Force template feeds even if LLM env is set
+
+Env:
+  D20_LLM_PROVIDER / D20_LLM_BASE_URL / D20_LLM_API_KEY / D20_LLM_MODEL
+  D20_LLM_DESIGN_MODEL / D20_LLM_FEED_CACHE / OPENAI_API_KEY / OPENAI_BASE_URL / OLLAMA_HOST
 `);
 }
 

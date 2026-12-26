@@ -7,6 +7,7 @@
 
 const KEYS = [
   "OPENAI_API_KEY",
+  "D20_LLM_API_KEY",
   "GEMINI_API_KEY",
   "GOOGLE_API_KEY",
   "XAI_API_KEY",

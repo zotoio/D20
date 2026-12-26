@@ -1,7 +1,10 @@
 /**
- * Route work by role: high-end models for design / human-interaction qualitative
- * review only; token-heavy generation to cheap LLMs; decisions to Jev; scaffolds
- * to deterministic code.
+ * Route work by role:
+ * - high-end: original design authorship + qualitative / human-interaction review
+ *   (short prompts only — never token-heavy feed generation)
+ * - cheap LLM: Jev feed candidates / rubrics / compression
+ * - Jev: bulk decisions including Box + images
+ * - deterministic: scaffolds, gates, hashing
  */
 
 /** @typedef {"high_end" | "cheap_llm" | "jev" | "deterministic"} ModelTier */
@@ -12,13 +15,24 @@
  * @property {string} reason
  * @property {string} [suggestedModel]
  * @property {boolean} allowSpend
+ * @property {boolean} [tokenHeavy]
  */
 
+/** True high-end family names — exclude cheap gpt-5.x-nano / luna variants. */
 const HIGH_END_HINT =
-  /opus|astra|claude-opus|claude-fable|o3\b|gpt-5|gemini-.*-(ultra|pro)|muse-wonder|sonnet-4|reasoning/i;
+  /opus|astra|claude-opus|claude-fable|o3\b|gpt-5(?![\w.-]*(?:nano|luna|mini|flash))|gemini-.*-(ultra|pro)|muse-wonder|sonnet-4|reasoning/i;
+
+const CHEAP_OVERRIDE =
+  /nano|luna|mini|flash|haiku|sonnet-3|composer-2|gemma|llama|mistral|qwen|phi\b/i;
 
 /** Roles that may use Opus / Astra / other high-end models. */
-export const HIGH_END_ROLES = new Set(["qualitative_review", "human_interaction", "design_review"]);
+export const HIGH_END_ROLES = new Set([
+  "original_design",
+  "design",
+  "qualitative_review",
+  "human_interaction",
+  "design_review",
+]);
 
 /** Roles that must never burn high-end context windows. */
 export const TOKEN_HEAVY_ROLES = new Set([
@@ -44,6 +58,18 @@ export const JEV_ROLES = new Set([
 ]);
 
 /**
+ * @param {string} [requested]
+ */
+export function looksHighEndModel(requested) {
+  const m = String(requested || "");
+  if (!m) return false;
+  if (CHEAP_OVERRIDE.test(m) && !/opus|astra|claude-opus|claude-fable|o3\b/i.test(m)) {
+    return false;
+  }
+  return HIGH_END_HINT.test(m);
+}
+
+/**
  * @param {object} input
  * @param {string} input.role
  * @param {string} [input.requestedModel]
@@ -53,14 +79,18 @@ export const JEV_ROLES = new Set([
 export function routeModel(input) {
   const role = String(input.role || "decision");
   const requested = input.requestedModel || "";
-  const looksHighEnd = HIGH_END_HINT.test(requested);
+  const looksHighEnd = looksHighEndModel(requested);
 
   if (HIGH_END_ROLES.has(role)) {
     return {
       tier: "high_end",
-      reason: `Role ${role} is reserved for design / qualitative human-interaction review.`,
-      suggestedModel: requested || "high-end-reviewer",
+      reason:
+        role === "original_design" || role === "design"
+          ? `Role ${role} is high-end original design authorship (short prompts only — not token-heavy feed).`
+          : `Role ${role} is reserved for design / qualitative human-interaction review.`,
+      suggestedModel: requested || "high-end-design",
       allowSpend: true,
+      tokenHeavy: false,
     };
   }
 
@@ -71,6 +101,7 @@ export function routeModel(input) {
         reason: `Refused high-end model for token-heavy role ${role}; use cheap LLM or deterministic feed.`,
         suggestedModel: "cheap-feed",
         allowSpend: true,
+        tokenHeavy: true,
       };
     }
     return {
@@ -78,6 +109,7 @@ export function routeModel(input) {
       reason: `Role ${role} is token-heavy — generate Jev feed with a cheap model.`,
       suggestedModel: requested || "cheap-feed",
       allowSpend: true,
+      tokenHeavy: true,
     };
   }
 
@@ -87,15 +119,17 @@ export function routeModel(input) {
       reason: `Role ${role} is a System One decision${input.needsImages ? " (images/Box)" : ""}.`,
       suggestedModel: input.needsImages ? "jev-1.14.0" : "jev-latest",
       allowSpend: true,
+      tokenHeavy: false,
     };
   }
 
   if (looksHighEnd) {
     return {
       tier: "deterministic",
-      reason: `High-end model requested for non-review role ${role}; fall back to deterministic code.`,
+      reason: `High-end model requested for non-design/review role ${role}; fall back to deterministic code.`,
       suggestedModel: "code",
       allowSpend: false,
+      tokenHeavy: false,
     };
   }
 
@@ -104,6 +138,7 @@ export function routeModel(input) {
     reason: `Role ${role} runs as deterministic code.`,
     suggestedModel: "code",
     allowSpend: false,
+    tokenHeavy: false,
   };
 }
 
@@ -114,7 +149,7 @@ export function routeModel(input) {
  */
 export function assertModelPolicy(role, model) {
   const decision = routeModel({ role, requestedModel: model, tokenHeavy: TOKEN_HEAVY_ROLES.has(role) });
-  if (HIGH_END_HINT.test(model || "") && decision.tier !== "high_end") {
+  if (looksHighEndModel(model) && decision.tier !== "high_end") {
     const err = new Error(
       `Model policy: ${model} cannot run role "${role}" (${decision.reason})`,
     );

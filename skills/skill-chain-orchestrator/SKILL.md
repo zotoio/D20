@@ -21,6 +21,8 @@ Reusable code lives at plugin-root scripts/skill-chains/ (shared across skills; 
 node <plugin-root>/scripts/skill-chains/cli.mjs graph --seed d20-graph-v1
 node <plugin-root>/scripts/skill-chains/cli.mjs walk --seed d20-graph-v1 --steps 5
 node <plugin-root>/scripts/skill-chains/cli.mjs run --chain game-production
+node <plugin-root>/scripts/skill-chains/cli.mjs run --chain game-production --feed ollama --feed-cache ./artifacts/feed-cache.json
+node <plugin-root>/scripts/skill-chains/cli.mjs run --chain game-production --feed deterministic
 ```
 
 Import surface: plugin-root scripts/skill-chains/index.mjs.
@@ -55,10 +57,10 @@ Default chain: plugin-root scripts/skill-chains/chains/game-production.chain.jso
 
 | Layer | Owns |
 | --- | --- |
-| Deterministic code | Graph walk, gates, hashing, scaffolds, memory I/O |
-| Cheap LLM (optional inject) | Candidates, rubrics, state compression drafts for Jev |
+| Deterministic code | Graph walk, gates, hashing, scaffolds, memory I/O, offline feed fallback |
+| Cheap LLM (built-in Ollama / OpenAI-compatible) | Candidates, rubrics, state drafts for Jev; cached for replay |
 | Jev System One | Noul / Choice / Score / **Box** (+ image assets) decisions |
-| High-end LLM | Qualitative review / human-interaction design only |
+| High-end LLM | **Original design** (short seed) + qualitative / human-interaction review — never token-heavy feed |
 
 **Jev proposes; code promotes.** Confidence gates: `act | ask_human | deny | abstain`. Box act floor: confidence `>= 0.3` (`BOX_MIN_CONF`, matching splat-explode / presentation sandbox).
 

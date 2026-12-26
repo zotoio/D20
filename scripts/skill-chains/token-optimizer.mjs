@@ -36,9 +36,49 @@ export function emptyOptimizerMemory() {
     lowYieldQuestions: [],
     pruneQuestionKeys: [],
     avgInputTokens: 0,
+    avgFeedInputTokens: 0,
+    avgFeedOutputTokens: 0,
+    feedRuns: 0,
+    designRuns: 0,
     runs: 0,
     tokenBudgetMultiplier: 1,
   };
+}
+
+/**
+ * Record actual LLM feed / design token usage for organic budget tuning.
+ * @param {OptimizerMemory} memory
+ * @param {{ input_tokens?: number, output_tokens?: number }} usage
+ * @param {"feed"|"design"} [kind]
+ */
+export function recordFeedUsage(memory, usage, kind = "feed") {
+  const next = structuredClone(memory?.questions ? memory : emptyOptimizerMemory());
+  const input = Number(usage?.input_tokens) || 0;
+  const output = Number(usage?.output_tokens) || 0;
+  if (kind === "design") {
+    next.designRuns = (next.designRuns || 0) + 1;
+  } else {
+    next.feedRuns = (next.feedRuns || 0) + 1;
+    const n = next.feedRuns;
+    next.avgFeedInputTokens =
+      n === 1 ? input : next.avgFeedInputTokens + (input - next.avgFeedInputTokens) / n;
+    next.avgFeedOutputTokens =
+      n === 1 ? output : next.avgFeedOutputTokens + (output - next.avgFeedOutputTokens) / n;
+    // Heavy feeds tighten the next budget slightly so prune/compress engage sooner.
+    if (input > 1200) {
+      next.tokenBudgetMultiplier = clamp((next.tokenBudgetMultiplier || 1) * 0.95, 0.75, 1.35);
+    }
+  }
+  next.fingerprint = fingerprint({
+    runs: next.runs,
+    feedRuns: next.feedRuns,
+    avgInputTokens: next.avgInputTokens,
+    avgFeedInputTokens: next.avgFeedInputTokens,
+    high: next.highYieldQuestions,
+    low: next.lowYieldQuestions,
+    mult: next.tokenBudgetMultiplier,
+  });
+  return next;
 }
 
 /**
