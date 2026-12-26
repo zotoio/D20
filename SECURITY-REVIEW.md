@@ -143,10 +143,15 @@ This did not cover Blender MCP, Kimodo, UniRig, img2threejs or WaveFunctionColla
 
 ## Limits of This Review
 
-- **Not run:** Blender MCP, img2threejs, Kimodo, UniRig and the WaveFunctionCollapse program. The review machine had no NVIDIA GPU, Blender, `uv` or .NET. Their code and documentation were read.
-- **Partly run:** the `procedural-terrains` recipe was type-checked and its height lookup worked, but the picture was not checked because the software renderer lost its graphics context. The Ultra Water source was read, not run.
-- **Speed was not measured,** because the machine had only a software renderer.
+- **The review itself had no GPU,** so on 2026-12-26 the recipes and local tools were run on a Linux computer with an RTX 4090:
+  - **Blender MCP 2.7.0:** ran with Blender 5.2.1 and no network. Safe mode blocked `import os` through MCP. The same kind of code sent straight to port 9876 ran without a password, as finding 1 says. The add-on refuses to start without a Blender window, so its command loop was driven by a test script.
+  - **UniRig:** rigged one of its own example models with the official checkpoints. A command hidden in a file name ran, as finding 1 says, and the shell guard blocked that command line. The skin checkpoint loads in PyTorch's safe mode once `Box` is allowed. `extract.sh` also runs `pip install psutil` every time.
+  - **Kimodo:** both servers listened on `0.0.0.0` by default and only on `127.0.0.1` with the documented settings. Its models were not downloaded, because their licences need the user's yes. No motion was generated.
+  - **WaveFunctionCollapse:** built with .NET 10 and run on one picture drawn for the test.
+  - **img2threejs:** only the installer's dry run and the free local start. Nothing was sent to a paid service.
+  - **Ultra Water and `procedural-terrains`:** drew correctly. All browser recipes ran without WebGL errors.
+  - **MediaPipe:** the usage report was blocked by the documented policy, and hand tracking kept working.
 - **Semgrep reported 104 errors,** mostly files it could read only in part, including Blender MCP's `addon.py` and ProceduralTerrains' `Engine.js`. The parts of `addon.py` that take commands were read by hand.
 - **MediaPipe is very large.** Only its web code had a separate scan. The native code and the compiled WebAssembly were not reviewed.
-- **Model weights were not downloaded or inspected.**
+- **Model weights were not inspected,** apart from listing the Python types in UniRig's two checkpoints.
 - **A later version is not covered.** Findings apply to the listed commits.
