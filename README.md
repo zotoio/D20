@@ -8,12 +8,16 @@ Read **[`SECURITY-REVIEW.md`](./SECURITY-REVIEW.md)** for the full commit-pinned
 
 ## Standing Studio Rules
 
-Every game produced with Open Game Studio follows two non-negotiable studio rules:
+Every game produced with Open Game Studio follows four non-negotiable studio rules:
 
 1. **All games must have creative and engaging intro videos, rendered on `zoto`.**
    Rendered on real GPU hardware (`zoto` RTX 4090) with real mixed audio (never a silent software-rendered clip), embedded in the game's `README.md` with a clickable poster fallback image for GitHub, and optionally playable as a skippable in-game title/attract sequence (`skills/package-and-ship/SKILL.md`).
 2. **All intros and games must have an adaptive soundtrack.**
    Every game **and** its `zoto`-rendered intro video must feature an adaptive soundtrack that dynamically responds to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop — built on our 4-pillar local audio stack (**Tone.js + ACE-Step + jsfxr + Kokoro-82M** in `skills/audio-and-music/SKILL.md`).
+3. **Engine sounds, shooting, and other action sounds must become part of the music during play, and the music must adapt to player actions while still owning its overall track-specific music seed.**
+   Each track/level/biome owns a deterministic `MusicSeed`; engines are multi-layered bassy synths locked to the active chord, action/weapon SFX are scale-tuned and micro-quantized, sequences of player actions (accelerate/brake/shoot) feed a rolling 1–2 bar `ActionPhraseLooper` whose groove score charges the boost bar and cranks a tension build into an Ultra-Bass Drop on boost/overdrive, and player telemetry feeds back into fills, ducking, and filter sweeps (`skills/audio-and-music/references/sfx-and-voice-pipeline.md`).
+4. **Promote reusable subsystems into shared workspace packages (`packages/*`).**
+   Across multi-game/demo workspaces, extract shared subsystems (`@demos/audio`, `@demos/render` for NaN-safe HDR/PBR/terrain/water shaders, `@demos/film` for `zoto` GPU capture) into `packages/*` instead of duplicating them inside individual `games/*` folders.
 
 ---
 

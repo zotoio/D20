@@ -4,12 +4,16 @@ This repository is a vendor-neutral **Agent Plugin (v1.1.0)** combining security
 
 ## Standing Studio Rules
 
-These studio-wide quality rules apply to **every** game built with this plugin:
+These studio-wide quality and architecture rules apply to **every** game built with this plugin:
 
 1. **All games must have creative and engaging intro videos, rendered on `zoto`.**
    Capture every game's intro video on real GPU hardware (`zoto` RTX 4090) with real mixed audio (never a silent software-rendered clip), embed it in the game's `README.md` with a clickable poster fallback image for GitHub, and optionally wire it as a skippable in-game title/attract sequence (see `skills/package-and-ship/SKILL.md`).
 2. **All intros and games must have an adaptive soundtrack.**
    Every game **and** its `zoto`-rendered intro video must feature an adaptive soundtrack that dynamically responds to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop (see the 4-pillar audio stack in `skills/audio-and-music/SKILL.md`: Tone.js + ACE-Step + jsfxr + Kokoro).
+3. **Engine sounds, shooting, and other action sounds must become part of the music during play, and the music must adapt to player actions while still owning its overall track-specific music seed.**
+   Each track/level/biome owns a deterministic `MusicSeed` (BPM, root key, scale/mode, chord progression, motif, timbre). Build continuous engines as multi-layered bassy synths (sub-bass root/fifth foundation + resonant detuned Reese/analog mid-bass opening with RPM/throttle/load + fifth/octave shimmer & boost/slipstream texture), tune and micro-quantize weapon/action SFX to the active chord and groove pocket, capture player action sequences (accelerate/brake/shoot) into a rolling 1–2 bar `ActionPhraseLooper` ostinato whose groove score charges the boost meter and cranks a tension build into an Ultra-Bass Drop on boost/overdrive activation, and feed player action telemetry back into fills, ducking, and filter sweeps without losing the track's seed identity (`skills/audio-and-music/references/sfx-and-voice-pipeline.md`).
+4. **Promote reusable game subsystems into shared monorepo packages (`packages/*`).**
+   When generating multiple games or demos in a workspace, extract shared subsystems — adaptive audio & musical SFX (`@demos/audio`), NaN-safe HDR rendering/post-processing and procedural PBR/terrain/water shaders (`@demos/render`), and `zoto` GPU filming pipelines (`@demos/film`) — into shared `packages/*` libraries rather than duplicating them inside individual `games/*` folders.
 
 ## Entrypoint
 

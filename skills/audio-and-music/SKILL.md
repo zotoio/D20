@@ -10,7 +10,9 @@ metadata:
 
 # Game Audio, Music, SFX & Voice: The 4-Pillar Local Stack
 
-> **Standing Studio Rule:** **All intros and games must have an adaptive soundtrack.** Every game *and* its `zoto`-rendered intro video must feature an adaptive soundtrack that dynamically responds to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop.
+> **Standing Studio Rules:**
+> 1. **All intros and games must have an adaptive soundtrack.** Every game *and* its `zoto`-rendered intro video must dynamically respond to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop.
+> 2. **Engine sounds, shooting, and other action sounds must become part of the music during play, and the music must adapt to player actions while still owning its overall track-specific music seed.** Engine synths, weapons, drifts, pickups, and impacts harmonize with the active level/circuit's `MusicSeed`, while player action telemetry feeds back into fills, ducking, and filter/voicing sweeps without losing the track's identity.
 
 Open Game Studio unifies **four complementary, local-first, commercially safe audio tools** so every game has a living adaptive soundtrack, punchy SFX, expressive voice acting, and broadcast-ready intro-video audio without paid cloud subscriptions:
 
@@ -158,6 +160,50 @@ export class AdaptiveSoundtrack {
   }
 }
 ```
+
+### Musical SFX & Track-Seeded Bidirectional Adaptation (Mandatory During Play)
+Action sounds should never clash harmonically or rhythmically with the soundtrack. Structure every game's live audio around six coupled components (full reusable `@demos/audio`-ready TypeScript implementations live in `references/sfx-and-voice-pipeline.md`):
+
+1. **Deterministic Track Music Seed (`MusicSeed`):** Every track, circuit, biome, or level owns a deterministic musical identity — `bpm`, `rootMidi`, `mode`/scale intervals, `chords` progression, `motif` intervals, and `timbre` preset — derived from its track seed so the level stays unmistakably recognizable even under heavy combat or high-speed modulation.
+2. **Multi-Layered Bassy Synth Engines (`HarmonicEngine` — never a single raw turbine drone):** Continuous vehicle engines, hover turbines, thrusters, and charge beams must be synthesized as rich multi-layered bassy synths locked to the active chord:
+   - **Sub-bass foundation:** deep warm sine/triangle sub-oscillator locked to the active chord root or fifth (smooth portamento on chord changes).
+   - **Resonant mid-bass synth layer:** detuned saw/pulse pair (analog/Reese-style) through soft drive and a resonant low-pass filter whose **cutoff and Q open dynamically with RPM, throttle, and load**.
+   - **Upper harmonic & texture layers:** fifth/octave harmonic synth shimmer plus a subtle band-passed air/drive layer that swells during **boost, slipstream, or overdrive** — all harmonically locked to the track's `MusicSeed`.
+3. **Scale-Tuned & Micro-Quantized Action / Weapon SFX (`MusicalActionSfx`):** Shooting, bursts, drift ticks, boost pads, warp rings, crystal shatters, reloads, and impacts pull pitches from the active chord/scale (or pitch-shift cached `jsfxr` buffers via `playbackRate = targetHz / baseHz`) and micro-quantize to a tight low-latency 16th/32nd-note groove pocket (`<= 32 ms` max wait so controls stay razor-snappy while locking into the beat).
+4. **Live Player-Action Phrase Looper (`ActionPhraseLooper`):** *"A sequence of user accelerated brake shoot sounds become a loop for the track to adapt around."* Capture sequences of player actions (`accel` surges, `brake`/drift drops, `shoot` bursts, `boost`, `impact`) onto a rolling 1–2 bar (16- or 32-step) quantized grid storing action timbre, scale degree, beat-lock timing accuracy, and decaying loop energy. On subsequent bars the captured phrase replays subtly as a chord-following musical ostinato — organically decaying and morphing as new player actions overwrite steps — while the seeded soundtrack carves rhythmic pockets on occupied steps and answers open gaps with call-and-response fills and bass/percussion counter-accents.
+5. **Groove Scoring → Boost Bar → Cranking Build-to-Ultra-Bass Drop (`GrooveDropController`):** `ActionPhraseLooper.evaluateGroove()` scores the player's live loop for musical quality — **beat-lock accuracy**, **rhythmic syncopation & multi-action variety** across `accel`/`brake`/`shoot`, and **non-spam density** (peaking around `25%–55%` step occupancy, penalizing button-mashing spam). Higher groove scores feed **gameplay boost/overdrive meter charge** faster; as groove + boost climb, `GrooveDropController` cranks a **tension build** (music high-pass resonant sweep thinning low-end, accelerating `8n -> 16n -> 32n` snare/hat roll, and scale-locked harmonic riser) that slams into an **Ultra-Bass Drop** (sub-impact 808 slam + detuned chord-root Reese roar + filter open + quarter-note sidechain pump) the moment the player activates boost/overdrive.
+6. **Bidirectional Music Adaptation (`ActionAdaptiveConductor`):** Live player action telemetry (`engineLoad`, `fireCadence`, `weaponHeat`, `driftChain`, `combo`, `impactEnergy`) plus the looper's active step mask feed back into the soundtrack to trigger scale-locked call-and-response fills, stem ducking/re-voicing, rhythmic sidechain accents, and filter/resonance sweeps — always bounded by the track's own `MusicSeed`.
+
+```ts
+// High-level wiring (see references/sfx-and-voice-pipeline.md for full classes)
+const seed = createTrackMusicSeed("neon-canyon-01"); // deterministic BPM, key, mode, chords, motif, timbre
+const harmony = new TrackHarmonyClock(seed);
+const engine = new HarmonicEngine(audio.sfxBus, harmony);     // 3-layer bassy synth (sub + Reese mid-bass + shimmer/air)
+const actions = new MusicalActionSfx(audio.sfxBus, harmony);  // scale-tuned, <=32ms micro-quantized weapons/drifts/pickups
+const conductor = new ActionAdaptiveConductor(audio.musicBus, musicFilter, harmony);
+const looper = new ActionPhraseLooper(audio.musicBus, harmony, {
+  steps: 16, // 1-bar (16) or 2-bar (32) rolling quantized motif grid
+  onStep: (step, slot, prevOccupied) => conductor.adaptAroundPhraseStep(step, slot, prevOccupied),
+});
+const dropCtrl = new GrooveDropController(audio.musicBus, audio.sfxBus, musicHighPass, harmony);
+looper.start();
+
+// Every sim tick:
+engine.update({ rpm, throttle, load, boost, slipstream });
+const groove = looper.evaluateGroove();
+boostMeter = Math.min(1, boostMeter + groove.boostChargePerSec * dt); // best loops charge boost fastest
+dropCtrl.updateBuild(groove.score, boostMeter);                       // cranks HPF sweep + roll + riser
+conductor.updateTelemetry({ engineLoad: load, fireCadence, weaponHeat, driftChain, combo, impactEnergy });
+
+// On player accelerate surge / brake-drift / shot / boost trigger:
+looper.record("accel", 0.7);
+looper.record("brake", 0.75);
+actions.fireWeapon({ heat: weaponHeat, burstIndex });
+looper.record("shoot", 0.85, burstIndex);
+if (boostActivated && boostMeter >= 0.85) dropCtrl.triggerUltraBassDrop(4.0);
+```
+
+Promote this audio stack into a shared workspace package (e.g., `packages/audio` / `@demos/audio`) when building multiple games in a monorepo.
 
 ---
 
