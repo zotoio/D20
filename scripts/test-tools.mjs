@@ -242,6 +242,10 @@ test("browser checks ask for the real GPU and never force the software renderer"
   }
 });
 
+test("starter page names an icon, so the browser does not log a missing favicon.ico", () => {
+  assert.match(readFileSync(skill("engine-3d-threejs/assets/threejs-vite-starter/index.html"), "utf8"), /<link rel="icon"/);
+});
+
 test("validator catches a repository whose catalog, documents and skills disagree", () => {
   const edit = (file, from, to) => (dir) => {
     const target = path.join(dir, file);
