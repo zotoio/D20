@@ -67,4 +67,6 @@ Aim for the first column. Treat the second as the point where you must cut somet
 
 Volumetric clouds, dense grass and Ultra Water need a real GPU. Measure on the user's hardware with `package-and-ship/scripts/playtest_rounds.mjs`; frame times from a software renderer mean nothing.
 
+On an RTX 4090 at 1920×1080, small test scenes drew about 2,700 frames per second with grass, 600 with clouds, and 360 to 400 with `procedural-terrains`. Use these to compare costs. A full game on an ordinary computer will be far slower.
+
 If it is too slow, cut in this order: pixel ratio, shadow size, grass distance, effects. Never cut what the player needs to see.

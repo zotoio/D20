@@ -59,7 +59,8 @@ export async function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   renderer.toneMappingExposure = 10;
 
   const worldToECEF = new THREE.Matrix4();
-  Ellipsoid.WGS84.getNorthUpEastFrame(new Geodetic(0, radians(45), 100).toECEF(), worldToECEF);
+  // Not longitude 0: the clouds from the same library show a seam there, straight ahead of the camera.
+  Ellipsoid.WGS84.getNorthUpEastFrame(new Geodetic(radians(20), radians(45), 100).toECEF(), worldToECEF);
 
   const skyMaterial = new SkyMaterial();
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyMaterial);
@@ -102,8 +103,8 @@ export async function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scen
 - `setSun(18, 40)` puts the sun 18 degrees above the horizon. Change it slowly for a time of day, not every frame on phones.
 - The sky is very bright on purpose, so exposure is 10. Self-lit materials need higher values to match.
 - Below the ground you see the planet's surface. Make the ground reach the haze, or surround the play area with hills.
-- **Self-host files.** The library's default file addresses point at GitHub. The code above computes the sky textures on the GPU and downloads nothing. Stars and clouds need files; copy them from the package's repository into `public/`.
-- **Clouds** (`@takram/three-clouds`) need a strong desktop GPU. Leave them out for phones and laptops without one.
+- **Self-host files.** The library's default file addresses point at GitHub. The code above computes the sky textures on the GPU and downloads nothing. Stars and clouds need files; copy them into `public/`. The cloud textures are in the `assets/` folder of `@takram/three-clouds`. `stbn.bin` is only in the repository.
+- **Clouds** (`@takram/three-clouds`) need a strong desktop GPU. A software renderer draws them blank. Leave them out for phones and laptops without one.
 - The library also has React parts. Plain three.js does not need React, though the package manager may warn about it.
 
 ## Reflections From Your Own Scene
