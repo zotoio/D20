@@ -32,6 +32,55 @@ def expected_model_dir(pins: dict[str, Any], key: str) -> Path:
     return model_tree(*sub.split("/"))
 
 
+def configured_hf_file_downloads(pins: dict[str, Any]) -> list[dict[str, str]]:
+    """Every hf_hub_download path the installer uses (for revision existence checks)."""
+    rows: list[dict[str, str]] = []
+    for pack in ("z_image_turbo", "flux2_klein"):
+        spec = (pins.get("models") or {}).get(pack) or {}
+        for asset in spec.get("assets") or []:
+            rows.append(
+                {
+                    "hf_repo": spec["hf_repo"],
+                    "revision": spec["revision"],
+                    "hf_path": asset["hf_path"],
+                }
+            )
+    tspec = (pins.get("models") or {}).get("trellis2") or {}
+    companion = tspec.get("companion") or {}
+    for rel in companion.get("hf_paths") or []:
+        rows.append(
+            {
+                "hf_repo": companion["hf_repo"],
+                "revision": companion["revision"],
+                "hf_path": rel,
+            }
+        )
+    for key, probe in (
+        ("stable_audio_3_sfx", "model_config.json"),
+        ("kimodo", "config.yaml"),
+        ("qwen3_tts", "config.json"),
+        ("skintokens_weights", "README.md"),
+    ):
+        spec = (pins.get("models") or {}).get(key) or {}
+        if spec.get("hf_repo") and spec.get("revision"):
+            rows.append(
+                {
+                    "hf_repo": spec["hf_repo"],
+                    "revision": spec["revision"],
+                    "hf_path": probe,
+                }
+            )
+    for g in tspec.get("gated_runtime") or []:
+        rows.append(
+            {
+                "hf_repo": g["hf_repo"],
+                "revision": g["revision"],
+                "hf_path": g.get("probe_file", "config.json"),
+            }
+        )
+    return rows
+
+
 def runtime_lookup_paths(pins: dict[str, Any]) -> dict[str, Path]:
     """Paths the GPU pipeline reads at runtime."""
     root = install_root()

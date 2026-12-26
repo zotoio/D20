@@ -38,6 +38,33 @@ snapshot_download(
     subprocess.run([str(py), "-c", code], check=True, env=_hf_env())
 
 
+def hub_path_with_local_dir(local_dir: Path, repo_filename: str) -> Path:
+    """Path huggingface_hub returns when using hf_hub_download(..., local_dir=local_dir)."""
+    return local_dir / repo_filename
+
+
+def install_hub_file(returned: Path, target: Path) -> Path:
+    """Move a hub download (may include nested repo paths) to the flat Comfy/runtime target."""
+    target = target.resolve()
+    returned = returned.resolve()
+    if returned == target:
+        return target
+    if not returned.is_file():
+        raise FileNotFoundError(f"hub download missing: {returned}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_file():
+        target.unlink()
+    shutil.move(str(returned), str(target))
+    parent = returned.parent
+    while parent != target.parent and parent.is_dir():
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+    return target
+
+
 def download_file(py: Path, repo_id: str, filename: str, dest_dir: Path, *, revision: str) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     code = f"""
@@ -66,29 +93,38 @@ def _hf_env() -> dict[str, str]:
 
 
 def model_access_report(py: Path, specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return per-model access status (gated models need user acceptance on huggingface.co)."""
+    """Probe download access for a real file (not public metadata only)."""
     code = f"""
 import json
-from huggingface_hub import HfApi
-from huggingface_hub.utils import GatedRepoError, RepositoryNotFoundError
+from huggingface_hub import hf_hub_download
+from huggingface_hub.utils import GatedRepoError, RepositoryNotFoundError, EntryNotFoundError
 
-api = HfApi()
 specs = json.loads({json.dumps(specs)!r})
 out = []
 for s in specs:
     repo = s["hf_repo"]
     rev = s.get("revision") or "main"
-    row = {{"hf_repo": repo, "revision": rev, "ok": False, "gated": None, "action": None, "error": None}}
+    probe = s.get("probe_file") or "config.json"
+    row = {{
+        "hf_repo": repo,
+        "revision": rev,
+        "probe_file": probe,
+        "ok": False,
+        "gated": None,
+        "action": None,
+        "error": None,
+    }}
     try:
-        info = api.model_info(repo, revision=rev)
+        hf_hub_download(repo_id=repo, filename=probe, revision=rev)
         row["ok"] = True
-        row["gated"] = bool(getattr(info, "gated", False))
-        if row["gated"]:
-            row["action"] = f"Visit https://huggingface.co/{{repo}} and accept the model license, then re-run install with HF_TOKEN set."
     except GatedRepoError:
         row["gated"] = True
-        row["action"] = f"Gated: accept license at https://huggingface.co/{{repo}} then export HF_TOKEN and re-run."
+        row["action"] = (
+            f"Gated: accept license at https://huggingface.co/{{repo}} then export HF_TOKEN and re-run."
+        )
         row["error"] = "GatedRepoError"
+    except EntryNotFoundError as e:
+        row["error"] = f"probe missing: {{probe}} — {{e}}"
     except RepositoryNotFoundError as e:
         row["error"] = str(e)
     except Exception as e:

@@ -107,6 +107,7 @@ class McpManifestTests(unittest.TestCase):
         joined = " ".join(srv["args"])
         self.assertIn("${PLUGIN_ROOT}", joined)
         self.assertIn("d20_mcp_server.py", joined)
+        self.assertNotIn("OGS_LOCAL_GPU_ROOT", srv.get("env") or {})
 
 
 class McpNdjsonTests(unittest.TestCase):

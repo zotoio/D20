@@ -309,6 +309,11 @@ function validateMcpJson() {
     if (srv.env && (Object.prototype.hasOwnProperty.call(srv.env, "PLUGIN_ROOT") || Object.prototype.hasOwnProperty.call(srv.env, "PLUGIN_DATA"))) {
       fail(`mcpServers.${name}.env must not define PLUGIN_ROOT or PLUGIN_DATA keys`);
     }
+    if (srv.env && Object.prototype.hasOwnProperty.call(srv.env, "OGS_LOCAL_GPU_ROOT")) {
+      fail(
+        `mcpServers.${name}.env must not set OGS_LOCAL_GPU_ROOT — use the shared default ~/.local/share/ogs-local-gpu so MCP matches the manual installer`,
+      );
+    }
   }
   console.log("Validated root mcp.json for MCP discovery.");
 }

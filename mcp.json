@@ -5,10 +5,7 @@
       "type": "stdio",
       "command": "python3",
       "args": ["${PLUGIN_ROOT}/skills/ai-asset-pipeline/mcp/d20_mcp_server.py"],
-      "cwd": "${PLUGIN_ROOT}",
-      "env": {
-        "OGS_LOCAL_GPU_ROOT": "${PLUGIN_DATA}/ogs-local-gpu"
-      }
+      "cwd": "${PLUGIN_ROOT}"
     }
   }
 }

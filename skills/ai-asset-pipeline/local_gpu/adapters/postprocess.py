@@ -91,10 +91,8 @@ class PostprocessAdapter:
         pkg = (ctx.pins.get("repos") or {}).get("gltf_transform", {}).get("npm", "@gltf-transform/cli@4.5.1")
         cmd = [
             "pnpm",
-            "exec",
-            "--package",
+            "dlx",
             pkg,
-            "gltf-transform",
             "optimize",
             str(glb),
             str(tmp),

@@ -10,7 +10,14 @@ from typing import Any
 
 from ..model_catalog import comfy_asset_path, expected_comfy_assets, expected_model_dir
 from ..upstream.paths import comfy_models_dir, comfyui_dir, extensions_dir, install_root, model_tree
-from .hf import bootstrap_hf_venv, download_file, hf_cli, model_access_report, snapshot_download
+from .hf import (
+    bootstrap_hf_venv,
+    download_file,
+    hf_cli,
+    install_hub_file,
+    model_access_report,
+    snapshot_download,
+)
 from .python_runtime import create_venv, resolve_python
 
 TOOL_KEYS = (
@@ -85,11 +92,9 @@ def _install_comfy_assets(py: Path, pins: dict[str, Any], pack: str) -> None:
     rev = spec["revision"]
     for asset in spec.get("assets") or []:
         dest_dir = comfy_models_dir(asset["comfy_folder"])
-        download_file(py, repo, asset["hf_path"], dest_dir, revision=rev)
-        downloaded = dest_dir / Path(asset["hf_path"]).name
+        returned = download_file(py, repo, asset["hf_path"], dest_dir, revision=rev)
         target = dest_dir / asset["local_name"]
-        if downloaded != target and downloaded.is_file():
-            shutil.move(str(downloaded), str(target))
+        install_hub_file(returned, target)
 
 
 def install_comfyui(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> None:
@@ -196,8 +201,8 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     companion = spec.get("companion") or {}
     if companion.get("hf_repo"):
         for rel in companion.get("hf_paths") or []:
-            dest_dir = local / Path(rel).parent
-            download_file(hf_py, companion["hf_repo"], rel, dest_dir, revision=companion["revision"])
+            returned = download_file(hf_py, companion["hf_repo"], rel, local, revision=companion["revision"])
+            install_hub_file(returned, local / rel)
 
     for gated in spec.get("gated_runtime") or []:
         try:
@@ -432,11 +437,25 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
             issue(f"stable_audio_3 missing file {fpath}")
 
     if hf_py.is_file():
-        gated_specs = (pins.get("models") or {}).get("trellis2", {}).get("gated_runtime") or []
-        report["gated_models"] = model_access_report(
-            hf_py,
-            [{"hf_repo": g["hf_repo"], "revision": g["revision"]} for g in gated_specs],
-        )
+        access_specs: list[dict[str, Any]] = []
+        for g in (pins.get("models") or {}).get("trellis2", {}).get("gated_runtime") or []:
+            access_specs.append(
+                {
+                    "hf_repo": g["hf_repo"],
+                    "revision": g["revision"],
+                    "probe_file": g.get("probe_file", "config.json"),
+                }
+            )
+        sa = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
+        if sa.get("hf_repo"):
+            access_specs.append(
+                {
+                    "hf_repo": sa["hf_repo"],
+                    "revision": sa["revision"],
+                    "probe_file": "model_config.json",
+                }
+            )
+        report["gated_models"] = model_access_report(hf_py, access_specs)
         for row in report["gated_models"]:
             if not row.get("ok"):
                 issue(row.get("action") or row.get("error") or f"gated model inaccessible: {row['hf_repo']}")
@@ -444,4 +463,30 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
     if not (comfyui_dir() / "main.py").is_file():
         issue(f"comfyui main.py missing under {comfyui_dir()}")
 
+    tspec = (pins.get("models") or {}).get("trellis2") or {}
+    companion = tspec.get("companion") or {}
+    trellis_local = expected_model_dir(pins, "trellis2")
+    for rel in companion.get("hf_paths") or []:
+        fp = trellis_local / rel
+        if not fp.is_file():
+            issue(f"trellis companion weight missing: {fp}")
+
     return report
+
+
+def access_probe_specs(pins: dict[str, Any]) -> list[dict[str, Any]]:
+    specs: list[dict[str, Any]] = []
+    for g in (pins.get("models") or {}).get("trellis2", {}).get("gated_runtime") or []:
+        specs.append(
+            {
+                "hf_repo": g["hf_repo"],
+                "revision": g["revision"],
+                "probe_file": g.get("probe_file", "config.json"),
+            }
+        )
+    sa = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
+    if sa.get("hf_repo"):
+        specs.append(
+            {"hf_repo": sa["hf_repo"], "revision": sa["revision"], "probe_file": "model_config.json"}
+        )
+    return specs

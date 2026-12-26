@@ -6,7 +6,8 @@
     "gpu_jobs_serial": true,
     "character_max_tris_prototype": 30000,
     "texture_max_px": 1024,
-    "install_root_note": "OGS_LOCAL_GPU_ROOT, else PLUGIN_DATA/ogs-local-gpu (plugin MCP), else ~/.local/share/ogs-local-gpu"
+    "install_root": "~/.local/share/ogs-local-gpu",
+    "install_root_note": "Override only with OGS_LOCAL_GPU_ROOT; plugin MCP uses the same default (shared across demo repos)."
   },
   "runtime_python": {
     "comfyui": "3.11",
@@ -95,19 +96,24 @@
       "companion": {
         "hf_repo": "microsoft/TRELLIS-image-large",
         "revision": "25e0d31ffbebe4b5a97464dd851910efc3002d96",
-        "hf_paths": ["ckpts/ss_dec_conv3d_16l8_fp16"]
+        "hf_paths": [
+          "ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "ckpts/ss_dec_conv3d_16l8_fp16.safetensors"
+        ]
       },
       "gated_runtime": [
         {
           "hf_repo": "facebook/dinov3-vitl16-pretrain-lvd1689m",
           "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
           "gated": "manual",
+          "probe_file": "config.json",
           "accept_url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m"
         },
         {
           "hf_repo": "briaai/RMBG-2.0",
           "revision": "6a88d6a65119856a743be87ec1e6bee6f08e1f93",
           "gated": "auto",
+          "probe_file": "config.json",
           "accept_url": "https://huggingface.co/briaai/RMBG-2.0"
         }
       ]

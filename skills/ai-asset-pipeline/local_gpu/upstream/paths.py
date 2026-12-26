@@ -4,15 +4,19 @@ import os
 from pathlib import Path
 
 
+DEFAULT_INSTALL_ROOT = Path("~/.local/share/ogs-local-gpu").expanduser()
+
+
+def default_install_root() -> Path:
+    return DEFAULT_INSTALL_ROOT.resolve()
+
+
 def install_root() -> Path:
-    """Canonical local-GPU install root (must match plugin mcp.json OGS_LOCAL_GPU_ROOT resolution)."""
+    """Shared GPU toolchain location (MCP + manual installer default to ~/.local/share/ogs-local-gpu)."""
     raw = os.environ.get("OGS_LOCAL_GPU_ROOT")
     if raw:
         return Path(os.path.expanduser(raw)).resolve()
-    plugin_data = os.environ.get("PLUGIN_DATA")
-    if plugin_data:
-        return (Path(plugin_data) / "ogs-local-gpu").resolve()
-    return Path("~/.local/share/ogs-local-gpu").expanduser().resolve()
+    return default_install_root()
 
 
 def src_dir(tool: str) -> Path:
