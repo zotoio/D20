@@ -75,6 +75,7 @@ Match the brief to the right specialist skills — **load them phase-by-phase as
 | Autonomous enemies (vision, memory, chase, NavMesh) | `game-ai-yuka` | Yuka |
 | Procedural synths, arcade SFX, AI music, local voice acting | `audio-and-music` | Tone.js, ACE-Step 1.5/v1, jsfxr, Kokoro-82M |
 | Generated 2D sprites, PBR textures, 3D GLBs, Blender | `ai-asset-pipeline` | Local GPU / TRELLIS & TRELLIS.2 / Material Maker / Blender MCP / img2threejs / paid APIs |
+| UHD production handoff & deterministic GPU batches | `d20-orchestrator` | Production handoff contract, skill compose, D20 MCP |
 | Authoritative online multiplayer & rooms | `multiplayer-colyseus` | Colyseus 0.18 |
 | QA captures, intro videos, profiling, PC/Mac/iOS/Android/itch.io | `package-and-ship` | Canvas inspector, `zoto` intro video pipeline, Genex Desktop, Tauri 2, Capacitor 9, butler |
 

@@ -36,7 +36,8 @@ For any request to design, build, upgrade, polish, or ship a game, start with **
 | Characters & animation | `skills/characters-and-animation/SKILL.md` | Mesh2Motion, three-vrm, Rigby2D, UniRig, Kimodo, HY-Motion-1.0 |
 | Autonomous enemies & AI | `skills/game-ai-yuka/SKILL.md` | Yuka steering, vision, memory, NavMesh, FSM |
 | Adaptive audio, music, SFX & voice | `skills/audio-and-music/SKILL.md` | Tone.js, ACE-Step 1.5/v1, jsfxr, Kokoro-82M voice & lip-sync |
-| AI art, PBR & 3D assets | `skills/ai-asset-pipeline/SKILL.md` | Local GPU (TRELLIS & TRELLIS.2), Material Maker, Blender MCP, img2threejs, paid APIs |
+| AI art, PBR & 3D assets | `skills/ai-asset-pipeline/SKILL.md` | Local GPU batch (TRELLIS & TRELLIS.2, ComfyUI), Material Maker, Blender MCP, img2threejs, paid APIs |
+| UHD orchestration & MCP | `skills/d20-orchestrator/SKILL.md` | Handoff contract, skill compose, local D20 MCP GPU control |
 | Online multiplayer | `skills/multiplayer-colyseus/SKILL.md` | Colyseus 0.18 authoritative rooms & schema |
 | QA, intro videos, packaging & release | `skills/package-and-ship/SKILL.md` | Canvas QA, playtest rounds, `zoto` intro videos, Genex Desktop, Tauri 2, Capacitor 9, itch.io butler |
 
