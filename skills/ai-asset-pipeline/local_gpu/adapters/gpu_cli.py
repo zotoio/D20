@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..d20_root import find_d20_root
+from ..install.python_runtime import venv_bin_dir
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture, try_existing_glb, try_existing_audio, try_mesh2motion_cc0
 
@@ -58,6 +59,10 @@ def _gpu_env(ctx: AdapterContext, tool: str) -> dict[str, str]:
     if kim_root.is_dir():
         env["CHECKPOINT_DIR"] = str(kim_root)
         env["OGS_KIMODO_MODEL"] = "Kimodo-SOMA-RP-v1.2"
+    py = ctx.env_venv_python(tool)
+    if py.is_file() or py.is_symlink():
+        # absolute() — not resolve() — keeps uv-symlinked python's sibling cmake/ninja on PATH.
+        env["PATH"] = str(venv_bin_dir(py)) + os.pathsep + os.environ.get("PATH", "")
     return env
 
 

@@ -32,6 +32,25 @@ def expected_model_dir(pins: dict[str, Any], key: str) -> Path:
     return model_tree(*sub.split("/"))
 
 
+def trellis2_companion_runtime_path(pins: dict[str, Any], hf_path: str) -> Path:
+    """Where Trellis2ImageTo3DPipeline resolves companion weights under a local model dir.
+
+    pipeline.json entries look like ``microsoft/TRELLIS-image-large/ckpts/ss_dec_...``.
+    ``from_pretrained`` first probes ``<model_dir>/<that path>.{json,safetensors}``.
+    """
+    local = expected_model_dir(pins, "trellis2")
+    companion = (pins.get("models") or {}).get("trellis2", {}).get("companion") or {}
+    prefix = companion.get("runtime_prefix") or companion.get("hf_repo") or ""
+    if not prefix:
+        return local / hf_path
+    return local.joinpath(*prefix.split("/")) / hf_path
+
+
+def trellis2_companion_legacy_path(pins: dict[str, Any], hf_path: str) -> Path:
+    """Pre-fix installer location (``<model_dir>/ckpts/...``) kept for migration without deletion."""
+    return expected_model_dir(pins, "trellis2") / hf_path
+
+
 def configured_hf_file_downloads(pins: dict[str, Any]) -> list[dict[str, str]]:
     """Every hf_hub_download path the installer uses (for revision existence checks)."""
     rows: list[dict[str, str]] = []

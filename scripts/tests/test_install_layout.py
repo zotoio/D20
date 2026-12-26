@@ -19,6 +19,7 @@ from local_gpu.model_catalog import (  # noqa: E402
     expected_model_dir,
     load_pins,
     runtime_lookup_paths,
+    trellis2_companion_runtime_path,
 )
 from local_gpu.upstream.paths import comfy_models_dir, default_install_root, install_root  # noqa: E402
 
@@ -84,6 +85,15 @@ class InstallLayoutTests(unittest.TestCase):
         self.assertEqual(lookups["install_root"], root.resolve())
         self.assertEqual(lookups["comfyui_output"], root / "src" / "comfyui" / "output")
         self.assertEqual(lookups["trellis2_weights"], expected_model_dir(self.pins, "trellis2"))
+
+    def test_trellis_companion_runtime_under_pipeline_prefix(self) -> None:
+        os.environ["OGS_LOCAL_GPU_ROOT"] = "/tmp/ogs-test-root"
+        companion = self.pins["models"]["trellis2"]["companion"]
+        self.assertEqual(companion.get("runtime_prefix"), "microsoft/TRELLIS-image-large")
+        for rel in companion["hf_paths"]:
+            path = trellis2_companion_runtime_path(self.pins, rel)
+            self.assertIn("microsoft/TRELLIS-image-large", str(path))
+            self.assertTrue(str(path).endswith(rel))
 
     def test_hf_revisions_are_commit_shas(self) -> None:
         for key, spec in (self.pins.get("models") or {}).items():

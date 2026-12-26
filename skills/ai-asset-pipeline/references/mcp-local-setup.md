@@ -17,8 +17,12 @@ Clients load **`mcp.json`** at the plugin root (spec §6). `${PLUGIN_ROOT}` poin
 ```bash
 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --dry-run
 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py
-python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose   # exit 1 on failure
+# Resume without wiping an existing tree (e.g. after a partial zoto install):
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install trellis2 skintokens kimodo qwen3_tts stable_audio_3
+python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose   # exit 1 on hard failures; gated HF = warnings
 ```
+
+Strategies for CUDA extensions, companion decoder paths, venv reuse, and failure isolation live in `local-gpu-pipeline.md` and `trellis-and-material-maker.md` (Installer strategies). Never delete `venvs/` or re-download present models; never accept gated HF licences for the user.
 
 Optional: `OGS_VERIFY_HF_PATHS=1 pnpm run test:scripts` confirms every pinned `hf_hub_download` path exists on the Hub.
 

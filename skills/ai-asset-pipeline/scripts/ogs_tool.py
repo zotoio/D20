@@ -15,6 +15,7 @@ SKILL_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SKILL_DIR))
 
 from local_gpu.d20_root import find_d20_root  # noqa: E402
+from local_gpu.install.python_runtime import venv_bin_dir  # noqa: E402
 from local_gpu.upstream.paths import (  # noqa: E402
     install_root,
     local_kimodo_checkpoint_dir,
@@ -42,7 +43,7 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     return subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=full_env, check=False).returncode
 
 
-def _tool_env() -> dict[str, str]:
+def _tool_env(py: Path | None = None) -> dict[str, str]:
     env: dict[str, str] = {"OGS_LOCAL_GPU_ROOT": str(install_root())}
     local = local_trellis2_model()
     if local:
@@ -57,13 +58,16 @@ def _tool_env() -> dict[str, str]:
     if km.is_dir():
         env["CHECKPOINT_DIR"] = str(km)
         env["OGS_KIMODO_MODEL"] = "Kimodo-SOMA-RP-v1.2"
+    if py is not None:
+        # Keep venvs/<tool>/bin first even when bin/python is an uv symlink.
+        env["PATH"] = str(venv_bin_dir(py)) + os.pathsep + os.environ.get("PATH", "")
     return env
 
 
 def cmd_trellis2_image_to_3d(ns: argparse.Namespace) -> int:
     py = _py("trellis2")
     script = UPSTREAM_SCRIPTS / "trellis2_image_to_3d.py"
-    env = _tool_env()
+    env = _tool_env(py)
     tex = os.environ.get("OGS_TEXTURE_MAX_PX", "1024")
     dec = os.environ.get("OGS_TRELLIS2_DECIMATION", "100000")
     env["OGS_TEXTURE_MAX_PX"] = tex
@@ -104,6 +108,7 @@ def cmd_skintokens_rig(ns: argparse.Namespace) -> int:
             "--use_transfer",
         ],
         cwd=src_dir("skintokens"),
+        env=_tool_env(py),
     )
 
 
@@ -112,7 +117,7 @@ def cmd_kimodo_motion(ns: argparse.Namespace) -> int:
     py = _py("kimodo")
     work = Path(ns.output).parent
     stem = work / f"{Path(ns.output).stem}_kimodo"
-    env = _tool_env()
+    env = _tool_env(py)
     model = env.get("OGS_KIMODO_MODEL") or os.environ.get("OGS_KIMODO_MODEL", "Kimodo-SOMA-RP-v1.2")
     if env.get("CHECKPOINT_DIR"):
         env.setdefault("CHECKPOINT_DIR", env["CHECKPOINT_DIR"])
@@ -170,7 +175,7 @@ def cmd_qwen3_tts(ns: argparse.Namespace) -> int:
     script = UPSTREAM_SCRIPTS / "qwen3_tts_cli.py"
     return _run(
         [str(py), str(script), "--text", ns.text, "--output", ns.output, "--seed", str(ns.seed)],
-        env=_tool_env(),
+        env=_tool_env(py),
     )
 
 
@@ -191,7 +196,7 @@ def cmd_stable_audio_sfx(ns: argparse.Namespace) -> int:
             str(ns.duration),
         ],
         cwd=src_dir("stable_audio_3"),
-        env=_tool_env(),
+        env=_tool_env(py),
     )
 
 
@@ -201,7 +206,10 @@ def cmd_hunyuan_image_to_3d(ns: argparse.Namespace) -> int:
     if not script.is_file():
         print(json.dumps({"ok": False, "error": "hunyuan_wrapper_missing"}), file=sys.stderr)
         return 2
-    return _run([str(py), str(script), "--image", ns.image, "--output", ns.output, "--seed", str(ns.seed)])
+    return _run(
+        [str(py), str(script), "--image", ns.image, "--output", ns.output, "--seed", str(ns.seed)],
+        env=_tool_env(py),
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:

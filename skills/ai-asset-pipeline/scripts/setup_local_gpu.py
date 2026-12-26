@@ -69,7 +69,7 @@ def main() -> int:
 
     result = install_tools(tools, pins, root)
     print(json.dumps(result, indent=2))
-    return 0
+    return 0 if result.get("ok") else 1
 
 
 if __name__ == "__main__":
