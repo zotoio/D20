@@ -24,19 +24,15 @@ SKILL_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SKILL_DIR))
 
 from local_gpu.install import diagnose, install_tools, plan_steps  # noqa: E402
+from local_gpu.upstream.paths import install_root  # noqa: E402
 
 
 def load_pins() -> dict[str, Any]:
-    return json.loads((SKILL_DIR / "references/upstream-pins.json").read_text(encoding="utf-8"))
+    return json.loads((SKILL_DIR / "references" / "upstream-pins.json").read_text(encoding="utf-8"))
 
 
 def d20_root() -> Path:
     return SKILL_DIR.parents[1]
-
-
-def install_root() -> Path:
-    raw = os.environ.get("OGS_LOCAL_GPU_ROOT") or "~/.local/share/ogs-local-gpu"
-    return Path(os.path.expanduser(raw)).resolve()
 
 
 def main() -> int:
@@ -50,20 +46,22 @@ def main() -> int:
     pins = load_pins()
     root = install_root()
     os.environ.setdefault("OGS_D20_ROOT", str(d20_root()))
+    os.environ.setdefault("OGS_LOCAL_GPU_ROOT", str(root))
 
     tools = list(args.install)
     if args.with_hunyuan:
         tools.append("hunyuan3d_21")
 
     if args.diagnose:
-        print(json.dumps(diagnose(root, pins), indent=2))
-        return 0
+        report = diagnose(root, pins)
+        print(json.dumps(report, indent=2))
+        return 1 if not report.get("ok") else 0
 
     report: dict[str, Any] = {
         "install_root": str(root),
         "tools": tools,
         "steps": plan_steps(tools, pins, root),
-        "hf_cli_module": "python -m huggingface_hub.cli.huggingface_cli download",
+        "hf_download": "huggingface_hub.snapshot_download / hf_hub_download (pinned in upstream-pins hf_client)",
     }
     if args.dry_run:
         print(json.dumps(report, indent=2))

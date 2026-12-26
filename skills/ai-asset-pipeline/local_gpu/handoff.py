@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -65,11 +66,16 @@ def compile_batch_manifest(
                 item[key] = req[key]
         items.append(item)
 
+    studio = dict(handoff.get("studio") or {})
+    if os.environ.get("OGS_STUDIO_PROFILE", "").lower() == "zoto" or os.environ.get("HOSTNAME", "").startswith("zoto"):
+        studio.setdefault("visible_blender", True)
+
     return {
         "version": 1,
         "seed": seed,
         "output_dir": out_dir,
         "cache_dir": ".ogs-cache/local-gpu",
+        "studio": studio,
         "quality_preset": preset,
         "platforms": platforms,
         "handoff": {

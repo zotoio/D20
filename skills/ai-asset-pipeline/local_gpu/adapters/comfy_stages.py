@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
+from ..comfy_server import comfyui_server
 from ..http_loopback import request_json
+from ..upstream.paths import comfyui_input_dir, comfyui_output_dir
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture, try_existing_image
 
@@ -23,22 +26,7 @@ def comfy_base(ctx: AdapterContext) -> str:
 def load_workflow_template(name: str) -> dict[str, Any]:
     tpl_dir = Path(__file__).resolve().parents[1] / "comfy_workflows"
     path = tpl_dir / f"{name}.api.json"
-    wf = json.loads(path.read_text(encoding="utf-8"))
-    pins_path = Path(__file__).resolve().parents[2] / "references" / "upstream-pins.json"
-    if pins_path.is_file():
-        pins = json.loads(pins_path.read_text(encoding="utf-8"))
-        models = pins.get("models") or {}
-        if name == "z_image_turbo" and models.get("z_image_turbo", {}).get("comfy_ckpt"):
-            ckpt = models["z_image_turbo"]["comfy_ckpt"]
-            for node in wf.values():
-                if isinstance(node, dict) and node.get("class_type") == "CheckpointLoaderSimple":
-                    node.setdefault("inputs", {})["ckpt_name"] = ckpt
-        if name == "flux2_klein_edit" and models.get("flux2_klein", {}).get("comfy_ckpt"):
-            ckpt = models["flux2_klein"]["comfy_ckpt"]
-            for node in wf.values():
-                if isinstance(node, dict) and node.get("class_type") == "CheckpointLoaderSimple":
-                    node.setdefault("inputs", {})["ckpt_name"] = ckpt
-    return wf
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def patch_text_encode(workflow: dict[str, Any], positive: str, negative: str | None) -> None:
@@ -57,6 +45,21 @@ def patch_seed(workflow: dict[str, Any], seed: int) -> None:
     for node in workflow.values():
         if isinstance(node, dict) and node.get("class_type") == "KSampler":
             node.setdefault("inputs", {})["seed"] = seed
+
+
+def patch_latent_resolution(workflow: dict[str, Any], px: int) -> None:
+    side = max(512, min(2048, int(px)))
+    for node in workflow.values():
+        if isinstance(node, dict) and node.get("class_type") == "EmptyLatentImage":
+            node.setdefault("inputs", {})["width"] = side
+            node.setdefault("inputs", {})["height"] = side
+
+
+def stage_comfy_input(image: Path) -> str:
+    comfyui_input_dir().mkdir(parents=True, exist_ok=True)
+    name = f"ogs_{uuid.uuid4().hex[:12]}_{image.name}"
+    shutil.copy2(image, comfyui_input_dir() / name)
+    return name
 
 
 def queue_and_wait(base: str, workflow: dict[str, Any], timeout_s: int = 600) -> dict[str, Any]:
@@ -102,11 +105,18 @@ class ConceptArtAdapter:
         workflow = load_workflow_template("z_image_turbo")
         patch_text_encode(workflow, positive, negative)
         patch_seed(workflow, ctx.seed)
+        patch_latent_resolution(workflow, int(ctx.budgets.get("texture_max_px", 1024)))
 
-        base = comfy_base(ctx)
-        comfy_out = Path(os.environ.get("COMFYUI_OUTPUT", str(ctx.install_root / "ComfyUI" / "output")))
-        hist = queue_and_wait(base, workflow)
-        src = extract_output_image(hist, comfy_out)
+        host = ctx.pins.get("defaults", {}).get("comfyui_host", "127.0.0.1")
+        port = int(ctx.pins.get("defaults", {}).get("comfyui_port", 8188))
+        try:
+            with comfyui_server(host=host, port=port):
+                base = comfy_base(ctx)
+                hist = queue_and_wait(base, workflow)
+        except Exception as err:  # noqa: BLE001
+            return StageOutput(ok=False, issues=["comfyui_failed"], meta={"error": str(err)})
+
+        src = extract_output_image(hist, comfyui_output_dir())
         dest = ctx.work_dir / f"{ctx.item['id']}_concept.png"
         dest.write_bytes(src.read_bytes())
         ctx.telemetry.record("stage_ok", stage=self.name, model="Z-Image-Turbo", item=ctx.item["id"])
@@ -128,15 +138,21 @@ class TextureRefineAdapter:
 
         workflow = load_workflow_template("flux2_klein_edit")
         patch_seed(workflow, ctx.seed)
-        # Workflow template documents which LoadImage node id receives the reference path.
+        input_name = stage_comfy_input(Path(ref))
         for node in workflow.values():
             if isinstance(node, dict) and node.get("class_type") == "LoadImage":
-                node.setdefault("inputs", {})["image"] = str(ref)
+                node.setdefault("inputs", {})["image"] = input_name
 
-        base = comfy_base(ctx)
-        comfy_out = Path(os.environ.get("COMFYUI_OUTPUT", str(ctx.install_root / "ComfyUI" / "output")))
-        hist = queue_and_wait(base, workflow)
-        src = extract_output_image(hist, comfy_out)
+        host = ctx.pins.get("defaults", {}).get("comfyui_host", "127.0.0.1")
+        port = int(ctx.pins.get("defaults", {}).get("comfyui_port", 8188))
+        try:
+            with comfyui_server(host=host, port=port):
+                base = comfy_base(ctx)
+                hist = queue_and_wait(base, workflow)
+        except Exception as err:  # noqa: BLE001
+            return StageOutput(ok=False, issues=["comfyui_failed"], meta={"error": str(err)})
+
+        src = extract_output_image(hist, comfyui_output_dir())
         dest = ctx.work_dir / f"{ctx.item['id']}_texture.png"
         dest.write_bytes(src.read_bytes())
         ctx.telemetry.record("stage_ok", stage=self.name, model="FLUX.2-klein-4B", item=ctx.item["id"])

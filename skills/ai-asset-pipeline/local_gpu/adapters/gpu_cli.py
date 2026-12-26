@@ -52,11 +52,12 @@ def _gpu_env(ctx: AdapterContext, tool: str) -> dict[str, str]:
     if qwen_m.is_dir():
         env["OGS_QWEN3_MODEL"] = str(qwen_m)
     sa_m = ctx.install_root / "models" / "stable_audio_3" / "small-sfx"
-    if sa_m.is_dir():
-        env["OGS_STABLE_AUDIO_MODEL"] = str(sa_m)
-    kim_m = ctx.install_root / "models" / "kimodo" / "Kimodo-SOMA-RP-v1.2"
-    if kim_m.is_dir():
-        env["OGS_KIMODO_MODEL"] = str(kim_m)
+    if (sa_m / "model_config.json").is_file():
+        env["OGS_STABLE_AUDIO_MODEL_DIR"] = str(sa_m)
+    kim_root = ctx.install_root / "models" / "kimodo"
+    if kim_root.is_dir():
+        env["CHECKPOINT_DIR"] = str(kim_root)
+        env["OGS_KIMODO_MODEL"] = "Kimodo-SOMA-RP-v1.2"
     return env
 
 

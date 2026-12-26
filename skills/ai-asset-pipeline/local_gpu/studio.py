@@ -32,9 +32,12 @@ def blender_argv(
     return argv
 
 
-def spawn_blender_visible(blender_bin: str, argv: list[str]) -> subprocess.Popen[str]:
+def spawn_blender_visible(
+    blender_bin: str, argv: list[str], *, user_scripts_dir: Path | None = None
+) -> subprocess.Popen[str]:
     env = os.environ.copy()
-    env.setdefault("BLENDER_USER_SCRIPTS", "")
+    if user_scripts_dir is not None:
+        env["BLENDER_USER_SCRIPTS"] = str(user_scripts_dir)
     # Linux: avoid raising window focus when Andrew is watching on zoto.
     if shutil.which("wmctrl"):
         env.setdefault("OGS_BLENDER_NO_FOCUS", "1")

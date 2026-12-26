@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..telemetry import TelemetryLog
+from ..upstream.paths import install_root as resolve_install_root
 
 
 @dataclass
@@ -35,10 +36,7 @@ class AdapterContext:
 
     @property
     def install_root(self) -> Path:
-        raw = os.environ.get("OGS_LOCAL_GPU_ROOT") or self.pins.get("defaults", {}).get(
-            "install_root", "~/.local/share/ogs-local-gpu"
-        )
-        return Path(os.path.expanduser(raw)).resolve()
+        return resolve_install_root()
 
     def env_venv_python(self, venv_name: str) -> Path:
         return self.install_root / "venvs" / venv_name / "bin" / "python"

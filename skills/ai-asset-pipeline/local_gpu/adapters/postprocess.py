@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from ..studio import blender_argv, find_blender, spawn_blender_visible
+from ..studio import blender_argv, find_blender, spawn_blender_visible, write_blender_startup_no_splash
 from ..validators import validate_glb_budget
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture
@@ -20,6 +20,10 @@ class PostprocessAdapter:
 
     def run(self, ctx: AdapterContext, inputs: dict[str, Any]) -> StageOutput:
         kind = ctx.item["kind"]
+        tri_kind = (ctx.item.get("kind") or "character").lower()
+        max_tris = int(
+            ctx.budgets.get("character_max_tris" if tri_kind == "character" else "prop_max_tris", 30000)
+        )
         if kind in {"voice", "sfx", "music", "concept"}:
             art = inputs.get("artifact") or inputs.get("image") or inputs.get("audio")
             if art and Path(art).is_file():
@@ -32,7 +36,6 @@ class PostprocessAdapter:
         glb_path = Path(glb)
         out = ctx.work_dir / f"{ctx.item['id']}_final.glb"
         scale = ctx.item.get("scale_meters") or 1.0
-        max_tris = int(ctx.budgets.get("character_max_tris", 30000))
 
         if ctx.dry_run:
             return StageOutput(ok=True, skipped=True, skip_reason="dry_run")
@@ -70,7 +73,9 @@ class PostprocessAdapter:
                 ctx.telemetry.record("stage_fail", stage=self.name, stderr=proc.stderr[-1500:])
                 return StageOutput(ok=False, issues=["blender_post_failed"], meta={"stderr": proc.stderr[-400:]})
         else:
-            pop = spawn_blender_visible(blender_bin, argv)
+            user_scripts = ctx.install_root / "blender_user_scripts"
+            write_blender_startup_no_splash(user_scripts)
+            pop = spawn_blender_visible(blender_bin, argv, user_scripts_dir=user_scripts)
             proc = pop.wait(timeout=3600)
             if proc != 0:
                 return StageOutput(ok=False, issues=["blender_post_failed_visible"])
@@ -83,10 +88,13 @@ class PostprocessAdapter:
 
     def _gltf_transform(self, ctx: AdapterContext, glb: Path) -> None:
         tmp = glb.with_suffix(".opt.glb")
+        pkg = (ctx.pins.get("repos") or {}).get("gltf_transform", {}).get("npm", "@gltf-transform/cli@4.5.1")
         cmd = [
             "pnpm",
-            "dlx",
-            "@gltf-transform/cli",
+            "exec",
+            "--package",
+            pkg,
+            "gltf-transform",
             "optimize",
             str(glb),
             str(tmp),

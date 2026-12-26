@@ -1,5 +1,5 @@
-import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -49,6 +49,22 @@ class UpstreamCommandContractTests(unittest.TestCase):
             commit = meta.get("commit")
             self.assertRegex(commit, r"^[0-9a-f]{40}$", msg=f"{tool} commit not 40-char sha: {commit}")
 
+    def test_handoff_sets_visible_blender_on_zoto(self):
+        import os
+        from local_gpu.handoff import compile_batch_manifest
+
+        handoff = {
+            "version": 1,
+            "phase": "production_handoff",
+            "approved_design": {"brief_path": "design/brief.md", "approved_at": "2026-01-01T00:00:00Z"},
+            "quality": {"preset": "prototype", "platforms": ["web"], "seed": 1},
+            "asset_requests": [{"id": "hero", "kind": "character"}],
+        }
+        os.environ["OGS_STUDIO_PROFILE"] = "zoto"
+        manifest = compile_batch_manifest(handoff, ROOT, SKILL)
+        self.assertTrue((manifest.get("studio") or {}).get("visible_blender"))
+        os.environ.pop("OGS_STUDIO_PROFILE", None)
+
     def test_install_dry_run_plan(self):
         proc = subprocess.run(
             [sys.executable, str(SKILL / "scripts/setup_local_gpu.py"), "--dry-run"],
@@ -59,7 +75,28 @@ class UpstreamCommandContractTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         plan = json.loads(proc.stdout)
         self.assertIn("steps", plan)
-        self.assertTrue(any(s.get("action") == "source_setup.sh" for s in plan["steps"]))
+        self.assertTrue(any(s.get("action") == "trellis_rerunnable_install" for s in plan["steps"]))
+
+
+class PinFetchTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("OGS_VERIFY_PIN_FETCH") == "1", "set OGS_VERIFY_PIN_FETCH=1 to hit GitHub")
+    def test_pinned_commits_exist_on_origin(self):
+        pins = json.loads((SKILL / "references/upstream-pins.json").read_text(encoding="utf-8"))
+        for tool, meta in (pins.get("repos") or {}).items():
+            if tool == "gltf_transform":
+                continue
+            url = meta["url"].replace(".git", "")
+            commit = meta["commit"]
+            proc = subprocess.run(
+                ["git", "ls-remote", url, commit],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f"{tool}: {proc.stderr}")
+            line = proc.stdout.strip().splitlines()
+            self.assertTrue(line, msg=f"{tool}: no ref for {commit}")
+            self.assertTrue(line[0].startswith(commit), msg=line[0])
 
 
 class McpManifestTests(unittest.TestCase):

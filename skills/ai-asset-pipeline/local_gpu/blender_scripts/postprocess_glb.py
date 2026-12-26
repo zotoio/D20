@@ -44,15 +44,16 @@ def main() -> None:
 
     ratios = lod_ratios if lod_ratios else [1.0]
     for idx, ratio in enumerate(ratios):
-        for obj in bpy.data.objects:
-            if obj.type != "MESH" or not obj.data:
-                continue
-            for mod in list(obj.modifiers):
-                if mod.name.startswith("OGS_Decimate"):
-                    obj.modifiers.remove(mod)
-            if ratio < 0.999:
-                mod = obj.modifiers.new(name=f"OGS_LOD{idx}", type="DECIMATE")
-                mod.ratio = max(0.02, ratio)
+        if idx > 0:
+            for obj in bpy.data.objects:
+                if obj.type != "MESH" or not obj.data:
+                    continue
+                for mod in list(obj.modifiers):
+                    if mod.name.startswith("OGS_LOD"):
+                        obj.modifiers.remove(mod)
+                if ratio < 0.999:
+                    mod = obj.modifiers.new(name=f"OGS_LOD{idx}", type="DECIMATE")
+                    mod.ratio = max(0.02, ratio)
         out = dst if idx == 0 else str(Path(dst).with_suffix(f".lod{idx}.glb"))
         export_to(out)
 

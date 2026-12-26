@@ -17,9 +17,9 @@ sys.path.insert(0, str(SKILL_DIR))
 from local_gpu.d20_root import find_d20_root  # noqa: E402
 from local_gpu.upstream.paths import (  # noqa: E402
     install_root,
-    local_kimodo_model,
+    local_kimodo_checkpoint_dir,
     local_qwen3_tts_model,
-    local_stable_audio_model,
+    local_stable_audio_sfx_dir,
     local_trellis2_model,
     src_dir,
     venv_python,
@@ -50,12 +50,13 @@ def _tool_env() -> dict[str, str]:
     q = local_qwen3_tts_model()
     if q:
         env["OGS_QWEN3_MODEL"] = str(q)
-    sa = local_stable_audio_model()
+    sa = local_stable_audio_sfx_dir()
     if sa:
-        env["OGS_STABLE_AUDIO_MODEL"] = str(sa)
-    km = local_kimodo_model()
-    if km:
-        env["OGS_KIMODO_MODEL"] = str(km)
+        env["OGS_STABLE_AUDIO_MODEL_DIR"] = str(sa)
+    km = local_kimodo_checkpoint_dir()
+    if km.is_dir():
+        env["CHECKPOINT_DIR"] = str(km)
+        env["OGS_KIMODO_MODEL"] = "Kimodo-SOMA-RP-v1.2"
     return env
 
 
@@ -113,6 +114,8 @@ def cmd_kimodo_motion(ns: argparse.Namespace) -> int:
     stem = work / f"{Path(ns.output).stem}_kimodo"
     env = _tool_env()
     model = env.get("OGS_KIMODO_MODEL") or os.environ.get("OGS_KIMODO_MODEL", "Kimodo-SOMA-RP-v1.2")
+    if env.get("CHECKPOINT_DIR"):
+        env.setdefault("CHECKPOINT_DIR", env["CHECKPOINT_DIR"])
     rc = _run(
         [
             str(py),
