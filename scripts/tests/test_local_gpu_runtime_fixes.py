@@ -193,6 +193,17 @@ class StableAudioConfigTests(unittest.TestCase):
 
 
 class KimodoPreflightTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        for key in (
+            "OGS_LOCAL_GPU_ROOT",
+            "HF_HOME",
+            "HUGGINGFACE_HUB_CACHE",
+            "HF_HUB_CACHE",
+            "TEXT_ENCODER_MODE",
+            "TEXT_ENCODER_URL",
+        ):
+            os.environ.pop(key, None)
+
     def test_preflight_blocks_without_local_llama_weights(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
@@ -201,6 +212,26 @@ class KimodoPreflightTests(unittest.TestCase):
             errs = kimodo_preflight_errors()
             self.assertTrue(errs)
             self.assertTrue(any("Meta Llama" in line for line in errs))
+
+    def test_preflight_accepts_managed_hf_home_cache_without_hub_subdir(self) -> None:
+        """D20 sets HUGGINGFACE_HUB_CACHE to HF_HOME, so snapshots live beside models/hf_home."""
+        os.environ.pop("TEXT_ENCODER_MODE", None)
+        os.environ.pop("TEXT_ENCODER_URL", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            os.environ["OGS_LOCAL_GPU_ROOT"] = str(root)
+            cache = root / "models" / "hf_home"
+            os.environ["HF_HOME"] = str(cache)
+            os.environ["HUGGINGFACE_HUB_CACHE"] = str(cache)
+            for repo in (
+                "meta-llama/Meta-Llama-3-8B-Instruct",
+                "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp",
+                "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised",
+            ):
+                snap = cache / f"models--{repo.replace('/', '--')}" / "snapshots" / "abc"
+                snap.mkdir(parents=True)
+                (snap / "config.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(kimodo_preflight_errors(), [])
 
 
 class UpstreamCompatPatchTests(unittest.TestCase):

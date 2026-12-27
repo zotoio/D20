@@ -23,23 +23,68 @@ KIMODO_TEXT_ENCODER_REPOS: tuple[tuple[str, str], ...] = (
 META_LLAMA_REPO = "meta-llama/Meta-Llama-3-8B-Instruct"
 
 
-def _hub_tree(repo_id: str) -> Path:
-    return hf_home() / "hub" / f"models--{repo_id.replace('/', '--')}"
+def _add_unique_path(paths: list[Path], seen: set[str], path: Path | None) -> None:
+    if path is None:
+        return
+    resolved = path.expanduser()
+    key = str(resolved)
+    if key not in seen:
+        seen.add(key)
+        paths.append(resolved)
 
 
-def _local_snapshot_complete(repo_id: str) -> bool:
-    safe = repo_id.replace("/", "--")
-    direct = model_tree("hf_hub", safe)
-    if (direct / "config.json").is_file():
+def hf_hub_cache_roots() -> list[Path]:
+    """
+    Candidate Hugging Face hub cache roots matching installer/inference env.
+
+    D20 sets ``HUGGINGFACE_HUB_CACHE`` to ``HF_HOME`` (``models/hf_home``), while
+    upstream Hugging Face defaults to ``$HF_HOME/hub``. Honor explicit overrides
+    and search both layouts so preflight sees the same snapshots as generation.
+    """
+    roots: list[Path] = []
+    seen: set[str] = set()
+    for key in ("HUGGINGFACE_HUB_CACHE", "HF_HUB_CACHE"):
+        raw = os.environ.get(key)
+        if raw:
+            _add_unique_path(roots, seen, Path(raw))
+    hf_home_env = os.environ.get("HF_HOME")
+    if hf_home_env:
+        home = Path(hf_home_env)
+        _add_unique_path(roots, seen, home)
+        _add_unique_path(roots, seen, home / "hub")
+    managed = hf_home()
+    _add_unique_path(roots, seen, managed)
+    _add_unique_path(roots, seen, managed / "hub")
+    _add_unique_path(roots, seen, Path.home() / ".cache" / "huggingface" / "hub")
+    return roots
+
+
+def _repo_tree_complete(tree: Path) -> bool:
+    if (tree / "config.json").is_file():
         return True
-    tree = _hub_tree(repo_id)
-    if not tree.is_dir():
-        return False
     snapshots = tree / "snapshots"
     if not snapshots.is_dir():
         return False
     for child in snapshots.iterdir():
         if (child / "config.json").is_file():
+            return True
+    return False
+
+
+def _hub_tree(repo_id: str) -> Path:
+    """Preferred managed cache path (D20: cache root is ``HF_HOME``, not ``HF_HOME/hub``)."""
+    return hf_hub_cache_roots()[0] / f"models--{repo_id.replace('/', '--')}"
+
+
+def _local_snapshot_complete(repo_id: str) -> bool:
+    safe = repo_id.replace("/", "--")
+    direct = model_tree("hf_hub", safe)
+    if _repo_tree_complete(direct):
+        return True
+    for root in hf_hub_cache_roots():
+        if _repo_tree_complete(root / f"models--{safe}"):
+            return True
+        if _repo_tree_complete(root / safe):
             return True
     return False
 

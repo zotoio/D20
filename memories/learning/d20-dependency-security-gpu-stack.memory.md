@@ -26,7 +26,8 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 - **Tests:** `attention_sdpa` lazy-imports torch so system Python without torch can collect the suite.
 - **OSV scanner:** theoretical `installed` summary skips bundled **ace_step** unless `venvs/ace_step` exists; `--scan-venvs` remains authoritative on zoto.
 - **Stable Audio 3:** rewrite gated conditioner repo ids to local `small-sfx` paths when loading offline snapshots.
-- **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass).
+- **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass). Preflight searches the D20 hub cache (`HUGGINGFACE_HUB_CACHE`=`HF_HOME`) as well as `$HF_HOME/hub`.
+- **pip check allowlist:** drop allowlisted diagnostic lines individually so an unrelated incompatibility still fails finalize.
 
 ## Unresolved / monitor
 

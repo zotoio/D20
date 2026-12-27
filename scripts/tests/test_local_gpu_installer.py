@@ -450,7 +450,15 @@ class KimodoCmakeTests(unittest.TestCase):
 class PipCheckAllowlistTests(unittest.TestCase):
     def test_bpy_platform_mismatch_allowed(self) -> None:
         detail = "bpy 5.0.1 is not supported on this platform"
-        self.assertTrue(any(allowed in detail for allowed in core._PIP_CHECK_ALLOWLIST))
+        self.assertEqual(core._pip_check_unallowlisted_lines(detail), [])
+
+    def test_mixed_pip_check_still_fails_on_unrelated_lines(self) -> None:
+        detail = (
+            "bpy 5.0.1 is not supported on this platform\n"
+            "foo 1.0 requires bar, which is not installed.\n"
+        )
+        leftover = core._pip_check_unallowlisted_lines(detail)
+        self.assertEqual(leftover, ["foo 1.0 requires bar, which is not installed."])
 
 
 class CheckoutManagedPatchTests(unittest.TestCase):

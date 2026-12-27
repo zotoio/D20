@@ -54,7 +54,7 @@ Do **not** satisfy upstream `pyproject.toml` by downgrading to OSV-vulnerable pi
 | `setuptools==84.1.0` | all tools at finalize | OSV-clean vs 82.x |
 | `huggingface-hub==2.8.0` | global | Kimodo/Qwen use per-venv finalize (no legacy hf-hub downgrade) |
 
-`finalize_tool_install` **raises `ToolFinalizeError`** on pin mismatch or `pip check` failure. Only substrings in `_PIP_CHECK_ALLOWLIST` inside `core.py` are exempt (empty until a verified harmless case is documented).
+`finalize_tool_install` **raises `ToolFinalizeError`** on pin mismatch or `pip check` failure. Allowlisted `pip check` lines (currently the bpy platform-tag diagnostic) are dropped individually; any remaining diagnostic still fails the install.
 
 **Global** constraint pins (every tool at `finalize_tool_install`):
 

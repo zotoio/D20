@@ -129,6 +129,19 @@ _PIP_CHECK_ALLOWLIST: tuple[str, ...] = (
 )
 
 
+def _pip_check_unallowlisted_lines(detail: str) -> list[str]:
+    """Return ``pip check`` diagnostic lines that are not covered by the allowlist."""
+    remaining: list[str] = []
+    for raw in detail.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if any(allowed in line for allowed in _PIP_CHECK_ALLOWLIST):
+            continue
+        remaining.append(line)
+    return remaining
+
+
 def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path | None = None) -> None:
     """Apply constraint pins, re-assert the CUDA torch stack, verify pins, and run ``pip check``."""
     apply_install_constraints(py, tool, root)
@@ -148,8 +161,9 @@ def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path 
     check = subprocess.run([str(py), "-m", "pip", "check"], capture_output=True, text=True, env=env)
     if check.returncode != 0:
         detail = (check.stdout or check.stderr or "pip check failed").strip()
-        if not any(allowed in detail for allowed in _PIP_CHECK_ALLOWLIST):
-            errors.append(f"pip check: {detail[:1200]}")
+        leftover = _pip_check_unallowlisted_lines(detail)
+        if leftover:
+            errors.append(f"pip check: {'; '.join(leftover)[:1200]}")
 
     if errors:
         raise ToolFinalizeError(f"{tool} finalize failed: " + "; ".join(errors))
