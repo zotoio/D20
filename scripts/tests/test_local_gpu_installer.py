@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -221,12 +222,25 @@ class GatedDiagnoseTests(unittest.TestCase):
 
 
 class PipNoIsolationContractTests(unittest.TestCase):
-    def test_trellis_extensions_use_no_build_isolation_for_nvidia(self) -> None:
-        src = (SKILL / "local_gpu/install/core.py").read_text(encoding="utf-8")
-        self.assertIn("def _pip_no_isolation", src)
-        self.assertIn("_pip_no_isolation(py, str(dest), root=root)", src)
-        self.assertIn('for dep_name in ("nvdiffrast", "nvdiffrec")', src)
-        self.assertNotIn('_pip_git(py, dep["repo"], dep["commit"])', src)
+    def test_trellis_extension_build_uses_no_build_isolation_and_build_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pins = json.loads((SKILL / "references/upstream-pins.json").read_text(encoding="utf-8"))
+            trellis_src = root / "src" / "trellis2"
+            (trellis_src / "o-voxel").mkdir(parents=True)
+            (trellis_src / "o-voxel" / "setup.py").write_text("from setuptools import setup\nsetup()\n")
+            py = _fake_python(root / "venv" / "bin" / "python", "3.11")
+            os.environ["OGS_LOCAL_GPU_ROOT"] = str(root)
+            with mock.patch.object(core, "_pip_no_isolation") as pni, mock.patch.object(
+                core, "checkout_repo", return_value="abc"
+            ), mock.patch.object(core, "_ensure_cuda_build_deps"), mock.patch.object(
+                core, "patch_extension_tree_for_torch"
+            ):
+                core._install_trellis_extensions(py, trellis_src, root, pins)
+            self.assertGreaterEqual(pni.call_count, 1)
+            for _args, kwargs in pni.call_args_list:
+                self.assertIn("env", kwargs)
+                self.assertIsInstance(kwargs["env"], dict)
 
 
 class VenvBinPathSymlinkTests(unittest.TestCase):
@@ -420,7 +434,9 @@ class KimodoCmakeTests(unittest.TestCase):
                 core, "_pip_no_isolation", side_effect=fake_pip_no_iso
             ), mock.patch.object(core, "_ensure_cmake_tools", return_value=native), mock.patch.object(
                 core, "snapshot_download", return_value=None
-            ):
+            ), mock.patch.object(core, "install_pytorch_stack"), mock.patch.object(
+                core, "install_pyproject_runtime_deps"
+            ), mock.patch.object(core, "finalize_tool_install"):
                 core.install_kimodo(py, dest, pins, py, root)
 
             self.assertTrue(no_iso_calls, "kimodo must install with --no-build-isolation")

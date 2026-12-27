@@ -68,7 +68,7 @@ Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable spl
 | Rigging | SkinTokens | `273b691d3598` |
 | Motion | Kimodo / Mesh2Motion CC0 | `e1c219c99b4b` / D20 bundled |
 | Voice | Qwen3-TTS | `022e286b98fb` |
-| SFX | Stable Audio 3 small-sfx (`torch==2.14.1+cu126`, overrides upstream `2.7.1`) | repo `4007b6f2987b`, weights `05ca3857881c` |
+| SFX | Stable Audio 3 small-sfx (`torch==2.7.1+cu126`, matches upstream) | repo `4007b6f2987b`, weights `05ca3857881c` |
 | Music | ACE-Step 1.5 | D20 bundled `2e59c9d0` |
 
 ## Evolution

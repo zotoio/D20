@@ -9,7 +9,7 @@ from typing import Any
 from .hf_auth import augment_hf_env
 
 # Pin hub client; modern releases expose the `hf` console script (not huggingface-cli).
-HF_HUB_PIN = "huggingface_hub==0.36.2"
+HF_HUB_PIN = "huggingface_hub==2.8.0"
 
 
 def bootstrap_hf_venv(venv_python: Path, hub_pin: str | None = None) -> None:

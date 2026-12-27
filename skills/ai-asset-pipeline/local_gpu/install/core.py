@@ -25,6 +25,7 @@ from .hf import (
 )
 from .constraints import merged_pins
 from .cuda_toolchain import augment_cuda_build_env
+from .extension_build import patch_extension_tree_for_torch
 from .editable_deps import (
     filter_dependency_specs,
     read_pyproject_dependencies,
@@ -109,27 +110,38 @@ def _expected_pinned_versions(tool: str, pins: dict[str, Any]) -> dict[str, str]
     return expected
 
 
-def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path | None = None) -> list[str]:
+class ToolFinalizeError(RuntimeError):
+    """Raised when security pins or ``pip check`` show a broken tool venv."""
+
+
+# Substrings allowed in ``pip check`` output without failing the install (document each).
+_PIP_CHECK_ALLOWLIST: tuple[str, ...] = ()
+
+
+def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path | None = None) -> None:
     """Apply constraint pins, re-assert the CUDA torch stack, verify pins, and run ``pip check``."""
-    warnings: list[str] = []
     apply_install_constraints(py, tool, root)
     stack = pytorch_stack(pins, tool)
     if stack.get("torch"):
         install_pytorch_stack(py, stack, root=root)
 
+    errors: list[str] = []
     for pkg, want in sorted(_expected_pinned_versions(tool, pins).items()):
         got = _pip_show_version(py, pkg, root)
         if got is None:
-            warnings.append(f"finalize {tool}: expected {pkg}=={want} but package is not installed")
+            errors.append(f"expected {pkg}=={want} but package is not installed")
         elif got != want:
-            warnings.append(f"finalize {tool}: {pkg} wanted {want}, found {got}")
+            errors.append(f"{pkg} wanted {want}, found {got}")
 
     env = install_env(py, root)
     check = subprocess.run([str(py), "-m", "pip", "check"], capture_output=True, text=True, env=env)
     if check.returncode != 0:
         detail = (check.stdout or check.stderr or "pip check failed").strip()
-        warnings.append(f"finalize {tool}: pip check reported issues: {detail[:800]}")
-    return warnings
+        if not any(allowed in detail for allowed in _PIP_CHECK_ALLOWLIST):
+            errors.append(f"pip check: {detail[:1200]}")
+
+    if errors:
+        raise ToolFinalizeError(f"{tool} finalize failed: " + "; ".join(errors))
 
 
 def install_flash_attn_for_tool(
@@ -451,8 +463,14 @@ def _install_comfy_assets(py: Path, pins: dict[str, Any], pack: str) -> None:
     rev = spec["revision"]
     for asset in spec.get("assets") or []:
         dest_dir = comfy_models_dir(asset["comfy_folder"])
-        returned = download_file(py, repo, asset["hf_path"], dest_dir, revision=rev)
         target = dest_dir / asset["local_name"]
+        if target.is_file() and target.stat().st_size > 0:
+            continue
+        nested = dest_dir / asset["hf_path"]
+        if nested.is_file() and nested.stat().st_size > 0:
+            _link_or_copy(nested, target)
+            continue
+        returned = download_file(py, repo, asset["hf_path"], dest_dir, revision=rev)
         install_hub_file(returned, target)
 
 
@@ -463,7 +481,7 @@ def install_comfyui(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> 
     if stack.get("torch"):
         install_pytorch_stack(py, stack, root=root)
     _pip(py, "-r", str(dest / "requirements.txt"), root=root)
-    warnings.extend(finalize_tool_install(py, "comfyui", pins, root=root))
+    finalize_tool_install(py, "comfyui", pins, root=root)
     for pack in ("z_image_turbo", "flux2_klein"):
         _install_comfy_assets(hf_py, pins, pack)
     for folder in ("input", "output"):
@@ -533,8 +551,15 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
     ext_root = extensions_dir()
     ext_root.mkdir(parents=True, exist_ok=True)
     _ensure_cuda_build_deps(py, root)
-    build_env = augment_cuda_build_env(install_env(py, root), pytorch_stack(pins, "trellis2"))
+    stack = pytorch_stack(pins, "trellis2")
+    torch_pin = str(stack.get("torch") or "")
+    build_env = augment_cuda_build_env(install_env(py, root), stack)
     specs = pins.get("trellis_extensions") or {}
+
+    def _build_extension_tree(dest: Path) -> None:
+        patch_extension_tree_for_torch(dest, torch_pin)
+        _pip_no_isolation(py, str(dest), root=root, env=build_env)
+
     for name, meta in specs.items():
         if meta.get("from_trellis_subdir"):
             src = trellis_src / meta["from_trellis_subdir"]
@@ -546,11 +571,11 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
                     # Only replace our managed extension copy under extensions/, never user src/.
                     shutil.rmtree(dest)
                 shutil.copytree(src, dest)
-            _pip_no_isolation(py, str(dest), root=root, env=build_env)
+            _build_extension_tree(dest)
             continue
         dest = ext_root / name
         checkout_repo(meta["url"], dest, meta["commit"], recursive=True)
-        _pip_no_isolation(py, str(dest), root=root, env=build_env)
+        _build_extension_tree(dest)
 
     # Match TRELLIS.2 setup.sh: clone into extensions/ and pip install --no-build-isolation.
     for dep_name in ("nvdiffrast", "nvdiffrec"):
@@ -559,7 +584,7 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
             continue
         dest = ext_root / dep_name
         checkout_repo(dep["repo"], dest, dep["commit"], recursive=False)
-        _pip_no_isolation(py, str(dest), root=root, env=build_env)
+        _build_extension_tree(dest)
 
 
 def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
@@ -571,7 +596,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
             _pip(py, "-r", str(dest / "requirements.txt"))
         ensure_trellis2_package(py, dest, root)
         warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
-        warnings.extend(finalize_tool_install(py, "trellis2", pins, root=root))
+        finalize_tool_install(py, "trellis2", pins, root=root)
         warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
 
@@ -596,7 +621,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         root=root,
     )
     _pip_git(py, "https://github.com/EasternJournalist/utils3d.git", UTILS3D_COMMIT, root=root)
-    pillow_pin = merged_pins("trellis2").get("pillow", "11.3.0")
+    pillow_pin = merged_pins("trellis2").get("pillow", "13.0.0")
     try:
         _pip(py, "pillow-simd", root=root)
     except subprocess.CalledProcessError:
@@ -609,7 +634,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     ensure_trellis2_package(py, dest, root)
 
     warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
-    warnings.extend(finalize_tool_install(py, "trellis2", pins, root=root))
+    finalize_tool_install(py, "trellis2", pins, root=root)
 
     spec = (pins.get("models") or {}).get("trellis2") or {}
     local = expected_model_dir(pins, "trellis2")
@@ -638,7 +663,13 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
     _ensure_cuda_build_deps(py, root)
     _pip(py, "-r", str(dest / "requirements.txt"), root=root)
     warnings.extend(install_flash_attn_for_tool(py, pins, "skintokens", root))
-    warnings.extend(finalize_tool_install(py, "skintokens", pins, root=root))
+    finalize_tool_install(py, "skintokens", pins, root=root)
+    bpy_ok, bpy_err = _import_smoke(py, "import bpy")
+    if not bpy_ok:
+        warnings.append(
+            "bpy is not supported on this platform or failed to import; "
+            f"SkinTokens may still run for non-Blender paths ({bpy_err[:240]})"
+        )
     _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root))
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
@@ -675,7 +706,7 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
     # --no-build-isolation: keep site-packages visible; PATH still prefers the native cmake ELF.
     _pip_no_isolation(py, "-e", str(dest), "--no-deps", root=root, env=env)
     install_pyproject_runtime_deps(py, dest, root)
-    warnings.extend(finalize_tool_install(py, "kimodo", pins, root=root))
+    finalize_tool_install(py, "kimodo", pins, root=root)
     km = (pins.get("models") or {}).get("kimodo") or {}
     try:
         snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])
@@ -692,7 +723,10 @@ def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -
     install_pytorch_stack(py, pytorch_stack(pins, "qwen3_tts"), root=root)
     _pip(py, "-e", str(dest), "--no-deps", root=root)
     install_pyproject_runtime_deps(py, dest, root)
-    warnings.extend(finalize_tool_install(py, "qwen3_tts", pins, root=root))
+    finalize_tool_install(py, "qwen3_tts", pins, root=root)
+    ok, err = _import_smoke(py, "import qwen_tts; print('qwen_tts ok')")
+    if not ok:
+        raise ToolFinalizeError(f"qwen3_tts import smoke failed: {err}")
     m = (pins.get("models") or {}).get("qwen3_tts") or {}
     try:
         snapshot_download(hf_py, m["hf_repo"], expected_model_dir(pins, "qwen3_tts"), revision=m["revision"])
@@ -710,7 +744,7 @@ def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path
     install_pytorch_stack(py, pytorch_stack(pins, "stable_audio_3"), root=root)
     _pip(py, "-e", str(dest), "--no-deps", root=root)
     install_pyproject_runtime_deps(py, dest, root)
-    warnings.extend(finalize_tool_install(py, "stable_audio_3", pins, root=root))
+    finalize_tool_install(py, "stable_audio_3", pins, root=root)
     m = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
     try:
         snapshot_download(hf_py, m["hf_repo"], model_tree(*m["local_subdir"].split("/")), revision=m["revision"])
@@ -748,7 +782,7 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
     elif tool == "hunyuan3d_21":
         install_pytorch_stack(py, pytorch_stack(pins, "hunyuan3d_21"), root=root)
         _pip(py, "-r", str(dest / "requirements.txt"), root=root)
-        warnings.extend(finalize_tool_install(py, "hunyuan3d_21", pins, root=root))
+        finalize_tool_install(py, "hunyuan3d_21", pins, root=root)
         m = (pins.get("models") or {}).get("hunyuan3d_21") or {}
         if m.get("hf_repo") and m.get("revision") != "main":
             snapshot_download(

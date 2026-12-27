@@ -32,31 +32,45 @@ python3 skills/ai-asset-pipeline/scripts/verify_local_gpu_pin_resolve.py
 
 Counts report **`distinct_vulnerabilities`** (CVE/GHSA/PYSEC alias merge) and **`osv_vuln_records`** (raw OSV objects). The JSON report includes **`pip_resolve_coverage`** when pip dry-run fails for a tool (incomplete transitive scan — not a silent fallback).
 
-Global constraint pins (applied to every tool via `finalize_tool_install`):
+**Global** constraint pins (every tool at `finalize_tool_install`):
 
 | Package | Pin | Notes |
 | --- | --- | --- |
-| `filelock` | **4.7.0** | Python ≥3.11; replaces OSV-heavy 3.20.3 (avoid downgrading zoto venvs already on newer clean builds) |
-| `urllib3` | **2.8.1** | Replaces 2.6.3 (multiple OSV hits on 2.6.3) |
-| `huggingface-hub` | **2.8.0** | gradio 6.33.1 requires ≥1.16,&lt;3.0 |
-| `transformers` | **5.27.1** | Overrides Kimodo/Qwen/Stable upstream transformers pins |
+| `filelock` | **4.7.0** | OSV-clean vs 3.20.x; Python ≥3.11 |
+| `urllib3` | **2.8.1** | OSV-clean vs 2.6.3 |
+| `huggingface-hub` | **2.8.0** | gradio 6.33.x needs ≥1.16,&lt;3.0 |
+| `setuptools` | **82.0.1** | Newer than 79.x on zoto; OSV may still report ~3 setuptools advisories (namespace noise) |
+| `pillow` | **13.0.0** | Latest on PyPI; one moderate OSV (GHSA-rr9w-vmjp-9cg9 ImageMath) until a fixed wheel ships |
 
-Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip resolve. Set `OGS_VERIFY_OSV_SCAN=1` or `OGS_VERIFY_PIN_RESOLVE=1` locally for live integration checks.
+**Per-tool** overrides (see `local-gpu-install-constraints.json`) — **never** put `transformers`, `gradio`, or `opencv-python-headless` in `global_pins`:
 
-## zoto test findings (PR #10, RTX 4090, system CUDA 12.4)
+| Tool | Key pins | Why |
+| --- | --- | --- |
+| trellis2 | `transformers==5.27.1`, `opencv-python-headless==4.10.0.84` | TRELLIS stack |
+| skintokens | `numpy==1.26.4`, `opencv-python-headless==4.10.0.84` | **4.12.x opencv requires numpy 2+**; bpy needs numpy 1.x |
+| kimodo | `transformers==5.1.0`, `huggingface-hub==1.9.2` | transformers 5.1 needs **hf-hub &lt;2** |
+| qwen3_tts | `transformers==4.57.3`, `huggingface-hub==0.36.2` | **qwen-tts 0.1.1** breaks on transformers 5.x; hf-hub **&lt;1** |
+| stable_audio_3 | `torch==2.7.1`, `torchaudio==2.7.1` | Upstream pyproject (cu126 wheels); OSV trade-off vs forced 2.14.1 |
+| comfyui | `transformers==5.27.1` | Comfy stack |
 
-| Issue | Decision |
+`finalize_tool_install` **raises `ToolFinalizeError`** on pin mismatch or `pip check` failure (install exits non-zero). Only substrings in `_PIP_CHECK_ALLOWLIST` inside `core.py` are exempt (empty until a harmless case is documented).
+
+Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip resolve. Set `OGS_VERIFY_OSV_SCAN=1` or `OGS_VERIFY_PIN_RESOLVE=1` locally.
+
+## zoto retest @ 9b01820 → fixes in this branch
+
+| Issue | Fix |
 | --- | --- |
-| TRELLIS.2 / Kimodo on Python 3.10 | **`runtime_python` → 3.11** (`transformers==5.27.1`, `python-multipart==0.0.37` require 3.11+) |
-| CUDA extensions + gcc 15.2 | Auto-select **`gcc-13` / `g++-13`** when default gcc &gt; 13 (CUDA 12.4 host); set **`CXXFLAGS=-std=c++20`** for torch ≥ 2.14 (extensions default to C++17) |
-| `pillow-simd` build failure | Fallback **`pillow==11.3.0`** (constraint pin) |
-| flash-attn 2.8.3.post2 + torch 2.14 | **No Dao wheel** — skip GitHub wheel attempts; **SDPA** fallback immediately |
-| `huggingface-hub==0.36.2` vs gradio 6.33.1 | **`huggingface-hub==2.8.0`** (gradio requires ≥1.16,&lt;3.0; transformers 5.27.1 OK on zoto) |
-| SkinTokens gradio → numpy 2.x vs bpy | Per-tool **`numpy==1.26.4`** via `finalize_tool_install` |
-| Global `filelock` / `urllib3` pins | **4.7.0** / **2.8.1** — do not reintroduce 3.20.3 / 2.6.3 via `global_pins` |
-| Kimodo / Qwen / Stable `--no-deps` | Install **pyproject runtime deps** (excluding torch/transformers/hub), then **finalize** constraints + torch stack |
-| `torchaudio==2.14.1` | **Does not exist** on cu126; pin **`torchaudio==2.11.0`** (newest CUDA build on index) |
-| Qwen upstream `transformers==4.57.3` | Override to **`5.27.1`** after zoto import/GPU smoke with constraints (same as Kimodo 5.1.0 override) |
+| CuMesh **C++17 in setup.py** vs torch 2.14 | **`patch_extension_tree_for_torch`** before every TRELLIS CUDA extension build (CuMesh, FlexGEMM, o_voxel, nvdiffrast, nvdiffrec) |
+| SkinTokens finalize: opencv 4.12 + numpy 1.26 | **opencv 4.10.0.84** per-tool; removed global opencv |
+| Qwen import with transformers 5.27.1 | **`transformers==4.57.3`** + import smoke test |
+| Kimodo | **`transformers==5.1.0`** per upstream |
+| Stable Audio torch 2.14 vs 2.7.1 | **Stack + finalize 2.7.1 / 2.7.1** on cu126 |
+| Broken venv still `ok` | **Finalize raises**; `setup_local_gpu.py` marks tool failed |
+| pillow 11.3.0 (many OSV) / scattered 13.0.0 | Global **`pillow==13.0.0`** (unavoidable GHSA-rr9w until Pillow releases a fix) |
+| setuptools 78–79 OSV | Pin **`setuptools==82.0.1`** at finalize |
+| ComfyUI re-downloaded ~27GB | Skip HF fetch when **target or nested `hf_path` already exists**; hardlink reuse |
+| bpy unsupported on zoto | **Warning only** after install (non-fatal) |
 
 ## CUDA / driver (zoto RTX 4090, Linux)
 
@@ -93,6 +107,12 @@ $ROOT/venvs/stable_audio_3/bin/python -c "import torch; print('sa3', torch.__ver
 $ROOT/venvs/comfyui/bin/python -c "import torch; print('comfy', torch.__version__, torch.cuda.is_available())"
 ```
 
+**Stable Audio SFX generation** — use `ogs_tool.py` (correct venv/`cwd`), not a bare upstream script:
+
+```bash
+python3 skills/ai-asset-pipeline/scripts/ogs_tool.py stable_audio_3 sfx --prompt "whoosh" --out /tmp/out.wav
+```
+
 TRELLIS.2 may use **SDPA** instead of `flash_attn` on torch 2.14+ — that is expected.
 
 **DINOv3 config (gated weights optional):**
@@ -105,7 +125,11 @@ $ROOT/venvs/trellis2/bin/python -c "from transformers import AutoConfig; AutoCon
 
 | Tool / slice | Notes |
 | --- | --- |
-| **ComfyUI** (~39 distinct in planned scan) | Dominated by upstream `requirements.txt` transitives; effective torch **2.16.0** is OSV-clean. Further bumps need per-package QA — use `--scan-venvs` on zoto for the live list. |
+| **ComfyUI** | Upstream `requirements.txt` transitives; torch **2.16.0** OSV-clean. Re-scan with `--scan-venvs` after install. |
+| **pillow 13.0.0** (all tools) | GHSA-rr9w-vmjp-9cg9 — no newer wheel on PyPI yet; moderate, ImageMath-only. |
+| **setuptools** (~3 OSV across tools) | Pinned to **82.0.1**; PyPI/OSV may still list legacy setuptools CVEs against the package namespace — watch for upstream clears. |
+| **transformers 4.57.3 / 5.1.0** (Qwen/Kimodo) | Upstream-required; accept OSV slice or bump only after import/motion QA. |
+| **torch 2.7.1** (Stable Audio) | Upstream-required on cu126; ~11 OSV hits sampled vs cleaner 2.14.1 — documented trade-off. |
 | **ACE-Step 1.5 bundled** (~25 distinct) | Separate venv on zoto; Linux upstream pins include older torch; D20 `ace_step_python_stack` + constraints align installer intent — full runtime scan is manual until ACE is a first-class `install_tool`. |
 | **Hunyuan3D 2.1** | Opt-in only (`OGS_ALLOW_HUNYUAN3D=1`); legacy upstream pins. |
 
