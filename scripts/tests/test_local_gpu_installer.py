@@ -484,11 +484,39 @@ class CheckoutManagedPatchTests(unittest.TestCase):
             commit = self._init_repo(dest)
             (dest / "build").mkdir()
             (dest / "build" / "lib.linux-x86_64-3.11").mkdir()
-            (dest / "nvdiffrast.egg-info").mkdir()
+            (dest / "build" / "lib.linux-x86_64-3.11" / "x.so").write_text("x", encoding="utf-8")
+            egg = dest / "nvdiffrast.egg-info"
+            egg.mkdir()
+            (egg / "PKG-INFO").write_text("n", encoding="utf-8")
+            porcelain = subprocess.check_output(
+                ["git", "-C", str(dest), "status", "--porcelain"], text=True
+            )
+            self.assertIn("build/", porcelain)
+            self.assertTrue(core._is_benign_build_artifact("build/"))
+            self.assertTrue(core._is_benign_build_artifact("nvdiffrast.egg-info/"))
             head = core.checkout_repo(
                 "https://example.invalid/repo.git",
                 dest,
                 commit,
+            )
+            self.assertEqual(head, commit)
+
+    def test_rerun_allows_stale_qwen_modeling_patch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "qwen3_tts"
+            commit = self._init_repo(dest)
+            rel = Path("qwen_tts/core/models/modeling_qwen3_tts.py")
+            (dest / rel).parent.mkdir(parents=True)
+            (dest / rel).write_text('self.rope_type = "default"\n', encoding="utf-8")
+            subprocess.run(["git", "-C", str(dest), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(dest), "commit", "-q", "-m", "add modeling"], check=True)
+            commit = subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
+            (dest / rel).write_text('self.rope_type = "linear"\n', encoding="utf-8")
+            head = core.checkout_repo(
+                "https://example.invalid/repo.git",
+                dest,
+                commit,
+                allowed_dirty_paths=(str(rel),),
             )
             self.assertEqual(head, commit)
 

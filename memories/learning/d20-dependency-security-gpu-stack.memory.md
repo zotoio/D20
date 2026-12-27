@@ -19,10 +19,10 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 ## Fix-forward GPU stack (post PR #10)
 
 - **ComfyUI** stays on **torch 2.16.0** (OSV-clean on zoto). Other local-GPU tools use **torch 2.14.1+cu126** and **transformers 5.27.1** with checkout patches in `local_gpu/install/upstream_compat.py`.
-- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); relax upstream pyproject; patch `pad_token_id`; runtime restores transformers 4.x **default** RoPE init (not `linear`+`factor`).
-- **SkinTokens:** allow harmless `pip check` bpy platform tag; install **scipy**; map diffusers **LayerNorm** → **FP32LayerNorm** for 0.43+.
-- **TRELLIS.2:** DINOv3 shims; HF snapshot routing on **PretrainedConfig** + **Auto*** `from_pretrained`; **ATTN_BACKEND=sdpa** + **SPARSE_ATTN_BACKEND=xformers** when flash-attn absent; benign `build/`/`*.egg-info` untracked files must not block extension reruns.
-- **SkinTokens:** rig path requires **flash-attn** (pin 2.7.4.post1 + fallback); not SDPA.
+- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); default RoPE runtime shim; migrate stale `rope_type=linear`; skip Mimi `upsample=None`; HF routing via **get_config_dict** (never wrap Auto* — `_from_auto` clash).
+- **SkinTokens:** bpy allowlist + scipy; LayerNorm→FP32LayerNorm; **do not** install flash-attn 2.7.4.post1 (GHSA-7g5w-pq96-8c5w) — SDPA `flash_attn_func` shim.
+- **TRELLIS.2:** DINOv3 shims; dense+sparse **sdpa** when flash-attn missing (xformers 0.0.36 fmha broken without real mslk); install-patch sparse attention.
+- **Installer reruns:** treat git `?? build/` (trailing slash) and `*.egg-info/` as benign; keep prior managed patch paths (incl. `modeling_qwen3_tts.py`) so stale edits migrate.
 - **OSV scanner:** theoretical `installed` summary skips bundled **ace_step** unless `venvs/ace_step` exists; `--scan-venvs` remains authoritative on zoto.
 - **Stable Audio 3:** rewrite gated conditioner repo ids to local `small-sfx` paths when loading offline snapshots.
 - **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass).

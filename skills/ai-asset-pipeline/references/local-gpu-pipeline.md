@@ -49,11 +49,12 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | Rigging `No module named 'scipy'` | optional dep not in upstream requirements | Installer adds scipy; re-run `--install skintokens` |
 | Qwen3 `pad_token_id` on talker config | JSON null + transformers 5.x | `patch_qwen3_tts_repo` sets defaults from `codec_pad_id` |
 | Qwen3 finalize `accelerate==1.12.0` vs pin 1.15.0 | CVE fix forward | `patch_qwen3_tts_repo` relaxes pyproject; constraints pin 1.15.0 |
-| Qwen3 `KeyError: 'default'` / `'factor'` in RoPE | transformers 5.x dropped `default` init | `prepare_qwen3_runtime()` registers original default RoPE compute |
-| TRELLIS.2 dense `flash_attn` import | dense defaults to flash; sparse uses xformers | `prepare_trellis2_runtime()` sets `ATTN_BACKEND=sdpa` and `SPARSE_ATTN_BACKEND=xformers` independently |
-| TRELLIS.2 `401` on RMBG-2.0 | `AutoModelForImageSegmentation` loads via `AutoConfig` first | `apply_transformers_hf_local_snapshots()` patches Config + Auto* `from_pretrained` |
-| SkinTokens rig needs flash-attn | `skin_vae_model.py` imports `flash_attn_func` | Installer requires flash-attn (2.7.4.post1, then 2.8.3.post2 fallback); not SDPA |
-| Installer refuses dirty `nvdiffrast` | untracked `build/` / `*.egg-info` after CUDA build | Benign build artifacts do not block reruns |
+| Qwen3 RoPE `default` / `factor` | transformers 5.x dropped default RoPE | Runtime registers 4.x default compute; migrate stale `linear` edit back to `default` |
+| Qwen3 `AutoConfig` `_from_auto` | wrapping Auto* double-bound kwargs | Hub routing via `get_config_dict` + `PreTrainedModel` only |
+| Qwen3 `upsample` read-only | MimiModel property on transformers 5.27 | Installer removes encoder `self.upsample = None` assignments |
+| TRELLIS dense/sparse flash_attn | no torch 2.14 wheels; xformers.fmha broken (mslk stub) | `ATTN_BACKEND=sdpa` + `SPARSE_ATTN_BACKEND=sdpa` with install-patched sparse SDPA |
+| SkinTokens `flash_attn_func` | 2.7.4.post1 vulnerable; no 2.14 wheel | `flash_attn_policy=skip`; patch uses PyTorch SDPA |
+| Installer dirty `build/` / egg-info | trailing slash after rstrip broke allowlist | Treat `build` and `build/` as benign; managed paths include prior installer edits |
 | SkinTokens `LayerNorm` import | removed in diffusers 0.43 | `patch_skintokens_repo` maps `LayerNorm` → `FP32LayerNorm` |
 | Stable Audio 401 on T5Gemma conditioner | `model_config.json` uses hub repo id | Local snapshot path rewrite in `stable_audio_util` |
 | Kimodo 403 Meta-Llama | gated LLM2Vec encoder | Accept Llama license on HF or `TEXT_ENCODER_MODE=api`; `ogs_tool kimodo motion` preflight explains |

@@ -44,3 +44,10 @@ def apply_qwen3_transformers_rope_shim() -> bool:
 def prepare_qwen3_runtime() -> None:
     """Call before importing Qwen3 model classes or ``Qwen3TTSModel.from_pretrained``."""
     apply_qwen3_transformers_rope_shim()
+    # Safe hub→local routing (get_config_dict + PreTrainedModel only; no Auto* wrap).
+    try:
+        from .trellis2_runtime import apply_transformers_hf_local_snapshots
+
+        apply_transformers_hf_local_snapshots()
+    except ImportError:
+        pass

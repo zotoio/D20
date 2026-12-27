@@ -31,6 +31,7 @@ from .upstream_compat import (
     patch_qwen3_tts_repo,
     patch_skintokens_repo,
     patch_stable_audio3_repo,
+    patch_trellis2_repo,
 )
 from .editable_deps import (
     filter_dependency_specs,
@@ -154,7 +155,7 @@ def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path 
 
 
 def _ensure_trellis2_sparse_attention_backend(py: Path, root: Path) -> list[str]:
-    """TRELLIS.2 sparse attention requires flash-attn or xformers (dense SDPA is not enough)."""
+    """Prefer flash-attn; otherwise rely on install-patched sparse SDPA (avoid broken xformers.fmha)."""
     warnings: list[str] = []
     env = install_env(py, root)
     try:
@@ -162,15 +163,10 @@ def _ensure_trellis2_sparse_attention_backend(py: Path, root: Path) -> list[str]
         return warnings
     except subprocess.CalledProcessError:
         pass
-    try:
-        _pip(py, "xformers>=0.0.32.post2", root=root)
-        warnings.append(
-            "flash-attn not installed; added xformers for TRELLIS.2 (runtime sets SPARSE_ATTN_BACKEND=xformers)"
-        )
-    except subprocess.CalledProcessError as err:
-        warnings.append(
-            f"xformers install failed ({err}); build flash-attn or set SPARSE_ATTN_BACKEND before inference"
-        )
+    warnings.append(
+        "flash-attn not installed; TRELLIS.2 uses ATTN_BACKEND=sdpa and SPARSE_ATTN_BACKEND=sdpa "
+        "(native PyTorch; skips xformers.fmha which needs a real mslk build)"
+    )
     return warnings
 
 
@@ -486,11 +482,18 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
         "pyproject.toml",
         "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py",
         "qwen_tts/core/models/configuration_qwen3_tts.py",
+        "qwen_tts/core/models/modeling_qwen3_tts.py",
     ),
     "stable_audio_3": ("pyproject.toml",),
     "skintokens": (
         "src/model/skin_vae/transformers/tripo2_transformer.py",
         "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py",
+        "src/model/skin_vae_model.py",
+    ),
+    "trellis2": (
+        "trellis2/modules/sparse/config.py",
+        "trellis2/modules/sparse/attention/full_attn.py",
+        "trellis2/modules/sparse/attention/windowed_attn.py",
     ),
 }
 
@@ -501,9 +504,10 @@ def _is_benign_build_artifact(relpath: str) -> bool:
     if not rel:
         return False
     name = Path(rel).name
-    if rel.startswith("build/") or rel.startswith("dist/"):
+    # git status prints ``build/``; rstrip turns that into ``build`` (must match both).
+    if rel == "build" or rel.startswith("build/") or rel == "dist" or rel.startswith("dist/"):
         return True
-    if name.endswith(".egg-info") or ".egg-info/" in rel:
+    if name.endswith(".egg-info") or ".egg-info/" in rel or rel.endswith(".egg-info"):
         return True
     return False
 
@@ -750,6 +754,7 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
 
 def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
+    patch_trellis2_repo(dest)
     skip = os.environ.get("OGS_INSTALL_SKIP_CUDA_BUILD") == "1"
     warnings.extend(_system_packages_report())
     if skip:

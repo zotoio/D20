@@ -86,9 +86,10 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | Broken venv reported `ok` | Finalize raises; `setup_local_gpu.py` marks tool failed |
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
 | bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
-| TRELLIS.2 dense/sparse attention | Runtime sets **ATTN_BACKEND=sdpa** and **SPARSE_ATTN_BACKEND=xformers** independently when flash-attn is absent |
-| SkinTokens flash-attn | **Required** for `skin_vae_model.py`; pin 2.7.4.post1 with wheel fallback |
-| CUDA extension reruns | Untracked `build/` / `*.egg-info` under `extensions/` do not count as a dirty checkout |
+| TRELLIS.2 dense/sparse attention | **sdpa/sdpa** when flash-attn absent; sparse SDPA install patch (avoid xformers.fmha + empty mslk) |
+| SkinTokens flash-attn | **skip** vulnerable 2.7.4.post1; SDPA `flash_attn_func` shim in `skin_vae_model.py` |
+| HF local routing | `PretrainedConfig.get_config_dict` + `PreTrainedModel.from_pretrained` only (no Auto* wrap) |
+| CUDA extension reruns | Untracked `build`/`build/` + `*.egg-info` allowed; managed compat paths include Qwen modeling + TRELLIS sparse |
 | TRELLIS.2 RMBG / gated Hub loads | `AutoConfig` + `AutoModel*` `from_pretrained` route to `models/hf_hub/*` snapshots |
 | Qwen3 RoPE `default` / accelerate metadata | Install patches + `prepare_qwen3_runtime()`; **accelerate 1.15.0** |
 | SkinTokens diffusers `LayerNorm` | `patch_skintokens_repo` uses `FP32LayerNorm` alias |

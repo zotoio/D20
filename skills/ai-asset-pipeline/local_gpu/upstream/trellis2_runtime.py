@@ -38,7 +38,6 @@ def hf_hub_local_snapshot(repo_id: str) -> Path | None:
         model_tree("hf_hub", safe),
         hf_home() / "hub" / f"models--{safe}",
     ]
-    # Legacy hub layout (snapshot_download local_dir)
     for cand in candidates:
         if (cand / "config.json").is_file():
             return cand
@@ -61,63 +60,53 @@ def resolve_hf_hub_id(pretrained_model_name_or_path: Any) -> Any:
     return pretrained_model_name_or_path
 
 
-def _patch_class_from_pretrained(cls: type, *, marker: str) -> bool:
-    if getattr(cls, marker, False):
-        return False
-    original = cls.from_pretrained.__func__  # type: ignore[attr-defined]
-
-    @classmethod  # type: ignore[misc]
-    @wraps(original)
-    def from_pretrained(klass: type, pretrained_model_name_or_path: Any, *args: Any, **kwargs: Any) -> Any:
-        pretrained_model_name_or_path = resolve_hf_hub_id(pretrained_model_name_or_path)
-        return original(klass, pretrained_model_name_or_path, *args, **kwargs)
-
-    cls.from_pretrained = from_pretrained  # type: ignore[method-assign]
-    setattr(cls, marker, True)
-    return True
-
-
-def _patch_transformers_auto_modules() -> None:
-    """AutoModel* and AutoConfig load configs before weights; patch every Auto* ``from_pretrained``."""
-    try:
-        import transformers.models.auto as auto_pkg
-    except ImportError:
-        return
-    marker_attr = "_ogs_hf_local_from_pretrained"
-    for mod_name in ("configuration_auto", "modeling_auto", "tokenization_auto", "processing_auto"):
-        mod = getattr(auto_pkg, mod_name, None)
-        if mod is None:
-            continue
-        for name in dir(mod):
-            if not name.startswith("Auto"):
-                continue
-            obj = getattr(mod, name, None)
-            if not isinstance(obj, type) or not hasattr(obj, "from_pretrained"):
-                continue
-            _patch_class_from_pretrained(obj, marker=marker_attr)
-
-
 def apply_transformers_hf_local_snapshots() -> bool:
-    """Route known gated Hub repo ids to on-disk snapshots (config + weight load paths)."""
+    """
+    Route gated Hub repo ids to on-disk snapshots.
+
+    Patch ``PretrainedConfig.get_config_dict`` (AutoConfig load path) and
+    ``PreTrainedModel.from_pretrained`` (weight load). Do **not** wrap Auto*
+    ``from_pretrained`` — transformers 5.27 passes ``_from_auto`` in ways that
+    double-bind when those entry points are rewrapped.
+    """
     patched = False
     try:
         from transformers.configuration_utils import PretrainedConfig
     except ImportError:
-        PretrainedConfig = None  # type: ignore[misc, assignment]
-    if PretrainedConfig is not None and _patch_class_from_pretrained(
-        PretrainedConfig, marker="_ogs_hf_local_snapshots"
-    ):
+        return False
+
+    if not getattr(PretrainedConfig, "_ogs_hf_local_get_config_dict", False):
+        original_gcd = PretrainedConfig.get_config_dict.__func__  # type: ignore[attr-defined]
+
+        @classmethod  # type: ignore[misc]
+        @wraps(original_gcd)
+        def get_config_dict(cls: type, pretrained_model_name_or_path: Any, **kwargs: Any) -> Any:
+            pretrained_model_name_or_path = resolve_hf_hub_id(pretrained_model_name_or_path)
+            return original_gcd(cls, pretrained_model_name_or_path, **kwargs)
+
+        PretrainedConfig.get_config_dict = get_config_dict  # type: ignore[method-assign]
+        PretrainedConfig._ogs_hf_local_get_config_dict = True
         patched = True
+
     try:
         import torch  # noqa: F401
         from transformers import PreTrainedModel
     except ImportError:
-        PreTrainedModel = None  # type: ignore[misc, assignment]
-    if PreTrainedModel is not None and _patch_class_from_pretrained(
-        PreTrainedModel, marker="_ogs_hf_local_snapshots"
-    ):
+        return patched
+
+    if not getattr(PreTrainedModel, "_ogs_hf_local_snapshots", False):
+        original = PreTrainedModel.from_pretrained.__func__  # type: ignore[attr-defined]
+
+        @classmethod  # type: ignore[misc]
+        @wraps(original)
+        def from_pretrained(cls: type, pretrained_model_name_or_path: Any, *args: Any, **kwargs: Any) -> Any:
+            pretrained_model_name_or_path = resolve_hf_hub_id(pretrained_model_name_or_path)
+            return original(cls, pretrained_model_name_or_path, *args, **kwargs)
+
+        PreTrainedModel.from_pretrained = from_pretrained  # type: ignore[method-assign]
+        PreTrainedModel._ogs_hf_local_snapshots = True
         patched = True
-        _patch_transformers_auto_modules()
+
     return patched
 
 
@@ -161,21 +150,22 @@ def _flash_attn_importable() -> bool:
         return False
 
 
-def _xformers_importable() -> bool:
+def _xformers_fmha_usable() -> bool:
+    """xformers 0.0.36 + empty ``mslk`` stub lacks ``xformers.ops.fmha`` needed by TRELLIS sparse."""
     try:
-        import xformers  # noqa: F401
+        import xformers.ops as xops
 
-        return True
+        return hasattr(xops, "fmha")
     except ImportError:
         return False
 
 
 def configure_trellis2_attention_backends() -> dict[str, str]:
     """
-    Set dense (``ATTN_BACKEND``) and sparse (``SPARSE_ATTN_BACKEND``) before trellis2 config modules import.
+    Set dense (``ATTN_BACKEND``) and sparse (``SPARSE_ATTN_BACKEND``) before trellis2 config imports.
 
-    Dense attention defaults to PyTorch SDPA when flash-attn is absent. Sparse attention uses xformers
-    without coupling the two backends via a single ``ATTN_BACKEND`` override.
+    Dense defaults to SDPA without flash-attn. Sparse defaults to native SDPA when flash-attn is
+    missing or xformers FMHA is broken — do not couple the two via a single ``ATTN_BACKEND``.
     """
     dense = os.environ.get("ATTN_BACKEND")
     sparse = os.environ.get("SPARSE_ATTN_BACKEND")
@@ -191,10 +181,10 @@ def configure_trellis2_attention_backends() -> dict[str, str]:
     if not sparse:
         if _flash_attn_importable():
             sparse_default = "flash_attn"
-        elif _xformers_importable():
+        elif _xformers_fmha_usable():
             sparse_default = "xformers"
         else:
-            sparse_default = "xformers"
+            sparse_default = os.environ.get("OGS_TRELLIS2_SPARSE_ATTN", "sdpa")
         os.environ.setdefault("SPARSE_ATTN_BACKEND", sparse_default)
         sparse = os.environ["SPARSE_ATTN_BACKEND"]
 
