@@ -26,6 +26,7 @@ from .hf import (
 from .constraints import merged_pins
 from .cuda_toolchain import augment_cuda_build_env
 from .extension_build import patch_extension_tree_for_torch
+from .upstream_compat import patch_kimodo_repo, patch_qwen3_tts_repo, patch_stable_audio3_repo
 from .editable_deps import (
     filter_dependency_specs,
     read_pyproject_dependencies,
@@ -689,6 +690,7 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
 
 def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
+    patch_kimodo_repo(dest)
     # Kimodo's pyproject omits torch (NVIDIA container base supplies it); install CUDA torch first.
     install_pytorch_stack(py, pytorch_stack(pins, "kimodo"), root=root)
     # Native cmake/data/bin on PATH (not venv/bin/cmake wrapper — broken under pip build isolation).
@@ -720,6 +722,7 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
 def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
     root = install_root()
+    patch_qwen3_tts_repo(dest)
     install_pytorch_stack(py, pytorch_stack(pins, "qwen3_tts"), root=root)
     _pip(py, "-e", str(dest), "--no-deps", root=root)
     install_pyproject_runtime_deps(py, dest, root)
@@ -741,6 +744,7 @@ def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path
     warnings: list[str] = []
     # Pin CUDA torch before editable install so PyPI does not pull a CPU wheel.
     root = install_root()
+    patch_stable_audio3_repo(dest)
     install_pytorch_stack(py, pytorch_stack(pins, "stable_audio_3"), root=root)
     _pip(py, "-e", str(dest), "--no-deps", root=root)
     install_pyproject_runtime_deps(py, dest, root)

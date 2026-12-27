@@ -6,7 +6,7 @@
     "filelock": "4.7.0",
     "huggingface-hub": "2.8.0",
     "python-multipart": "0.0.37",
-    "setuptools": "82.0.1",
+    "setuptools": "84.1.0",
     "pillow": "13.0.0"
   },
   "per_tool": {
@@ -24,16 +24,13 @@
       "gradio": "6.33.1"
     },
     "kimodo": {
-      "transformers": "5.1.0",
-      "huggingface-hub": "1.9.2"
+      "transformers": "5.27.1"
     },
     "qwen3_tts": {
-      "transformers": "4.57.3",
-      "huggingface-hub": "0.36.2"
+      "transformers": "5.27.1"
     },
     "stable_audio_3": {
-      "torch": "2.7.1",
-      "torchaudio": "2.7.1"
+      "transformers": "5.27.1"
     },
     "hunyuan3d_21": {
       "transformers": "5.27.1",

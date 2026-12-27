@@ -52,21 +52,24 @@
     "pytorch_index": "https://download.pytorch.org/whl/cu126",
     "torch": "2.14.1",
     "torchvision": "0.29.1",
-    "note": "Editable --no-deps; finalize pins transformers==5.1.0 per upstream pyproject (motion QA)."
+    "transformers": "5.27.1",
+    "note": "Editable --no-deps; D20 patches pyproject metadata and pins transformers==5.27.1 (OSV-clean)."
   },
   "qwen3_tts_python_stack": {
     "pytorch_index": "https://download.pytorch.org/whl/cu126",
     "torch": "2.14.1",
     "torchaudio": "2.11.0",
-    "note": "Editable --no-deps; finalize pins transformers==4.57.3 (qwen-tts 0.1.1 API). cu126 torchaudio max 2.11.0 for torch 2.14."
+    "transformers": "5.27.1",
+    "note": "Editable --no-deps; patch @check_model_inputs for transformers 5.x. cu126 torchaudio 2.11.0 for torch 2.14."
   },
   "stable_audio_3_python_stack": {
     "pytorch_index": "https://download.pytorch.org/whl/cu126",
-    "torch": "2.7.1",
-    "torchaudio": "2.7.1",
+    "torch": "2.14.1",
+    "torchaudio": "2.11.0",
+    "transformers": "5.27.1",
     "model_id": "stabilityai/stable-audio-3-small-sfx",
     "weights_revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
-    "note": "Upstream requires torch/torchaudio 2.7.1; cu126 wheels exist. OSV trade-off documented in local-gpu-security.md."
+    "note": "Upstream pyproject pins torch 2.7.1 (OSV); D20 patches metadata + stack torch 2.14.1+cu126."
   },
   "hunyuan3d_21_python_stack": {
     "pytorch_index": "https://download.pytorch.org/whl/cu126",
