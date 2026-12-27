@@ -22,7 +22,11 @@ from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noq
 from local_gpu.upstream.kimodo_runtime import kimodo_preflight_errors  # noqa: E402
 from local_gpu.upstream.stable_audio_util import rewrite_stable_audio_config_for_local  # noqa: E402
 from local_gpu.install.upstream_compat import (  # noqa: E402
+    _LEGACY_FLASH_ATTN_INTERFACE_SHIM,
+    _LEGACY_FLASH_ATTN_PKG_INIT,
+    _LEGACY_FLASH_ATTN_PKG_INTERFACE,
     is_d20_flash_attn_sdpa_shim,
+    iter_d20_flash_attn_shim_files,
     patch_qwen3_tts_repo,
     patch_skintokens_repo,
     patch_trellis2_repo,
@@ -36,6 +40,8 @@ from local_gpu.upstream.qwen3_runtime import (  # noqa: E402
     apply_qwen3_transformers_rope_shim,
     qwen3_tf4_mimi_encoder_key_mapping,
     register_qwen3_mimi_encoder_weight_mapping,
+    reinit_qwen3_rotary_embeddings,
+    _alias_cache_kwarg_on_forward,
     _compute_default_rope_parameters,
 )
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
@@ -307,6 +313,10 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             self.assertTrue((site / "flash_attn" / "__init__.py").is_file())
             self.assertTrue(is_d20_flash_attn_sdpa_shim(site))
             self.assertFalse(site_has_real_flash_attn(site))
+            # Drop any leftover flash_attn already imported from a tool venv.
+            for key in list(sys.modules):
+                if key == "flash_attn" or key.startswith("flash_attn.") or key == "flash_attn_interface":
+                    sys.modules.pop(key, None)
             sys.path.insert(0, str(site))
             try:
                 import flash_attn_interface as fai  # type: ignore
@@ -315,6 +325,7 @@ class UpstreamCompatPatchTests(unittest.TestCase):
                 self.assertTrue(callable(fai.flash_attn_func))
                 self.assertTrue(callable(flash_attn.flash_attn_func))
                 self.assertTrue(getattr(flash_attn, "_OGS_SDPA_SHIM", False))
+                self.assertEqual(Path(flash_attn.__file__).resolve().parent, (site / "flash_attn").resolve())
             finally:
                 sys.path.remove(str(site))
                 sys.modules.pop("flash_attn_interface", None)
@@ -354,6 +365,36 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             removed = remove_flash_attn_sdpa_shims(site)
             self.assertTrue(removed)
             self.assertFalse((site / "flash_attn").exists())
+
+    def test_legacy_unmarked_1336eb1_shims_are_detected_and_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            pkg = site / "flash_attn"
+            pkg.mkdir(parents=True)
+            (site / "flash_attn_interface.py").write_text(_LEGACY_FLASH_ATTN_INTERFACE_SHIM, encoding="utf-8")
+            (pkg / "__init__.py").write_text(_LEGACY_FLASH_ATTN_PKG_INIT, encoding="utf-8")
+            (pkg / "flash_attn_interface.py").write_text(_LEGACY_FLASH_ATTN_PKG_INTERFACE, encoding="utf-8")
+            self.assertTrue(is_d20_flash_attn_sdpa_shim(site))
+            self.assertEqual(len(iter_d20_flash_attn_shim_files(site)), 3)
+            removed = remove_flash_attn_sdpa_shims(site)
+            self.assertTrue(removed)
+            self.assertFalse((site / "flash_attn_interface.py").exists())
+            self.assertFalse((site / "flash_attn").exists())
+
+    def test_remove_shim_does_not_delete_non_shim_flash_attn_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            pkg = site / "flash_attn"
+            pkg.mkdir(parents=True)
+            # Top-level marked shim only — package holds unrelated content.
+            (site / "flash_attn_interface.py").write_text("_OGS_SDPA_SHIM = True\n", encoding="utf-8")
+            keep = pkg / "keep_me.py"
+            keep.write_text("x = 1\n", encoding="utf-8")
+            (pkg / "__init__.py").write_text("from .keep_me import x\n", encoding="utf-8")
+            removed = remove_flash_attn_sdpa_shims(site)
+            self.assertTrue(any(p.name == "flash_attn_interface.py" for p in removed))
+            self.assertTrue(keep.is_file())
+            self.assertTrue(pkg.is_dir())
 
     def test_patch_qwen3_accelerate_rope_migrate_upsample(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -466,6 +507,11 @@ class UpstreamCompatPatchTests(unittest.TestCase):
 
 class Qwen3RuntimeTests(unittest.TestCase):
     def test_tf4_mimi_encoder_mapping_patterns_do_not_chain(self) -> None:
+        try:
+            from transformers.conversion_mapping import WeightRenaming
+        except ImportError:
+            self.skipTest("transformers not installed")
+
         mapping = qwen3_tf4_mimi_encoder_key_mapping()
         sources = [m.source_patterns[0] for m in mapping]
         self.assertIn(r"^encoder_transformer\.", sources)
@@ -477,8 +523,6 @@ class Qwen3RuntimeTests(unittest.TestCase):
 
         class _FakeTransform:
             def __init__(self, source: str, target: str, scope: str) -> None:
-                from transformers.conversion_mapping import WeightRenaming
-
                 inner = WeightRenaming(source, target)
                 inner.scope_prefix = scope
                 inner.base_model_prefix = "model"
@@ -515,6 +559,64 @@ class Qwen3RuntimeTests(unittest.TestCase):
             apply_all("encoder.downsample.conv.weight"),
             "encoder.encoder.downsample.conv.weight",
         )
+
+    def test_reinit_qwen3_rotary_embeddings_repairs_zeroed_buffers(self) -> None:
+        try:
+            import torch
+            import torch.nn as nn
+        except ImportError:
+            self.skipTest("torch not installed")
+
+        class _Cfg:
+            rope_theta = 10_000.0
+            hidden_size = 128
+            num_attention_heads = 4
+            partial_rotary_factor = 1.0
+            head_dim = 32
+
+        class _Rot(nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.config = _Cfg()
+                self.rope_init_fn = _compute_default_rope_parameters
+                bad = torch.zeros(16)
+                self.register_buffer("inv_freq", bad, persistent=False)
+                self.original_inv_freq = self.inv_freq
+                self.attention_scaling = 1.0
+
+        class _Root(nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.rotary_emb = _Rot()
+
+        root = _Root()
+        self.assertEqual(float(root.rotary_emb.inv_freq.abs().sum()), 0.0)
+        fixed = reinit_qwen3_rotary_embeddings(root)
+        self.assertEqual(fixed, 1)
+        self.assertGreater(float(root.rotary_emb.inv_freq.abs().sum()), 0.0)
+        fresh, _ = _compute_default_rope_parameters(_Cfg())
+        self.assertTrue(torch.allclose(root.rotary_emb.inv_freq.float(), fresh.float()))
+
+    def test_cache_kwarg_aliases_to_past_key_values(self) -> None:
+        """transformers 5 generate passes cache=; Qwen forwards still expect past_key_values."""
+
+        class _Mod:
+            def __init__(self) -> None:
+                self.seen: dict[str, object] = {}
+
+            def forward(self, past_key_values=None, **kwargs):  # noqa: ANN001
+                self.seen = {"past_key_values": past_key_values, **kwargs}
+                return past_key_values
+
+        self.assertTrue(_alias_cache_kwarg_on_forward(_Mod))
+        mod = _Mod()
+        sentinel = object()
+        out = mod.forward(cache=sentinel)
+        self.assertIs(out, sentinel)
+        self.assertIs(mod.seen["past_key_values"], sentinel)
+        self.assertNotIn("cache", mod.seen)
+        # Idempotent wrap
+        self.assertFalse(_alias_cache_kwarg_on_forward(_Mod))
 
     def test_rope_default_restores_original_computation(self) -> None:
         try:

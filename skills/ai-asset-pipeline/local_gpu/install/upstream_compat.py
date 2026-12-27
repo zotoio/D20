@@ -111,14 +111,74 @@ __all__ = ["flash_attn_func", "_OGS_SDPA_SHIM"]
 
 _OGS_FLASH_ATTN_SHIM_MARKER = "_OGS_SDPA_SHIM"
 
+# Exact bodies written by 1336eb1 (no _OGS_SDPA_SHIM marker). Match these to migrate.
+_LEGACY_FLASH_ATTN_INTERFACE_SHIM = '''\
+"""D20 SDPA stand-in for flash_attn_interface (no vulnerable flash-attn wheel)."""
+from __future__ import annotations
+
+def flash_attn_func(q, k, v, *args, **kwargs):
+    import torch.nn.functional as F
+    out = F.scaled_dot_product_attention(
+        q.transpose(1, 2),
+        k.transpose(1, 2),
+        v.transpose(1, 2),
+        dropout_p=float(kwargs.get("dropout_p") or 0.0),
+        is_causal=bool(kwargs.get("causal") or kwargs.get("is_causal") or False),
+    )
+    return out.transpose(1, 2), None
+'''
+
+_LEGACY_FLASH_ATTN_PKG_INIT = '''\
+"""D20 minimal flash_attn package stub — SDPA only, no CUDA extension."""
+from .flash_attn_interface import flash_attn_func
+
+__all__ = ["flash_attn_func"]
+'''
+
+_LEGACY_FLASH_ATTN_PKG_INTERFACE = '''\
+"""D20 SDPA stand-in under flash_attn.flash_attn_interface."""
+from flash_attn_interface import flash_attn_func
+
+__all__ = ["flash_attn_func"]
+'''
+
+
+def _normalize_shim_text(text: str) -> str:
+    return text.replace("\r\n", "\n").strip()
+
+
+def _file_is_d20_flash_attn_shim(path: Path, *, legacy_bodies: tuple[str, ...]) -> bool:
+    """True when ``path`` is a marked or exact-legacy D20 SDPA flash_attn shim file."""
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if _OGS_FLASH_ATTN_SHIM_MARKER in text:
+        return True
+    normalized = _normalize_shim_text(text)
+    return any(normalized == _normalize_shim_text(body) for body in legacy_bodies)
+
+
+def iter_d20_flash_attn_shim_files(site_packages: Path) -> list[Path]:
+    """Return shim files under site-packages that are positively identified as D20's."""
+    found: list[Path] = []
+    top = site_packages / "flash_attn_interface.py"
+    if _file_is_d20_flash_attn_shim(top, legacy_bodies=(_LEGACY_FLASH_ATTN_INTERFACE_SHIM,)):
+        found.append(top)
+    pkg = site_packages / "flash_attn"
+    init_py = pkg / "__init__.py"
+    if _file_is_d20_flash_attn_shim(init_py, legacy_bodies=(_LEGACY_FLASH_ATTN_PKG_INIT,)):
+        found.append(init_py)
+    iface = pkg / "flash_attn_interface.py"
+    if _file_is_d20_flash_attn_shim(
+        iface, legacy_bodies=(_LEGACY_FLASH_ATTN_PKG_INTERFACE, _LEGACY_FLASH_ATTN_INTERFACE_SHIM)
+    ):
+        found.append(iface)
+    return found
+
 
 def is_d20_flash_attn_sdpa_shim(site_packages: Path) -> bool:
-    """True when site-packages holds D20's SDPA-only flash_attn stub."""
-    init_py = site_packages / "flash_attn" / "__init__.py"
-    if not init_py.is_file():
-        top = site_packages / "flash_attn_interface.py"
-        return top.is_file() and _OGS_FLASH_ATTN_SHIM_MARKER in top.read_text(encoding="utf-8", errors="ignore")
-    return _OGS_FLASH_ATTN_SHIM_MARKER in init_py.read_text(encoding="utf-8", errors="ignore")
+    """True when site-packages holds D20's SDPA-only flash_attn stub (marked or legacy)."""
+    return bool(iter_d20_flash_attn_shim_files(site_packages))
 
 
 def site_has_real_flash_attn(site_packages: Path) -> bool:
@@ -137,25 +197,33 @@ def site_has_real_flash_attn(site_packages: Path) -> bool:
 
 
 def remove_flash_attn_sdpa_shims(site_packages: Path) -> list[Path]:
-    """Remove D20 SDPA flash_attn shims only (never delete a real flash-attn install)."""
+    """
+    Remove D20 SDPA flash_attn shim files only.
+
+    Never deletes a real flash-attn install, and never removes the whole
+    ``flash_attn/`` tree just because a top-level ``flash_attn_interface.py``
+    shim exists — only positively identified shim files are unlinked, then
+    empty shim directories are pruned.
+    """
     removed: list[Path] = []
-    if not is_d20_flash_attn_sdpa_shim(site_packages):
-        return removed
-    top = site_packages / "flash_attn_interface.py"
-    if top.is_file() and _OGS_FLASH_ATTN_SHIM_MARKER in top.read_text(encoding="utf-8", errors="ignore"):
-        top.unlink()
-        removed.append(top)
+    for path in iter_d20_flash_attn_shim_files(site_packages):
+        path.unlink()
+        removed.append(path)
     pkg = site_packages / "flash_attn"
-    if pkg.is_dir() and is_d20_flash_attn_sdpa_shim(site_packages):
+    if pkg.is_dir():
+        # Drop empty dirs left behind (deepest first); stop if non-shim files remain.
         for path in sorted(pkg.rglob("*"), reverse=True):
-            if path.is_file():
-                path.unlink()
-                removed.append(path)
-            elif path.is_dir():
-                path.rmdir()
-        if pkg.is_dir():
+            if path.is_dir():
+                try:
+                    path.rmdir()
+                    removed.append(path)
+                except OSError:
+                    pass
+        try:
             pkg.rmdir()
             removed.append(pkg)
+        except OSError:
+            pass
     return removed
 
 
@@ -164,7 +232,8 @@ def write_flash_attn_sdpa_shims(site_packages: Path) -> list[Path]:
     Install importable SDPA stand-ins so SkinTokens (and similar) import paths succeed
     when flash-attn wheels are skipped for security / torch pin reasons.
 
-    Never overwrites a real flash-attn installation.
+    Never overwrites a real flash-attn installation. Legacy unmarked D20 shims
+    are upgraded in place to the marked bodies.
     """
     if site_has_real_flash_attn(site_packages):
         return []
