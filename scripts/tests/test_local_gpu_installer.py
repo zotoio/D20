@@ -447,5 +447,45 @@ class KimodoCmakeTests(unittest.TestCase):
             self.assertTrue(any("setuptools" in " ".join(a) for a in pip_calls))
 
 
+class CheckoutManagedPatchTests(unittest.TestCase):
+    def _init_repo(self, dest: Path) -> str:
+        dest.mkdir(parents=True)
+        subprocess.run(["git", "-C", str(dest), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(dest), "config", "user.email", "test@example.com"], check=True)
+        subprocess.run(["git", "-C", str(dest), "config", "user.name", "Test"], check=True)
+        (dest / "pyproject.toml").write_text('dependencies = ["torch==2.7.1"]\n', encoding="utf-8")
+        (dest / "README.md").write_text("hello\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(dest), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(dest), "commit", "-q", "-m", "init"], check=True)
+        return subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
+
+    def test_rerun_allows_managed_compat_patch_dirty_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "stable_audio_3"
+            commit = self._init_repo(dest)
+            (dest / "pyproject.toml").write_text('dependencies = ["torch>=2.14.1"]\n', encoding="utf-8")
+            head = core.checkout_repo(
+                "https://example.invalid/repo.git",
+                dest,
+                commit,
+                allowed_dirty_paths=("pyproject.toml",),
+            )
+            self.assertEqual(head, commit)
+
+    def test_rerun_still_refuses_unrelated_dirty_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "stable_audio_3"
+            commit = self._init_repo(dest)
+            (dest / "README.md").write_text("user edit\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError) as ctx:
+                core.checkout_repo(
+                    "https://example.invalid/repo.git",
+                    dest,
+                    commit,
+                    allowed_dirty_paths=("pyproject.toml",),
+                )
+            self.assertIn("dirty checkout", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

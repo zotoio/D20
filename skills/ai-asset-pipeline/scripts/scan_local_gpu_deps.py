@@ -22,6 +22,7 @@ RAW_GITHUB = "https://raw.githubusercontent.com"
 
 sys.path.insert(0, str(SKILL_DIR))
 from local_gpu.install import constraints as install_constraints  # noqa: E402
+from local_gpu.install.hf_auth import strip_secret_env  # noqa: E402
 from local_gpu.install.pip_resolve import PipDryRunResult, pip_dry_run  # noqa: E402
 
 UPSTREAM_REQ_PATHS: dict[str, list[str]] = {
@@ -121,6 +122,8 @@ def osv_query_batch(queries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def osv_report(
     packages: list[tuple[str, str, str, str]],
+    *,
+    ecosystem: str = "PyPI",
 ) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]], int]:
     """Return (advisories_by_canonical_id, canonical_ids_by_tool, raw_osv_vuln_records)."""
     rows_by_query: dict[tuple[str, str], list[tuple[str, str, str, str]]] = defaultdict(list)
@@ -132,7 +135,7 @@ def osv_report(
 
     query_keys = list(rows_by_query.keys())
     queries = [
-        {"package": {"name": name, "ecosystem": "PyPI"}, "version": ver} for name, ver in query_keys
+        {"package": {"name": name, "ecosystem": ecosystem}, "version": ver} for name, ver in query_keys
     ]
 
     advisories: dict[str, dict[str, Any]] = {}
@@ -309,7 +312,8 @@ def mesh2motion_npm_scan(pins: dict[str, Any]) -> dict[str, Any]:
     data = json.loads(text)
     vite_range = (data.get("devDependencies") or {}).get("vite", "")
     advisories, _, raw = osv_report(
-        [("mesh2motion", "vite", "8.3.6" if "8.3.6" in vite_range else "8.3.7", "npm_dev_dependency")]
+        [("mesh2motion", "vite", "8.3.6" if "8.3.6" in vite_range else "8.3.7", "npm_dev_dependency")],
+        ecosystem="npm",
     )
     return {
         "vite_range": vite_range,
@@ -341,6 +345,7 @@ def packages_from_installed_venvs(install_root: Path, tools: tuple[str, ...]) ->
                 text=True,
                 timeout=180,
                 stderr=subprocess.DEVNULL,
+                env=strip_secret_env(os.environ.copy(), keep_hf_auth=False),
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
             continue

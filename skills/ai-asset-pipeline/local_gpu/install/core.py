@@ -32,7 +32,7 @@ from .editable_deps import (
     read_pyproject_dependencies,
     read_pyproject_name,
 )
-from .hf_auth import strip_secret_env
+from .hf_auth import inference_env, strip_secret_env
 from .python_runtime import create_venv, resolve_python, venv_bin_dir
 
 # Re-pinned after editable ``--no-deps`` installs (never install these from upstream pyproject).
@@ -167,7 +167,8 @@ CMAKE_BUILD_TOOLS = ("cmake", "ninja")
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
-    subprocess.run(cmd, check=True, cwd=str(cwd) if cwd else None, env=env)
+    run_env = env if env is not None else strip_secret_env(os.environ.copy(), keep_hf_auth=False)
+    subprocess.run(cmd, check=True, cwd=str(cwd) if cwd else None, env=run_env)
 
 
 def build_tmp_dir(root: Path) -> Path:
@@ -182,13 +183,14 @@ def install_env(
     root: Path | None = None,
     *,
     extra_path_dirs: list[Path] | None = None,
+    keep_hf_auth: bool = False,
 ) -> dict[str, str]:
     """Env for pip/builds: venv bin on PATH; TMPDIR on the install-root filesystem when known.
 
     ``extra_path_dirs`` are prepended (e.g. pip ``cmake`` package's native ``data/bin``) so
     subprocesses find real ELF tools before the Python console-script wrappers in ``venv/bin``.
     """
-    env = strip_secret_env(os.environ.copy(), keep_hf_auth=True)
+    env = strip_secret_env(os.environ.copy(), keep_hf_auth=keep_hf_auth)
     # absolute() — not resolve() — so uv-symlinked bin/python still yields venvs/<tool>/bin.
     parts: list[str] = []
     for d in extra_path_dirs or []:
@@ -211,7 +213,7 @@ def pip_cmake_native_bin_dir(py: Path) -> Path | None:
     """
     code = "from cmake import CMAKE_BIN_DIR; print(CMAKE_BIN_DIR)"
     try:
-        out = subprocess.check_output([str(py), "-c", code], text=True).strip()
+        out = subprocess.check_output([str(py), "-c", code], text=True, env=inference_env()).strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
     if not out:
@@ -410,7 +412,7 @@ def ensure_trellis2_package(py: Path, trellis_src: Path, root: Path) -> None:
     code = "import site; print(site.getsitepackages()[0])"
     try:
         site_dir = Path(
-            subprocess.check_output([str(py), "-c", code], text=True, encoding="utf-8").strip()
+            subprocess.check_output([str(py), "-c", code], text=True, encoding="utf-8", env=inference_env()).strip()
         )
     except (subprocess.CalledProcessError, FileNotFoundError, IndexError):
         return
@@ -421,16 +423,65 @@ def ensure_trellis2_package(py: Path, trellis_src: Path, root: Path) -> None:
     pth.write_text(line, encoding="utf-8")
 
 
-def checkout_repo(url: str, dest: Path, commit: str, *, recursive: bool = False) -> str:
+_MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
+    "kimodo": ("pyproject.toml",),
+    "qwen3_tts": (
+        "pyproject.toml",
+        "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py",
+    ),
+    "stable_audio_3": ("pyproject.toml",),
+}
+
+
+def _parse_allowed_dirty_paths(
+    porcelain: str,
+    *,
+    allowed_paths: tuple[str, ...] = (),
+    allow_filenames: tuple[str, ...] = (),
+) -> tuple[bool, list[str]]:
+    """Return (all_allowed, modified_relpaths) for ``git status --porcelain`` output."""
+    rels: list[str] = []
+    allowed_set = set(allowed_paths)
+    allowed_names = set(allow_filenames)
+    for raw in porcelain.splitlines():
+        if not raw.strip():
+            continue
+        status = raw[:2].strip()
+        rel = raw[3:].strip()
+        if status != "M" or (rel not in allowed_set and Path(rel).name not in allowed_names):
+            return False, []
+        rels.append(rel)
+    return bool(rels), rels
+
+
+def checkout_repo(
+    url: str,
+    dest: Path,
+    commit: str,
+    *,
+    recursive: bool = False,
+    allowed_dirty_paths: tuple[str, ...] = (),
+    allow_dirty_filenames: tuple[str, ...] = (),
+) -> str:
     force = os.environ.get("OGS_INSTALL_FORCE") == "1"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_dir() and (dest / ".git").is_dir():
-        dirty = subprocess.check_output(["git", "-C", str(dest), "status", "--porcelain"], text=True).strip()
-        if dirty and not force:
-            raise RuntimeError(
-                f"Refusing to modify dirty checkout at {dest} (commit local changes or set OGS_INSTALL_FORCE=1)"
-            )
+        dirty_raw = subprocess.check_output(["git", "-C", str(dest), "status", "--porcelain"], text=True)
         head = subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
+        if dirty_raw.strip():
+            only_managed, managed_rels = _parse_allowed_dirty_paths(
+                dirty_raw,
+                allowed_paths=allowed_dirty_paths,
+                allow_filenames=allow_dirty_filenames,
+            )
+            if only_managed:
+                if head == commit and not force:
+                    return head
+                _run(["git", "-C", str(dest), "checkout", "--", *managed_rels])
+            elif not force:
+                raise RuntimeError(
+                    f"Refusing to modify dirty checkout at {dest} (commit local changes or set OGS_INSTALL_FORCE=1)"
+                )
         if head == commit and not force:
             return head
         _run(["git", "-C", str(dest), "fetch", "origin", commit, "--depth", "1"])
@@ -454,7 +505,7 @@ def ensure_hf_bootstrap(root: Path, pins: dict[str, Any]) -> Path:
     py_bin = resolve_python(str(ver), root)
     venv = root / "venvs" / "_bootstrap"
     py = create_venv(py_bin, venv)
-    pin = (pins.get("hf_client") or {}).get("huggingface_hub", "0.36.2")
+    pin = (pins.get("hf_client") or {}).get("huggingface_hub", "2.8.0")
     bootstrap_hf_venv(py, hub_pin=f"huggingface_hub=={pin}")
     return py
 
@@ -576,7 +627,13 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
             _build_extension_tree(dest)
             continue
         dest = ext_root / name
-        checkout_repo(meta["url"], dest, meta["commit"], recursive=True)
+        checkout_repo(
+            meta["url"],
+            dest,
+            meta["commit"],
+            recursive=True,
+            allow_dirty_filenames=("setup.py", "pyproject.toml"),
+        )
         _build_extension_tree(dest)
 
     # Match TRELLIS.2 setup.sh: clone into extensions/ and pip install --no-build-isolation.
@@ -585,7 +642,13 @@ def _install_trellis_extensions(py: Path, trellis_src: Path, root: Path, pins: d
         if not (dep.get("repo") and dep.get("commit")):
             continue
         dest = ext_root / dep_name
-        checkout_repo(dep["repo"], dest, dep["commit"], recursive=False)
+        checkout_repo(
+            dep["repo"],
+            dest,
+            dep["commit"],
+            recursive=False,
+            allow_dirty_filenames=("setup.py", "pyproject.toml"),
+        )
         _build_extension_tree(dest)
 
 
@@ -672,7 +735,7 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
             "bpy is not supported on this platform or failed to import; "
             f"SkinTokens may still run for non-Blender paths ({bpy_err[:240]})"
         )
-    _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root))
+    _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root, keep_hf_auth=True))
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
         try:
@@ -766,7 +829,13 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
     if not meta or not meta.get("url"):
         raise KeyError(tool)
     dest = root / "src" / tool
-    head = checkout_repo(meta["url"], dest, meta["commit"], recursive=(tool == "trellis2"))
+    head = checkout_repo(
+        meta["url"],
+        dest,
+        meta["commit"],
+        recursive=(tool == "trellis2"),
+        allowed_dirty_paths=_MANAGED_COMPAT_PATCH_PATHS.get(tool, ()),
+    )
     runtime = (pins.get("runtime_python") or {}).get(tool, "3.11")
     py = create_venv(resolve_python(str(runtime), root), root / "venvs" / tool)
     record: dict[str, Any] = {"tool": tool, "head": head, "venv_python": str(py), "warnings": [], "ok": True}
@@ -883,7 +952,7 @@ def install_tools(tools: list[str], pins: dict[str, Any], root: Path) -> dict[st
 
 
 def _import_smoke(py: Path, stmt: str) -> tuple[bool, str]:
-    proc = subprocess.run([str(py), "-c", stmt], capture_output=True, text=True)
+    proc = subprocess.run([str(py), "-c", stmt], capture_output=True, text=True, env=inference_env())
     if proc.returncode == 0:
         return True, ""
     return False, (proc.stderr or proc.stdout)[-500:]
@@ -917,7 +986,7 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
     hf_py = root / "venvs" / "_bootstrap" / "bin" / "python"
     if hf_py.is_file():
         try:
-            subprocess.run([*hf_cli(hf_py), "--help"], capture_output=True, check=True)
+            subprocess.run([*hf_cli(hf_py), "--help"], capture_output=True, check=True, env=inference_env())
             report["hf_cli"] = "hf"
         except (subprocess.CalledProcessError, RuntimeError) as err:
             issue(f"hf CLI missing: {err}")
@@ -952,6 +1021,7 @@ def diagnose(root: Path, pins: dict[str, Any]) -> dict[str, Any]:
                     ver = subprocess.check_output(
                         [str(py), "-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"],
                         text=True,
+                        env=inference_env(),
                     ).strip()
                     entry["python"] = ver
                     if ver != needed:

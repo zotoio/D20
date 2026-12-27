@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+
+from .hf_auth import strip_secret_env
 
 
 def normalize_pkg(name: str) -> str:
@@ -56,7 +59,13 @@ def pip_dry_run(
             cmd.extend(["--extra-index-url", extra])
 
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            env=strip_secret_env(os.environ.copy(), keep_hf_auth=False),
+        )
     except subprocess.TimeoutExpired as err:
         return PipDryRunResult((), False, f"pip dry-run timed out: {err}")
     finally:

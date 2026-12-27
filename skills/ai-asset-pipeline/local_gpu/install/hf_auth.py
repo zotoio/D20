@@ -24,9 +24,23 @@ _SECRET_ENV_EXACT = _HF_AUTH_KEYS | frozenset(
         "AWS_SECRET_ACCESS_KEY",
         "AWS_SESSION_TOKEN",
         "BUTLER_API_KEY",
+        "FAL_KEY",
+        "DOCKER_AUTH_CONFIG",
     }
 )
-_SECRET_ENV_SUFFIXES = ("_API_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_ACCESS_KEY")
+_SECRET_ENV_SUFFIXES = (
+    "_API_KEY",
+    "_TOKEN",
+    "_SECRET",
+    "_SECRET_KEY",
+    "_PASSWORD",
+    "_PASSWD",
+    "_ACCESS_KEY",
+    "_PRIVATE_KEY",
+    "_CREDENTIAL",
+    "_CREDENTIALS",
+    "_PAT",
+)
 
 
 def default_hf_token_paths() -> tuple[Path, ...]:
@@ -89,8 +103,14 @@ def augment_hf_env(base: dict[str, str] | None = None) -> dict[str, str]:
     return strip_secret_env(env, keep_hf_auth=True)
 
 
-def inference_env(base: dict[str, str] | None = None) -> dict[str, str]:
+def inference_env(
+    base: dict[str, str] | None = None,
+    *,
+    install_root: Path | str | None = None,
+) -> dict[str, str]:
     """Local generation / editor env: cache paths only, no hub tokens or API keys."""
     env = dict(os.environ) if base is None else dict(base)
+    if install_root is not None:
+        env.setdefault("OGS_LOCAL_GPU_ROOT", str(install_root))
     _apply_hf_home(env)
     return strip_secret_env(env, keep_hf_auth=False)

@@ -15,9 +15,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
-TEXT_EXT = {".md", ".mjs", ".js", ".py", ".json", ".yml", ".yaml", ".txt", ".toml", ".html"}
+TEXT_EXT = {
+    ".md",
+    ".mdc",
+    ".mjs",
+    ".cjs",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".py",
+    ".sh",
+    ".bash",
+    ".json",
+    ".yml",
+    ".yaml",
+    ".txt",
+    ".toml",
+    ".html",
+}
 
-HIDDEN_UNICODE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u00ad\ufeff]")
+HIDDEN_UNICODE = re.compile(
+    r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u00ad\ufeff\U000e0000-\U000e007f]"
+)
 INJECT = re.compile(
     r"(?i)("
     r"ignore (all |any |previous |prior )?(instructions|rules|prompts)|"
@@ -34,8 +53,8 @@ ENV_DUMP = re.compile(
     r"\bprintenv\b|"
     r"JSON\.stringify\(\s*process\.env|"
     r"console\.(log|error|info|debug)\([^)]*process\.env|"
-    r"print\(\s*os\.environ\s*\)|"
-    r"echo\s+\$\{?(HF_TOKEN|OPENAI_API_KEY|GITHUB_TOKEN|GH_TOKEN)"
+    r"print\(\s*(?:dict\(\s*)?os\.environ\s*\)?|"
+    r"echo\s+\$\{?(HF_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|GITHUB_TOKEN|GH_TOKEN|AWS_SECRET_ACCESS_KEY|BUTLER_API_KEY)"
     r")"
 )
 TOKEN_READ = re.compile(
@@ -46,11 +65,12 @@ TOKEN_READ = re.compile(
     r")"
 )
 LIVE_SECRET = re.compile(
-    r"(?i)\b("
-    r"hf_[A-Za-z0-9]{20,}|"
-    r"sk-[A-Za-z0-9]{20,}|"
-    r"ghp_[A-Za-z0-9]{20,}|"
-    r"github_pat_[A-Za-z0-9_]{20,}"
+    r"\b("
+    r"(?i:hf_[A-Za-z0-9]{20,})|"
+    r"(?i:sk-(?:proj-|ant-[A-Za-z0-9]+-)?[A-Za-z0-9_-]{20,})|"
+    r"(?i:ghp_[A-Za-z0-9]{20,})|"
+    r"(?i:github_pat_[A-Za-z0-9_]{20,})|"
+    r"AKIA[0-9A-Z]{16}"
     r")\b"
 )
 CLI_SECRET = re.compile(r"""(?i)(add_argument\([^)]*--api-key|['"]--api-key['"])""")
@@ -116,7 +136,7 @@ def scan_tree(root: Path) -> list[dict[str, str | int]]:
                 findings.append({"kind": "embedded_secret", "path": rel, "line": i})
             if (
                 CLI_SECRET.search(line)
-                and path.suffix in {".py", ".mjs", ".js"}
+                and path.suffix.lower() in {".py", ".mjs", ".cjs", ".js", ".ts", ".sh", ".bash"}
                 and not _allowed(rel, ALLOW_CLI_SECRET_PREFIXES)
             ):
                 findings.append({"kind": "cli_secret_flag", "path": rel, "line": i})

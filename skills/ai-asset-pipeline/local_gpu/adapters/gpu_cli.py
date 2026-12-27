@@ -24,7 +24,7 @@ def _run_cli(
     env_extra: dict[str, str] | None = None,
     cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    env = inference_env()
+    env = inference_env(install_root=ctx.install_root)
     env.setdefault("CUDA_VISIBLE_DEVICES", "0")
     if env_extra:
         env.update(env_extra)
@@ -221,6 +221,7 @@ class MusicAdapter:
             return StageOutput(ok=False, issues=["missing_acestep_client"])
         caption = (ctx.item.get("prompts") or {}).get("music") or "adventure game loop instrumental"
         out = ctx.work_dir / f"{ctx.item['id']}_music.mp3"
+        ace_key = os.environ.get("ACESTEP_API_KEY")
         proc = _run_cli(
             ctx,
             [
@@ -234,6 +235,7 @@ class MusicAdapter:
                 "-o",
                 str(out),
             ],
+            env_extra={"ACESTEP_API_KEY": ace_key} if ace_key else None,
         )
         if proc.returncode != 0 or not out.is_file():
             ctx.telemetry.record("stage_fail", stage=self.name, tool="ace_step", stderr=proc.stderr[-1000:])

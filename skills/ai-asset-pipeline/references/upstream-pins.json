@@ -20,7 +20,7 @@
   },
   "hf_client": {
     "huggingface_hub": "2.8.0",
-    "note": "Installer, ogs_tool, and MCP batch subprocesses set HF_TOKEN_PATH to ~/.cache/huggingface/token when present; HF_HOME stays under <install_root>/models/hf_home."
+    "note": "Download subprocesses set HF_TOKEN_PATH to ~/.cache/huggingface/token when present; HF_HOME stays under <install_root>/models/hf_home. Inference, ComfyUI, Blender, and ogs_tool children strip host tokens."
   },
   "trellis2_python_stack": {
     "pytorch_index": "https://download.pytorch.org/whl/cu126",

@@ -77,6 +77,22 @@ class LocalGpuSecurityScanTests(unittest.TestCase):
         self.assertIn("GHSA-test-shared-torch", by_tool.get("comfyui", []))
         self.assertIn("GHSA-test-shared-torch", by_tool.get("trellis2", []))
 
+    def test_osv_report_passes_custom_ecosystem(self) -> None:
+        captured: list[list[dict]] = []
+
+        def fake_batch(queries):
+            captured.append(list(queries))
+            return [{"vulns": [{"id": "GHSA-p4f5-76q4-ffq7", "aliases": []}]}]
+
+        with mock.patch.object(scan_mod, "osv_query_batch", side_effect=fake_batch):
+            adv, _by_tool, raw = scan_mod.osv_report(
+                [("mesh2motion", "vite", "8.3.6", "npm_dev_dependency")],
+                ecosystem="npm",
+            )
+        self.assertEqual(captured[0][0]["package"]["ecosystem"], "npm")
+        self.assertEqual(raw, 1)
+        self.assertIn("GHSA-p4f5-76q4-ffq7", adv)
+
 
 if __name__ == "__main__":
     unittest.main()

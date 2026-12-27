@@ -114,9 +114,9 @@ ROOT=~/.local/share/ogs-local-gpu
 $ROOT/venvs/kimodo/bin/python -c "import torch, transformers; print('kimodo', torch.__version__, transformers.__version__)"
 $ROOT/venvs/qwen3_tts/bin/python -c "import torch, transformers, qwen_tts; print('qwen', torch.__version__, transformers.__version__)"
 $ROOT/venvs/stable_audio_3/bin/python -c "import torch, transformers; print('sa3', torch.__version__, transformers.__version__)"
-python3 skills/ai-asset-pipeline/scripts/ogs_tool.py qwen3_tts tts --text "hello" --out /tmp/qwen.wav
-python3 skills/ai-asset-pipeline/scripts/ogs_tool.py stable_audio_3 sfx --prompt "whoosh" --out /tmp/sa.wav
-python3 skills/ai-asset-pipeline/scripts/ogs_tool.py kimodo motion --prompt "walk" --out /tmp/motion.glb
+python3 skills/ai-asset-pipeline/scripts/ogs_tool.py qwen3_tts tts --text "hello" --output /tmp/qwen.wav
+python3 skills/ai-asset-pipeline/scripts/ogs_tool.py stable_audio_3 sfx --prompt "whoosh" --output /tmp/sa.wav
+python3 skills/ai-asset-pipeline/scripts/ogs_tool.py kimodo motion --input /path/to/rigged.glb --prompt "walk" --output /tmp/motion.glb
 ```
 
 OSV ground truth:

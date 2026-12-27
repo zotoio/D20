@@ -41,13 +41,14 @@ def _py(tool: str) -> Path:
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> int:
     # Use the provided mapping as the full child env so a stripped tool env cannot
     # be re-merged with host secrets from os.environ.
-    full_env = inference_env() if env is None else dict(env)
+    full_env = inference_env(install_root=install_root()) if env is None else dict(env)
     return subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=full_env, check=False).returncode
 
 
 def _tool_env(py: Path | None = None) -> dict[str, str]:
-    env = inference_env()
-    env["OGS_LOCAL_GPU_ROOT"] = str(install_root())
+    root = install_root()
+    env = inference_env(install_root=root)
+    env["OGS_LOCAL_GPU_ROOT"] = str(root)
     skill = skill_dir()
     path_extra: list[str] = [str(skill)]
     t2 = trellis2_src_dir(install_root())
