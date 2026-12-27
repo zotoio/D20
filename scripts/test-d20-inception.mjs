@@ -137,6 +137,62 @@ test("complex multiplayer brief adds follow-up branch", () => {
   assert.ok(plan.followUpCount >= 1);
 });
 
+test("inception handoff binds to spec directory for later execute", () => {
+  if (!existsSync(join(SPEC_PLUGIN, "scripts", "spec-inception-bind.ts"))) return;
+  const dir = mkdtempSync(join(tmpdir(), "d20-bind-"));
+  const handoffRel = ".zoto/spec-system/inception/d20-game-inception.handoff.json";
+  const handoffAbs = join(dir, handoffRel);
+  mkdirSync(dirname(handoffAbs), { recursive: true });
+  const handoffCli = join(SPEC_PLUGIN, "scripts", "spec-inception-handoff.ts");
+  const bindCli = join(SPEC_PLUGIN, "scripts", "spec-inception-bind.ts");
+  const runMjs = join(SPEC_PLUGIN, "scripts", "spec-run.mjs");
+  const handoffRes = spawnSync(
+    process.execPath,
+    [
+      runMjs,
+      "spec-inception-handoff",
+      "--",
+      "--template",
+      TEMPLATE,
+      "--tier",
+      "medium",
+      "--answers-json",
+      '{"pitch_sentence":"You pilot a drone through a station while power dies"}',
+      "--plan-approved",
+      "--out",
+      handoffAbs,
+    ],
+    { cwd: dir, encoding: "utf-8" },
+  );
+  assert.equal(handoffRes.status, 0, handoffRes.stderr || handoffRes.stdout);
+
+  const specDir = "specs/20251227-test-game";
+  const bindRes = spawnSync(
+    process.execPath,
+    [
+      runMjs,
+      "spec-inception-bind",
+      "--",
+      "--handoff",
+      handoffRel,
+      "--spec-dir",
+      specDir,
+      "--repo-root",
+      dir,
+    ],
+    { cwd: dir, encoding: "utf-8" },
+  );
+  assert.equal(bindRes.status, 0, bindRes.stderr || bindRes.stdout);
+  const bindingPath = join(dir, specDir, ".zoto/spec-system/inception.spec-binding.json");
+  assert.ok(existsSync(bindingPath));
+  const binding = JSON.parse(readFileSync(bindingPath, "utf-8"));
+  assert.equal(binding.templateId, "d20-game-inception");
+  assert.ok(binding.executeGuidance?.stages?.length >= 7);
+  const updatedHandoff = JSON.parse(readFileSync(handoffAbs, "utf-8")).handoff;
+  assert.equal(updatedHandoff.boundSpecDirectory, specDir);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("session save and resume preserves seed brief", () => {
   if (!existsSync(join(SPEC_PLUGIN, "scripts", "spec-inception-plan.ts"))) return;
   const dir = mkdtempSync(join(tmpdir(), "d20-inception-"));
