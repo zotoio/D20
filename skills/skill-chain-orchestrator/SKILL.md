@@ -4,7 +4,7 @@ description: Deterministic yet evolving skill chains orchestrated with TypeSafe 
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Skill Chain Orchestrator (Jev + Design Graph)
