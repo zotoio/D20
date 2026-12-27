@@ -36,6 +36,8 @@ New games start as flat grey boxes. Art, effects and downloads wait until the ga
 | 7. VFX and adaptive audio | Every important event can be seen and heard, backed by an adaptive soundtrack | |
 | 8. Playtest & intro video | At least three playtest rounds (fixing the worst problem each time) plus a creative `zoto`-rendered intro video with an adaptive soundtrack | |
 
+Local **NVIDIA GPUs and Linux are optional** — you do not need them to use D20. Browser games and many stacks run without them. Some technical pipelines (local 3D generation, heavy motion models, and similar) may assume an environment like that when you opt into them.
+
 The agent also checks your computer before suggesting tools, so it will not download a 24 GB model for a laptop that cannot run it:
 
 ```bash
