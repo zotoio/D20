@@ -7,7 +7,7 @@ description: >-
 
 # D20-inception
 
-Start a **spec-backed game plan** before building. Ensures **Zoto Spec System** (>=0.9.0) is available, runs the bundled inception template, adapts interview depth to complexity, and writes brief/plan artifacts in the workspace.
+Start a **spec-backed game plan** before building. Ensures **Zoto Spec System** (>=0.10.0) is installed or upgraded from zotoio/zoto-agents, runs the bundled inception template with adaptive branches, obtains plan approval, then guides `/z-spec-create` and `/z-spec-execute`.
 
 ## Usage
 
@@ -20,7 +20,7 @@ Start a **spec-backed game plan** before building. Ensures **Zoto Spec System** 
 ## Instructions
 
 1. Load and follow **`d20-inception`** (`skills/d20-inception/SKILL.md`).
-2. Run **`ensure-spec-system.mjs`** before any interview questions.
+2. Run **`ensure-spec-system.mjs`** (install/upgrade) before any interview questions; resolve paths from the D20 plugin root.
 3. Delegate template mechanics to installed **`zoto-spec-inception`** (never reimplement the engine in D20).
 4. Use **`askQuestion`** for all user choices.
 

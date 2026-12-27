@@ -1,6 +1,6 @@
 ---
 name: d20-inception
-description: D20 entry for template-guided game inception. Ensures Zoto Spec System 0.9.0+ from zotoio/zoto-agents, runs the d20-game-inception template via zoto-spec-inception, captures game-director stages 1-4, and hands off to /z-spec-create. Use for spec-backed game planning instead of jumping straight into game-director.
+description: D20 entry for template-guided game inception. Ensures Zoto Spec System 0.10.0+ from zotoio/zoto-agents (install/upgrade), runs d20-game-inception with adaptive branches, plan approval, and template-guided spec create/execute. Use for spec-backed game planning.
 license: MIT
 metadata:
   plugin: open-game-studio
@@ -9,7 +9,7 @@ metadata:
 
 # D20 inception
 
-Bridge **Open Game Studio** discovery (eight-stage workflow, stages **1–4** here) with the **Zoto Spec System** (template-guided interview → brief → plan → `/z-spec-create`).
+Bridge **Open Game Studio** discovery (eight-stage workflow, stages **1–4** here) with **Zoto Spec System** (template-guided interview → brief → approved plan → `/z-spec-create` → `/z-spec-execute`).
 
 ## When to use
 
@@ -18,57 +18,45 @@ Bridge **Open Game Studio** discovery (eight-stage workflow, stages **1–4** he
 
 For immediate grey-box building without specs, keep using **`game-director`**.
 
-## Step 0 — Ensure Spec System
+## Step 0 — Ensure Spec System (install or upgrade)
 
-From the plugin root:
-
-```bash
-node skills/d20-inception/scripts/ensure-spec-system.mjs --required 0.9.0
-```
-
-- **`status: ok`** → continue.
-- Otherwise explain what will be installed from **https://github.com/zotoio/zoto-agents** (plugin **`zoto-spec-system`**, minimum **0.9.0**). After install, tell the user to **reload the host** before continuing. Do not install from unofficial sources.
-
-When a sibling **`zoto-agents`** checkout exists, you may validate with:
+Resolve **plugin root** as the D20 plugin directory (directory containing `plugin.json` at the repo root), then run:
 
 ```bash
-pnpm --filter @zoto-agents/zoto-spec-system exec tsx scripts/spec-plugin-probe.ts --required 0.9.0
+node skills/d20-inception/scripts/ensure-spec-system.mjs --required 0.10.0
 ```
+
+Default behavior **installs or upgrades** from **https://github.com/zotoio/zoto-agents** at pinned tag `v0.10.0` when missing/outdated. The script prints JSON including `message`, `installResult`, and `reloadRequired`.
+
+- Tell the user what version is being installed and from which official URL.
+- When `reloadRequired` is true, pause until the user reloads the host, then re-run the ensure script before continuing.
+- Development override: `ZOTO_SPEC_INSTALL_SOURCE_DIR=/path/to/plugins/zoto-spec-system`.
 
 ## Step 1 — Host preconditions
 
-If **`.zoto/spec-system/config.yml`** is missing in the **game workspace**, run **`/z-spec-init`** there (not inside the D20 plugin repo unless that is the workspace).
+If **`.zoto/spec-system/config.yml`** is missing in the **game workspace**, run **`/z-spec-init`** there.
 
-## Step 2 — Run generic inception with the D20 template
+## Step 2 — Run generic inception (plugin-relative template path)
 
-Template path (this plugin):
+From the **D20 plugin root** (where `plugin.json` lives), the template path is:
 
 ```text
 skills/d20-inception/templates/d20-game-inception.template.yml
 ```
 
-Load **`zoto-spec-inception`** from the installed Spec System plugin and pass:
+Load **`zoto-spec-inception`** from the installed Spec System plugin. Use **`node <specPluginRoot>/scripts/spec-run.mjs`** for all CLIs (no `pnpm` in the game repo).
 
-- `--template` → path above
-- optional seed brief from `$ARGUMENTS` or `@file`
+Pass `--template` with the path above (absolute path = plugin root + segment). Optional seed brief from `$ARGUMENTS` or `@file`. Use `--resume` / `--save-session` for long interviews (`persistence.sessionArtifact` in the template).
 
-Follow that skill exactly: validate template, run `spec-inception-plan`, adaptive `askQuestion` loop, write:
+## Step 3 — Plan approval
 
-- `artifacts/d20-inception-brief.md`
-- `artifacts/d20-inception-plan.md`
+Before `/z-spec-create`, obtain explicit user approval of `artifacts/d20-inception-plan.md` (`execution.requiresPlanApproval`).
 
-## Step 3 — Handoff
+## Step 4 — Spec create & execute
 
-Offer **`/z-spec-create`** with `@artifacts/d20-inception-brief.md` and prepend:
-
-```markdown
-REQUIREMENTS_GATE: satisfied
-
-Gathered requirements:
-- (bullets from captured brief fields)
-```
-
-After the spec is approved, continue with **`game-director`** for stage execution (grey box onward).
+1. Write handoff JSON via `spec-inception-handoff` to `.zoto/spec-system/inception/d20-game-inception.handoff.json`.
+2. Run **`/z-spec-create`** with `@artifacts/d20-inception-brief.md` and the handoff file.
+3. After the spec is **Ready for Review**, run **`/z-spec-execute`** following template execution stages (`game-director`, `worlds-and-atmosphere`, `package-and-ship`, checkpoints in the template).
 
 ## Eight stages referenced
 
@@ -78,10 +66,10 @@ After the spec is approved, continue with **`game-director`** for stage executio
 | 2. Grey box | Plan scope in brief | `greybox-and-feel` |
 | 3. Fun check | Success criteria captured | `greybox-and-feel` |
 | 4. Game feel | Feel priorities captured | `greybox-and-feel` |
-| 5–8. World, VFX/audio, playtest | Out of scope here | `worlds-and-atmosphere`, `package-and-ship`, … |
+| 5–8. World, VFX/audio, playtest | Template execution guidance | `worlds-and-atmosphere`, `package-and-ship`, … |
 
 Source of truth: `skills/game-director/SKILL.md` §4.
 
 ## Progress
 
-Use `TodoWrite` for: ensure spec system, validate template, interview, artifacts, spec handoff.
+Use `TodoWrite` for: ensure/install spec system, validate template, interview, artifacts, plan approval, handoff, spec create, spec execute.
