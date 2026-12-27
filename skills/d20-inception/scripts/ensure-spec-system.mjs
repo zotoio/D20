@@ -1,31 +1,33 @@
 #!/usr/bin/env node
 /**
- * Ensure Zoto Spec System is present and new enough for inception templates.
- * Official install source: https://github.com/zotoio/zoto-agents (plugin zoto-spec-system).
+ * Ensure Zoto Spec System is present, installs or upgrades from zotoio/zoto-agents when needed.
  *
  * Usage:
- *   node skills/d20-inception/scripts/ensure-spec-system.mjs [--required 0.9.0]
+ *   node skills/d20-inception/scripts/ensure-spec-system.mjs [--required 0.10.0] [--install] [--dry-run]
  *
- * Exit 0 when ok; 1 when missing/outdated; writes JSON to stdout.
+ * Exit 0 when ok; non-zero when install failed. JSON on stdout.
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
+import { get as httpsGet } from "node:https";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PLUGIN_ROOT_HINTS = [
-  process.env.ZOTO_SPEC_PLUGIN_ROOT && resolve(process.env.ZOTO_SPEC_PLUGIN_ROOT),
-  "/workspace/plugins/zoto-spec-system",
-  join(process.cwd(), "plugins", "zoto-spec-system"),
-  join(resolve(__dirname, "..", "..", ".."), "..", "zoto-agents", "plugins", "zoto-spec-system"),
-  join(resolve(__dirname, "..", "..", ".."), "..", "..", "workspace", "plugins", "zoto-spec-system"),
-].filter(Boolean);
-
-const REQUIRED_DEFAULT = "0.9.0";
-const INSTALL_DOC =
-  "Install Zoto Spec System from https://github.com/zotoio/zoto-agents (Cursor: `cursor plugin install zoto-spec-system`, or copy plugins/zoto-spec-system from tag v0.9.0+). Reload the host after install.";
+const REQUIRED_DEFAULT = "0.10.0";
+const RELEASE_REF_DEFAULT = process.env.ZOTO_SPEC_INSTALL_REF ?? "v0.10.0";
+const INSTALL_REPO = "zotoio/zoto-agents";
+const INSTALL_URL = `https://github.com/${INSTALL_REPO}`;
+const PLUGIN_SUBPATH = "plugins/zoto-spec-system";
 
 function parseSemver(v) {
   const m = String(v).trim().match(/^(\d+)\.(\d+)\.(\d+)/);
@@ -62,81 +64,191 @@ function readVersion(root) {
   }
 }
 
-function scanCursorPlugins(base, depth) {
+function scanPlugins(base, depth) {
   if (depth <= 0 || !existsSync(base)) return [];
   const hits = [];
   for (const ent of readdirSync(base, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
     const full = join(base, ent.name);
     if (ent.name === "zoto-spec-system" && hasMarkers(full)) hits.push(full);
-    hits.push(...scanCursorPlugins(full, depth - 1));
+    hits.push(...scanPlugins(full, depth - 1));
   }
   return hits;
 }
 
+function probeRoots() {
+  const home = homedir();
+  return [
+    process.env.ZOTO_SPEC_PLUGIN_ROOT && resolve(process.env.ZOTO_SPEC_PLUGIN_ROOT),
+    join(home, ".cursor", "plugins", "local"),
+    join(home, ".cursor", "plugins"),
+    join(home, ".cursor", "plugins", "cache"),
+    join(home, ".claude", "plugins"),
+    join(process.env.CODEX_HOME ?? join(home, ".codex"), "plugins", "local"),
+    join(process.env.CODEX_HOME ?? join(home, ".codex"), "plugins"),
+  ].filter(Boolean);
+}
+
 function resolvePluginRoot() {
   const env = process.env.ZOTO_SPEC_PLUGIN_ROOT;
-  if (env) {
-    const abs = resolve(env);
-    if (hasMarkers(abs)) return abs;
-  }
-  for (const hint of PLUGIN_ROOT_HINTS) {
-    if (hasMarkers(hint)) return hint;
-  }
-  const bases = [
-    join(homedir(), ".cursor", "plugins"),
-    join(homedir(), ".cursor", "plugins", "cache"),
-    join(homedir(), ".cursor", "plugins", "local"),
-  ];
-  const candidates = bases.flatMap((b) => scanCursorPlugins(b, 4));
+  if (env && hasMarkers(resolve(env))) return resolve(env);
+  const candidates = probeRoots().flatMap((b) => scanPlugins(b, 4));
   if (candidates.length === 0) return null;
-  candidates.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  candidates.sort((a, b) => {
+    const va = parseSemver(readVersion(a) ?? "0.0.0");
+    const vb = parseSemver(readVersion(b) ?? "0.0.0");
+    if (va && vb) {
+      for (let i = 0; i < 3; i++) {
+        if (va[i] !== vb[i]) return vb[i] - va[i];
+      }
+    }
+    return statSync(b).mtimeMs - statSync(a).mtimeMs;
+  });
   return candidates[0];
 }
 
-function main() {
-  const reqIdx = process.argv.indexOf("--required");
-  const required = reqIdx >= 0 ? process.argv[reqIdx + 1] : REQUIRED_DEFAULT;
+function probe(required) {
   const root = resolvePluginRoot();
   if (!root) {
-    const payload = {
-      status: "missing",
-      requiredVersion: required,
-      installSource: "https://github.com/zotoio/zoto-agents",
-      reloadRequired: true,
-      message: INSTALL_DOC,
-    };
-    console.log(JSON.stringify(payload, null, 2));
-    process.exit(1);
+    return { status: "missing", pluginRoot: null, installedVersion: null, requiredVersion: required };
   }
   const version = readVersion(root);
   if (!version || !semverGte(version, required) || !hasInception(root)) {
-    const payload = {
+    return {
       status: !hasInception(root) ? "missing_capability" : "outdated",
       pluginRoot: root,
       installedVersion: version,
       requiredVersion: required,
-      installSource: "https://github.com/zotoio/zoto-agents",
-      reloadRequired: true,
-      message: INSTALL_DOC,
     };
-    console.log(JSON.stringify(payload, null, 2));
-    process.exit(1);
   }
-  console.log(
-    JSON.stringify(
-      {
-        status: "ok",
-        pluginRoot: root,
-        installedVersion: version,
-        requiredVersion: required,
-        reloadRequired: false,
-        message: `Spec System ${version} ready.`,
-      },
-      null,
-      2,
-    ),
-  );
+  return {
+    status: "ok",
+    pluginRoot: root,
+    installedVersion: version,
+    requiredVersion: required,
+    reloadRequired: false,
+  };
 }
 
-main();
+async function downloadFile(url, dest) {
+  await new Promise((resolvePromise, reject) => {
+    const fetch = (u, n) => {
+      httpsGet(u, (res) => {
+        if (res.statusCode === 301 || res.statusCode === 302) {
+          if (!res.headers.location) reject(new Error("redirect"));
+          else fetch(res.headers.location, n + 1);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        const out = createWriteStream(dest);
+        res.pipe(out);
+        out.on("finish", resolvePromise);
+        out.on("error", reject);
+      }).on("error", reject);
+    };
+    fetch(url, 0);
+  });
+}
+
+function findPluginInExtract(root) {
+  const direct = join(root, PLUGIN_SUBPATH);
+  if (existsSync(direct)) return direct;
+  for (const ent of readdirSync(root, { withFileTypes: true })) {
+    if (!ent.isDirectory()) continue;
+    const c = join(root, ent.name, PLUGIN_SUBPATH);
+    if (existsSync(c)) return c;
+  }
+  return null;
+}
+
+async function extractArchive(archive, dest) {
+  mkdirSync(dest, { recursive: true });
+  spawnSync("tar", ["-xzf", archive, "-C", dest], { stdio: "pipe" });
+  const plugin = findPluginInExtract(dest);
+  if (!plugin) throw new Error(`Missing ${PLUGIN_SUBPATH} in archive`);
+  return plugin;
+}
+
+function runInstallCli(pluginRoot, args, dryRun) {
+  const run = join(pluginRoot, "scripts", "spec-run.mjs");
+  const bundled = join(pluginRoot, "cli", "spec-plugin-install.mjs");
+  const cmd = existsSync(run)
+    ? [process.execPath, run, "spec-plugin-install", "--", ...args]
+    : existsSync(bundled)
+      ? [process.execPath, bundled, ...args]
+      : null;
+  if (!cmd) throw new Error("Install CLI not found in downloaded Spec System plugin");
+  if (dryRun) return { status: 0, stdout: '{"action":"dry-run"}' };
+  return spawnSync(cmd[0], cmd.slice(1), {
+    encoding: "utf-8",
+    env: { ...process.env, ZOTO_SPEC_PLUGIN_ROOT: pluginRoot },
+  });
+}
+
+async function install(required, dryRun) {
+  const sourceDir = process.env.ZOTO_SPEC_INSTALL_SOURCE_DIR;
+  let stagingRoot = sourceDir ? resolve(sourceDir) : null;
+
+  if (!stagingRoot) {
+    const tmp = join(process.env.TMPDIR ?? "/tmp", `d20-spec-install-${Date.now()}`);
+    const archive = join(tmp, "zoto-agents.tgz");
+    mkdirSync(tmp, { recursive: true });
+    const url = `${INSTALL_URL}/archive/refs/tags/${RELEASE_REF_DEFAULT}.tar.gz`;
+    if (!dryRun) await downloadFile(url, archive);
+    stagingRoot = dryRun ? null : await extractArchive(archive, join(tmp, "extract"));
+  }
+
+  const args = [
+    "--required",
+    required,
+    "--ref",
+    RELEASE_REF_DEFAULT,
+    ...(stagingRoot ? ["--source-dir", stagingRoot] : []),
+    ...(dryRun ? ["--dry-run"] : []),
+  ];
+
+  const execRoot = stagingRoot ?? resolve(sourceDir);
+  const res = runInstallCli(execRoot, args, dryRun);
+  if (res.status !== 0) {
+    throw new Error(res.stderr || res.stdout || "spec-plugin-install failed");
+  }
+  return JSON.parse(res.stdout || "{}");
+}
+
+async function main() {
+  const reqIdx = process.argv.indexOf("--required");
+  const required = reqIdx >= 0 ? process.argv[reqIdx + 1] : REQUIRED_DEFAULT;
+  const doInstall = !process.argv.includes("--no-install");
+  const dryRun = process.argv.includes("--dry-run");
+
+  let state = probe(required);
+  let installResult = null;
+
+  if (state.status !== "ok" && doInstall) {
+    installResult = await install(required, dryRun);
+    if (!dryRun) state = probe(required);
+  }
+
+  const payload = {
+    ...state,
+    installSource: INSTALL_URL,
+    releaseRef: RELEASE_REF_DEFAULT,
+    installResult,
+    reloadRequired: state.status !== "ok" || Boolean(installResult?.probe?.reloadRequired),
+    message:
+      state.status === "ok"
+        ? `Spec System ${state.installedVersion} ready at ${state.pluginRoot}.`
+        : `Spec System ${state.status}; install from ${INSTALL_URL} @ ${RELEASE_REF_DEFAULT}.`,
+  };
+
+  console.log(JSON.stringify(payload, null, 2));
+  process.exit(state.status === "ok" ? 0 : 1);
+}
+
+main().catch((err) => {
+  console.error(JSON.stringify({ status: "error", message: String(err) }));
+  process.exit(2);
+});
