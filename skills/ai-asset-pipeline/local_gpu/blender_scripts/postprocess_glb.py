@@ -24,8 +24,9 @@ def main() -> None:
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
     total_faces = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH" and o.data)
-    if total_faces * 2 > max_tris_s and total_faces > 0:
-        ratio = max(0.05, min(1.0, (max_tris_s / 2) / total_faces))
+    # GLB imports are overwhelmingly triangle soups; budget is triangle count, not quad×2.
+    if total_faces > max_tris_s and total_faces > 0:
+        ratio = max(0.05, min(1.0, max_tris_s / total_faces))
         for obj in bpy.data.objects:
             if obj.type != "MESH" or not obj.data:
                 continue

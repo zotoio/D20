@@ -147,6 +147,44 @@ def _ensure_cmake_tools(py: Path, root: Path) -> Path:
     return native
 
 
+def _torch_wheel_tags(py: Path, env: dict[str, str]) -> tuple[str, str, str] | None:
+    """Return (torch_minor, cuda_tag, cp_tag) for Dao-AILab flash-attn release wheels."""
+    code = """
+import sys
+import torch
+tv = ".".join(torch.__version__.split(".")[:2])
+cuda = torch.version.cuda or ""
+cu = "cu" + cuda.replace(".", "") if cuda else ""
+py = f"cp{sys.version_info.major}{sys.version_info.minor}"
+print(tv, cu, py)
+"""
+    try:
+        out = subprocess.check_output([str(py), "-c", code], env=env, text=True).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    parts = out.split()
+    if len(parts) != 3 or not parts[1].startswith("cu"):
+        return None
+    return parts[0], parts[1], parts[2]
+
+
+def _flash_attn_release_wheel_urls(version: str, py: Path, env: dict[str, str]) -> list[str]:
+    tags = _torch_wheel_tags(py, env)
+    if tags is None:
+        return []
+    torch_minor, cu_tag, cp_tag = tags
+    base = f"https://github.com/Dao-AILab/flash-attention/releases/download/v{version}"
+    abi_flags = ("FALSE", "TRUE")
+    urls: list[str] = []
+    for abi in abi_flags:
+        name = (
+            f"flash_attn-{version}+{cu_tag}torch{torch_minor}cxx11abi{abi}-"
+            f"{cp_tag}-{cp_tag}-linux_x86_64.whl"
+        )
+        urls.append(f"{base}/{name}")
+    return urls
+
+
 def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) -> list[str]:
     """Prefer a prebuilt wheel; fall back to source build with TMPDIR on the install-root FS."""
     warnings: list[str] = []
@@ -154,15 +192,23 @@ def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) ->
     env = install_env(py, root)
     _run([str(py), "-m", "pip", "install", "-U", "pip", "wheel"], env=env)
     pin = f"flash-attn=={version}"
-    # Fast path: only-binary skips compile when a matching wheel exists.
+    # Fast path: PyPI only-binary, then official GitHub release wheels (common on RTX + torch 2.6).
     try:
         _run([str(py), "-m", "pip", "install", pin, "--only-binary=:all:"], env=env)
         return warnings
     except subprocess.CalledProcessError:
-        warnings.append(
-            f"no prebuilt {pin} wheel for this torch/CUDA/Python; "
-            f"building from source under {build_tmp_dir(root)} (not /tmp)"
-        )
+        pass
+    for url in _flash_attn_release_wheel_urls(version, py, env):
+        try:
+            _run([str(py), "-m", "pip", "install", url], env=env)
+            warnings.append(f"installed flash-attn from release wheel {url.rsplit('/', 1)[-1]}")
+            return warnings
+        except subprocess.CalledProcessError:
+            continue
+    warnings.append(
+        f"no prebuilt {pin} wheel for this torch/CUDA/Python; "
+        f"building from source under {build_tmp_dir(root)} (not /tmp)"
+    )
     try:
         _run([str(py), "-m", "pip", "install", "--no-build-isolation", pin], env=env)
     except subprocess.CalledProcessError as err:
@@ -171,6 +217,13 @@ def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) ->
             raise RuntimeError(f"SkinTokens requires flash-attn; {msg}") from err
         warnings.append(f"{msg} (optional on this host)")
     return warnings
+
+
+def ensure_trellis2_package(py: Path, trellis_src: Path, root: Path) -> None:
+    """Editable install + PYTHONPATH-safe import for installs created before -e was added."""
+    if not (trellis_src / "pyproject.toml").is_file() and not (trellis_src / "setup.py").is_file():
+        return
+    _pip_no_isolation(py, "-e", str(trellis_src), root=root)
 
 
 def checkout_repo(url: str, dest: Path, commit: str, *, recursive: bool = False) -> str:
@@ -327,6 +380,11 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     if skip:
         if (dest / "requirements.txt").is_file():
             _pip(py, "-r", str(dest / "requirements.txt"))
+        ensure_trellis2_package(py, dest, root)
+        try:
+            warnings.extend(install_flash_attn(py, "2.7.3", root, required=False))
+        except RuntimeError as err:
+            warnings.append(str(err))
         warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
 
@@ -347,7 +405,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "easydict",
         "opencv-python-headless",
         "trimesh",
-        "transformers",
+        "transformers==4.49.2",
         "tensorboard",
         "pandas",
         "lpips",
@@ -364,9 +422,10 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         _pip(py, "pillow", root=root)
         warnings.append("pillow-simd build failed; installed pillow (install libjpeg-dev for simd)")
 
-    warnings.extend(install_flash_attn(py, "2.7.3", root, required=False))
-
     _install_trellis_extensions(py, dest, root, pins)
+    ensure_trellis2_package(py, dest, root)
+
+    warnings.extend(install_flash_attn(py, "2.7.3", root, required=True))
 
     spec = (pins.get("models") or {}).get("trellis2") or {}
     local = expected_model_dir(pins, "trellis2")

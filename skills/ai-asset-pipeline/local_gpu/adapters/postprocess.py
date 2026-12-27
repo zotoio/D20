@@ -9,7 +9,14 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from ..studio import blender_argv, find_blender, spawn_blender_visible, write_blender_startup_no_splash
+from ..studio import (
+    blender_argv,
+    blender_env_for_studio,
+    blender_user_scripts_dir,
+    find_blender,
+    spawn_blender_visible,
+    write_blender_startup_no_splash,
+)
 from ..validators import validate_glb_budget
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture
@@ -55,30 +62,56 @@ class PostprocessAdapter:
         lod_ratios = ctx.budgets.get("lod_ratios") if ctx.budgets.get("generate_lods") else []
         import json as _json
 
+        user_scripts = blender_user_scripts_dir(ctx.install_root)
+        write_blender_startup_no_splash(user_scripts)
+        script_args = [
+            str(glb_path),
+            str(out),
+            str(scale),
+            str(max_tris),
+            _json.dumps(lod_ratios) if lod_ratios else "",
+        ]
         argv = blender_argv(
             blender_bin,
             headless=headless,
             script=script,
-            script_args=[
-                str(glb_path),
-                str(out),
-                str(scale),
-                str(max_tris),
-                _json.dumps(lod_ratios) if lod_ratios else "",
-            ],
+            script_args=script_args,
         )
+        studio_env = blender_env_for_studio(user_scripts_dir=user_scripts)
+
+        def _run_headless() -> subprocess.CompletedProcess[str]:
+            head_argv = blender_argv(
+                blender_bin,
+                headless=True,
+                script=script,
+                script_args=script_args,
+            )
+            return subprocess.run(
+                head_argv, capture_output=True, text=True, check=False, env=studio_env
+            )
+
         if headless:
-            proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+            proc = _run_headless()
             if proc.returncode != 0:
                 ctx.telemetry.record("stage_fail", stage=self.name, stderr=proc.stderr[-1500:])
                 return StageOutput(ok=False, issues=["blender_post_failed"], meta={"stderr": proc.stderr[-400:]})
         else:
-            user_scripts = ctx.install_root / "blender_user_scripts"
-            write_blender_startup_no_splash(user_scripts)
             pop = spawn_blender_visible(blender_bin, argv, user_scripts_dir=user_scripts)
-            proc = pop.wait(timeout=3600)
-            if proc != 0:
-                return StageOutput(ok=False, issues=["blender_post_failed_visible"])
+            rc = pop.wait(timeout=3600)
+            if rc != 0:
+                ctx.telemetry.record(
+                    "stage_warn",
+                    stage=self.name,
+                    detail="visible_blender_failed_retry_headless",
+                    stderr=(pop.stderr.read() if pop.stderr else "")[-800:],
+                )
+                proc = _run_headless()
+                if proc.returncode != 0:
+                    return StageOutput(
+                        ok=False,
+                        issues=["blender_post_failed_visible"],
+                        meta={"stderr": proc.stderr[-400:], "fallback": "headless"},
+                    )
 
         if shutil.which("pnpm"):
             self._gltf_transform(ctx, out)

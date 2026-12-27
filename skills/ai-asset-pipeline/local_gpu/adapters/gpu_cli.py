@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..d20_root import find_d20_root
+from ..d20_root import find_d20_root, skill_dir
+from ..upstream.trellis2_runtime import trellis2_src_dir
 from ..install.python_runtime import venv_bin_dir
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture, try_existing_glb, try_existing_audio, try_mesh2motion_cc0
@@ -63,6 +64,12 @@ def _gpu_env(ctx: AdapterContext, tool: str) -> dict[str, str]:
     if py.is_file() or py.is_symlink():
         # absolute() — not resolve() — keeps uv-symlinked python's sibling cmake/ninja on PATH.
         env["PATH"] = str(venv_bin_dir(py)) + os.pathsep + os.environ.get("PATH", "")
+    py_paths = [str(skill_dir())]
+    t2 = trellis2_src_dir(ctx.install_root)
+    if t2 is not None:
+        py_paths.insert(0, str(t2))
+    existing = env.get("PYTHONPATH") or os.environ.get("PYTHONPATH")
+    env["PYTHONPATH"] = os.pathsep.join(py_paths + ([existing] if existing else []))
     return env
 
 

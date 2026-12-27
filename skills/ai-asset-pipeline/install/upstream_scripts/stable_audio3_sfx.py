@@ -9,9 +9,14 @@ import os
 from pathlib import Path
 
 import torch
-import torchaudio
 from stable_audio_3.loading_utils import load_diffusion_cond
 from stable_audio_3.model import StableAudioModel
+
+from local_gpu.upstream.stable_audio_util import (  # noqa: E402
+    audio_tensor_for_save,
+    stable_audio_sample_rate,
+    write_pcm16_wav,
+)
 
 
 def _local_sfx_dir() -> Path | None:
@@ -28,26 +33,7 @@ def _local_sfx_dir() -> Path | None:
     return None
 
 
-def _audio_tensor_for_save(audio) -> torch.Tensor:
-    tensor = audio
-    if isinstance(tensor, (list, tuple)):
-        tensor = tensor[0]
-    if hasattr(tensor, "detach"):
-        tensor = tensor.detach()
-    if hasattr(tensor, "cpu"):
-        tensor = tensor.cpu()
-    if not isinstance(tensor, torch.Tensor):
-        raise TypeError(f"unexpected audio type: {type(tensor)!r}")
-    if tensor.dim() == 3:
-        tensor = tensor.squeeze(0)
-    elif tensor.dim() == 1:
-        tensor = tensor.unsqueeze(0)
-    if tensor.dim() != 2:
-        raise ValueError(f"expected 2D audio tensor (channels, samples), got shape {tuple(tensor.shape)}")
-    return tensor.float()
-
-
-def _load_model(model_name: str) -> StableAudioModel:
+def _load_model(model_name: str) -> tuple[StableAudioModel, dict | None]:
     local = _local_sfx_dir()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model_half = bool(torch.cuda.is_available())
@@ -60,8 +46,9 @@ def _load_model(model_name: str) -> StableAudioModel:
         model = load_diffusion_cond(model_config, str(ckpt_path), device=device, model_half=model_half)
         model.use_lora = False
         model.lora_names = []
-        return StableAudioModel(model, model_config, device, model_half)
-    return StableAudioModel.from_pretrained(model_name, device=device, model_half=model_half)
+        return StableAudioModel(model, model_config, device, model_half), model_config
+    loaded = StableAudioModel.from_pretrained(model_name, device=device, model_half=model_half)
+    return loaded, None
 
 
 def main() -> int:
@@ -73,10 +60,11 @@ def main() -> int:
     p.add_argument("--model", default="small-sfx")
     args = p.parse_args()
 
-    model = _load_model(args.model)
+    model, model_config = _load_model(args.model)
     audio = model.generate(prompt=args.prompt, duration=args.duration, seed=args.seed)
-    tensor = _audio_tensor_for_save(audio)
-    torchaudio.save(args.output, tensor, model.sample_rate)
+    tensor = audio_tensor_for_save(audio)
+    sample_rate = stable_audio_sample_rate(model, model_config)
+    write_pcm16_wav(args.output, tensor, sample_rate)
     return 0
 
 

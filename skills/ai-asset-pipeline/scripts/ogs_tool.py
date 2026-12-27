@@ -14,8 +14,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SKILL_DIR))
 
-from local_gpu.d20_root import find_d20_root  # noqa: E402
+from local_gpu.d20_root import find_d20_root, skill_dir  # noqa: E402
 from local_gpu.install.python_runtime import venv_bin_dir  # noqa: E402
+from local_gpu.upstream.trellis2_runtime import trellis2_src_dir  # noqa: E402
 from local_gpu.upstream.paths import (  # noqa: E402
     install_root,
     local_kimodo_checkpoint_dir,
@@ -45,6 +46,12 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
 
 def _tool_env(py: Path | None = None) -> dict[str, str]:
     env: dict[str, str] = {"OGS_LOCAL_GPU_ROOT": str(install_root())}
+    skill = skill_dir()
+    path_extra: list[str] = [str(skill)]
+    t2 = trellis2_src_dir(install_root())
+    if t2 is not None:
+        path_extra.insert(0, str(t2))
+    env["PYTHONPATH"] = os.pathsep.join(path_extra + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
     local = local_trellis2_model()
     if local:
         env["OGS_TRELLIS2_MODEL"] = str(local)
