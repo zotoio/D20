@@ -36,6 +36,25 @@ except Exception:
             return out.transpose(1, 2), None
 """
 
+_MICHE_FLASH3_IMPORT = """try:
+    from flash_attn_interface import flash_attn_func
+    print("use flash attention 3.")
+    _use_flash3 = True
+except:
+    print("use flash attention 2.")
+    _use_flash3 = False
+"""
+
+_MICHE_FLASH3_SDPA = """try:
+    from flash_attn_interface import flash_attn_func
+    print("use flash attention 3.")
+    _use_flash3 = True
+except Exception:
+    # D20: flash-attn skipped (no OSV-clean torch 2.14 wheel); SDPA path below.
+    print("use flash attention 2.")
+    _use_flash3 = False
+"""
+
 _SPARSE_SDPA_HELPER = '''
 def _ogs_sparse_sdpa_varlen(q, k, v, q_seqlen, kv_seqlen):
     """Packed varlen SDPA (block-diagonal) — avoids flash-attn / broken xformers.fmha."""
@@ -53,6 +72,95 @@ def _ogs_sparse_sdpa_varlen(q, k, v, q_seqlen, kv_seqlen):
         kv_start += kvs_i
     return torch.cat(outs, dim=0) if outs else q
 '''
+
+_FLASH_ATTN_INTERFACE_SHIM = '''\
+"""D20 SDPA stand-in for flash_attn_interface (no vulnerable flash-attn wheel)."""
+from __future__ import annotations
+
+def flash_attn_func(q, k, v, *args, **kwargs):
+    import torch.nn.functional as F
+    out = F.scaled_dot_product_attention(
+        q.transpose(1, 2),
+        k.transpose(1, 2),
+        v.transpose(1, 2),
+        dropout_p=float(kwargs.get("dropout_p") or 0.0),
+        is_causal=bool(kwargs.get("causal") or kwargs.get("is_causal") or False),
+    )
+    return out.transpose(1, 2), None
+'''
+
+_FLASH_ATTN_PKG_INIT = '''\
+"""D20 minimal flash_attn package stub — SDPA only, no CUDA extension."""
+from .flash_attn_interface import flash_attn_func
+
+__all__ = ["flash_attn_func"]
+'''
+
+_FLASH_ATTN_PKG_INTERFACE = '''\
+"""D20 SDPA stand-in under flash_attn.flash_attn_interface."""
+from flash_attn_interface import flash_attn_func
+
+__all__ = ["flash_attn_func"]
+'''
+
+
+def write_flash_attn_sdpa_shims(site_packages: Path) -> list[Path]:
+    """
+    Install importable SDPA stand-ins so SkinTokens (and similar) import paths succeed
+    when flash-attn wheels are skipped for security / torch pin reasons.
+    """
+    written: list[Path] = []
+    site_packages.mkdir(parents=True, exist_ok=True)
+    top = site_packages / "flash_attn_interface.py"
+    top.write_text(_FLASH_ATTN_INTERFACE_SHIM, encoding="utf-8")
+    written.append(top)
+    pkg = site_packages / "flash_attn"
+    pkg.mkdir(parents=True, exist_ok=True)
+    init_py = pkg / "__init__.py"
+    init_py.write_text(_FLASH_ATTN_PKG_INIT, encoding="utf-8")
+    written.append(init_py)
+    iface = pkg / "flash_attn_interface.py"
+    iface.write_text(_FLASH_ATTN_PKG_INTERFACE, encoding="utf-8")
+    written.append(iface)
+    return written
+
+
+def _patch_skintokens_flash_import(path: Path) -> None:
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    if "D20: no OSV-clean flash-attn" in text:
+        return
+    if _SKINTOKENS_FLASH_IMPORT in text:
+        path.write_text(text.replace(_SKINTOKENS_FLASH_IMPORT, _SKINTOKENS_FLASH_SDPA), encoding="utf-8")
+        return
+    if "flash_attn.flash_attn_interface" in text or "from flash_attn_interface import flash_attn_func" in text:
+        patched = re.sub(
+            r"try:\n    from flash_attn_interface import flash_attn_func.*?(?=\n\nclass |\nclass )",
+            _SKINTOKENS_FLASH_SDPA + "\n",
+            text,
+            count=1,
+            flags=re.S,
+        )
+        if patched != text:
+            path.write_text(patched, encoding="utf-8")
+
+
+def _force_skintokens_sdpa_attn(path: Path) -> None:
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    patched = text
+    patched = patched.replace(
+        'attn_implementation="flash_attention_2"',
+        'attn_implementation="sdpa"',
+    )
+    patched = patched.replace(
+        '_attn_implementation="flash_attention_2"',
+        '_attn_implementation="sdpa"',
+    )
+    if patched != text:
+        path.write_text(patched, encoding="utf-8")
 
 
 def patch_skintokens_repo(dest: Path) -> None:
@@ -86,22 +194,112 @@ def patch_skintokens_repo(dest: Path) -> None:
         if patched != text:
             kl.write_text(patched, encoding="utf-8")
 
-    skin = dest / "src" / "model" / "skin_vae_model.py"
-    if skin.is_file():
-        text = skin.read_text(encoding="utf-8")
-        if _SKINTOKENS_FLASH_IMPORT in text:
-            text = text.replace(_SKINTOKENS_FLASH_IMPORT, _SKINTOKENS_FLASH_SDPA)
-            skin.write_text(text, encoding="utf-8")
-        elif "D20: no OSV-clean flash-attn" not in text and "flash_attn.flash_attn_interface" in text:
-            # Partial / hand-edited import — force SDPA fallback block if still dual-only.
-            text = re.sub(
-                r"try:\n    from flash_attn_interface import flash_attn_func.*?(?=\n\nclass )",
-                _SKINTOKENS_FLASH_SDPA + "\n",
-                text,
-                count=1,
-                flags=re.S,
-            )
-            skin.write_text(text, encoding="utf-8")
+    for rel in (
+        "src/model/skin_vae_model.py",
+        "src/model/tokenrig.py",
+    ):
+        _patch_skintokens_flash_import(dest / rel)
+
+    for rel in (
+        "src/model/tokenrig.py",
+        "src/server/spec.py",
+    ):
+        _force_skintokens_sdpa_attn(dest / rel)
+
+    miche = dest / "src" / "model" / "skin_vae" / "autoencoders" / "miche_transformer_blocks.py"
+    if miche.is_file():
+        text = miche.read_text(encoding="utf-8")
+        if _MICHE_FLASH3_IMPORT in text and "D20: flash-attn skipped" not in text:
+            miche.write_text(text.replace(_MICHE_FLASH3_IMPORT, _MICHE_FLASH3_SDPA), encoding="utf-8")
+
+    # Michelangelo only imports flash_attn_interface when use_flash3.is_use; keep a
+    # guarded import so an H100+USE_FLASH3 host still falls back without the wheel.
+    michelangelo = dest / "src" / "model" / "michelangelo" / "models" / "modules" / "transformer_blocks.py"
+    if michelangelo.is_file():
+        text = michelangelo.read_text(encoding="utf-8")
+        old = (
+            "if use_flash3.is_use:\n"
+            "    from flash_attn_interface import flash_attn_func\n"
+            '    print("use flash attention 3.")\n'
+            "else:\n"
+            '    print("use flash attention 2.")\n'
+        )
+        new = (
+            "if use_flash3.is_use:\n"
+            "    try:\n"
+            "        from flash_attn_interface import flash_attn_func\n"
+            '        print("use flash attention 3.")\n'
+            "    except Exception:\n"
+            "        # D20: no flash-attn wheel — force SDPA branch in flash_attention().\n"
+            "        use_flash3.set_use(False)\n"
+            '        print("use flash attention 2.")\n'
+            "else:\n"
+            '    print("use flash attention 2.")\n'
+        )
+        if old in text and "D20: no flash-attn wheel" not in text:
+            michelangelo.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def _patch_qwen3_create_causal_mask_kwargs(text: str) -> str:
+    """Rewrite transformers-4-style create_causal_mask kwargs for 5.27.1."""
+    patched = text
+    old_mask_kwargs = (
+        "            mask_kwargs = {\n"
+        '                "config": self.config,\n'
+        '                "input_embeds": inputs_embeds,\n'
+        '                "attention_mask": attention_mask,\n'
+        '                "cache_position": cache_position,\n'
+        '                "past_key_values": past_key_values,\n'
+    )
+    new_mask_kwargs = (
+        "            mask_kwargs = {\n"
+        '                "config": self.config,\n'
+        '                "inputs_embeds": inputs_embeds,\n'
+        '                "attention_mask": attention_mask,\n'
+        '                "past_key_values": past_key_values,\n'
+    )
+    if old_mask_kwargs in patched:
+        patched = patched.replace(old_mask_kwargs, new_mask_kwargs)
+    else:
+        patched = patched.replace('"input_embeds": inputs_embeds', '"inputs_embeds": inputs_embeds')
+        patched = patched.replace(
+            '                "cache_position": cache_position,\n'
+            '                "past_key_values": past_key_values,\n',
+            '                "past_key_values": past_key_values,\n',
+        )
+
+    old_direct = (
+        "        causal_mask = mask_function(\n"
+        "            config=self.config,\n"
+        "            input_embeds=inputs_embeds,\n"
+        "            attention_mask=attention_mask,\n"
+        "            cache_position=cache_position,\n"
+        "            past_key_values=past_key_values,\n"
+        "            position_ids=text_position_ids,\n"
+        "        )"
+    )
+    new_direct = (
+        "        causal_mask = mask_function(\n"
+        "            config=self.config,\n"
+        "            inputs_embeds=inputs_embeds,\n"
+        "            attention_mask=attention_mask,\n"
+        "            past_key_values=past_key_values,\n"
+        "            position_ids=text_position_ids,\n"
+        "        )"
+    )
+    if old_direct in patched:
+        patched = patched.replace(old_direct, new_direct)
+    else:
+        patched = patched.replace(
+            "            input_embeds=inputs_embeds,\n"
+            "            attention_mask=attention_mask,\n"
+            "            cache_position=cache_position,\n"
+            "            past_key_values=past_key_values,\n",
+            "            inputs_embeds=inputs_embeds,\n"
+            "            attention_mask=attention_mask,\n"
+            "            past_key_values=past_key_values,\n",
+        )
+    return patched
 
 
 def patch_qwen3_tts_repo(dest: Path) -> None:
@@ -116,6 +314,7 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
             "        # D20: MimiModel.upsample/decoder_* are read-only properties on transformers 5.x\n"
             "        # (encoder-only subclass does not need to null them).\n",
         )
+        patched = _patch_qwen3_create_causal_mask_kwargs(patched)
         if patched != text:
             model_py.write_text(patched, encoding="utf-8")
 
@@ -124,6 +323,30 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
         text = modeling.read_text(encoding="utf-8")
         # Migrate stale installer edit that mapped default→linear (breaks without rope factor).
         patched = text.replace('self.rope_type = "linear"', 'self.rope_type = "default"')
+        patched = _patch_qwen3_create_causal_mask_kwargs(patched)
+
+        # AutoModel.from_pretrained injects _from_auto into kwargs; forwarding into the
+        # speech tokenizer re-enters AutoConfig and double-binds the keyword.
+        old_speech = (
+            "        speech_tokenizer = Qwen3TTSTokenizer.from_pretrained(\n"
+            "            speech_tokenizer_dir,\n"
+            "            *model_args,\n"
+            "            **kwargs,\n"
+            "        )"
+        )
+        new_speech = (
+            "        # D20: drop Auto* bookkeeping before nested from_pretrained (transformers 5.27).\n"
+            '        kwargs.pop("_from_auto", None)\n'
+            '        kwargs.pop("_from_pipeline", None)\n'
+            "        speech_tokenizer = Qwen3TTSTokenizer.from_pretrained(\n"
+            "            speech_tokenizer_dir,\n"
+            "            *model_args,\n"
+            "            **kwargs,\n"
+            "        )"
+        )
+        if old_speech in patched and 'kwargs.pop("_from_auto"' not in patched:
+            patched = patched.replace(old_speech, new_speech)
+
         if patched != text:
             modeling.write_text(patched, encoding="utf-8")
 

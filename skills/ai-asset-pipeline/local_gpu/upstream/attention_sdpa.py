@@ -1,25 +1,21 @@
-"""PyTorch SDPA stand-ins for flash-attn / xformers FMHA (no vulnerable wheels required)."""
+"""PyTorch SDPA stand-ins for flash-attn / xformers FMHA (no vulnerable wheels required).
+
+Torch is imported lazily so unit tests can load this module without a GPU stack.
+"""
 
 from __future__ import annotations
 
 from typing import Any, Sequence
 
-import torch
-import torch.nn.functional as F
 
-
-def flash_attn_func(
-    q: torch.Tensor,
-    k: torch.Tensor,
-    v: torch.Tensor,
-    *args: Any,
-    **kwargs: Any,
-) -> tuple[torch.Tensor, None]:
+def flash_attn_func(q: Any, k: Any, v: Any, *args: Any, **kwargs: Any) -> tuple[Any, None]:
     """
     flash-attn layout ``[B, L, H, D]`` → SDPA layout ``[B, H, L, D]``.
 
     Returns ``(out, None)`` to match SkinTokens' flash-attn-3 wrapper shape.
     """
+    import torch.nn.functional as F
+
     out = F.scaled_dot_product_attention(
         q.transpose(1, 2),
         k.transpose(1, 2),
@@ -31,14 +27,17 @@ def flash_attn_func(
 
 
 def _sdpa_varlen_packed(
-    q: torch.Tensor,
-    k: torch.Tensor,
-    v: torch.Tensor,
+    q: Any,
+    k: Any,
+    v: Any,
     q_seqlens: Sequence[int],
     kv_seqlens: Sequence[int],
-) -> torch.Tensor:
+) -> Any:
     """Packed varlen attention ``[T, H, C]`` with per-sample lengths (block-diagonal)."""
-    outs: list[torch.Tensor] = []
+    import torch
+    import torch.nn.functional as F
+
+    outs: list[Any] = []
     q_start = 0
     kv_start = 0
     for qs, kvs in zip(q_seqlens, kv_seqlens):
@@ -59,14 +58,14 @@ def _sdpa_varlen_packed(
 def sparse_attention_sdpa(
     *,
     num_args: int,
-    qkv: torch.Tensor | None = None,
-    q: torch.Tensor | None = None,
-    kv: torch.Tensor | None = None,
-    k: torch.Tensor | None = None,
-    v: torch.Tensor | None = None,
+    qkv: Any | None = None,
+    q: Any | None = None,
+    kv: Any | None = None,
+    k: Any | None = None,
+    v: Any | None = None,
     q_seqlen: Sequence[int],
     kv_seqlen: Sequence[int] | None = None,
-) -> torch.Tensor:
+) -> Any:
     """SDPA path matching TRELLIS.2 sparse ``full_attn`` packed layouts."""
     kv_lens = list(kv_seqlen if kv_seqlen is not None else q_seqlen)
     q_lens = list(q_seqlen)

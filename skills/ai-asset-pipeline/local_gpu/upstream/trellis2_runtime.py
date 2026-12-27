@@ -64,10 +64,15 @@ def apply_transformers_hf_local_snapshots() -> bool:
     """
     Route gated Hub repo ids to on-disk snapshots.
 
-    Patch ``PretrainedConfig.get_config_dict`` (AutoConfig load path) and
-    ``PreTrainedModel.from_pretrained`` (weight load). Do **not** wrap Auto*
-    ``from_pretrained`` — transformers 5.27 passes ``_from_auto`` in ways that
-    double-bind when those entry points are rewrapped.
+    Patch:
+    - ``PretrainedConfig.get_config_dict`` (AutoConfig JSON load)
+    - ``PreTrainedModel.from_pretrained`` (weight load)
+    - ``dynamic_module_utils.get_cached_module_file`` (trust_remote_code modules
+      such as RMBG-2.0 ``BiRefNet_config.py``)
+
+    Do **not** wrap Auto* ``from_pretrained`` — transformers 5.27 merges
+    ``hub_kwargs["_from_auto"]=True`` with caller kwargs that may already contain
+    ``_from_auto``, which double-binds if Auto entry points are rewrapped.
     """
     patched = False
     try:
@@ -86,6 +91,24 @@ def apply_transformers_hf_local_snapshots() -> bool:
 
         PretrainedConfig.get_config_dict = get_config_dict  # type: ignore[method-assign]
         PretrainedConfig._ogs_hf_local_get_config_dict = True
+        patched = True
+
+    try:
+        from transformers import dynamic_module_utils as dmu
+    except ImportError:
+        dmu = None  # type: ignore[assignment]
+    if dmu is not None and not getattr(dmu, "_ogs_hf_local_cached_module", False):
+        original_gcm = dmu.get_cached_module_file
+
+        @wraps(original_gcm)
+        def get_cached_module_file(
+            pretrained_model_name_or_path: Any, module_file: str, *args: Any, **kwargs: Any
+        ) -> Any:
+            pretrained_model_name_or_path = resolve_hf_hub_id(pretrained_model_name_or_path)
+            return original_gcm(pretrained_model_name_or_path, module_file, *args, **kwargs)
+
+        dmu.get_cached_module_file = get_cached_module_file  # type: ignore[method-assign]
+        dmu._ogs_hf_local_cached_module = True
         patched = True
 
     try:

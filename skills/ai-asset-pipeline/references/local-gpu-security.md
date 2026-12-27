@@ -87,11 +87,11 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
 | bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
 | TRELLIS.2 dense/sparse attention | **sdpa/sdpa** when flash-attn absent; sparse SDPA install patch (avoid xformers.fmha + empty mslk) |
-| SkinTokens flash-attn | **skip** vulnerable 2.7.4.post1; SDPA `flash_attn_func` shim in `skin_vae_model.py` |
-| HF local routing | `PretrainedConfig.get_config_dict` + `PreTrainedModel.from_pretrained` only (no Auto* wrap) |
-| CUDA extension reruns | Untracked `build`/`build/` + `*.egg-info` allowed; managed compat paths include Qwen modeling + TRELLIS sparse |
-| TRELLIS.2 RMBG / gated Hub loads | `AutoConfig` + `AutoModel*` `from_pretrained` route to `models/hf_hub/*` snapshots |
-| Qwen3 RoPE `default` / accelerate metadata | Install patches + `prepare_qwen3_runtime()`; **accelerate 1.15.0** |
+| SkinTokens flash-attn | **skip** vulnerable 2.7.4.post1; SDPA site-packages shims + `tokenrig`/`skin_vae_model`/miche patches; force `sdpa` attn |
+| HF local routing | `get_config_dict` + `PreTrainedModel.from_pretrained` + `get_cached_module_file` (no Auto* wrap) |
+| CUDA extension reruns | Untracked `build`/`build/` + `*.egg-info` allowed; managed paths include SkinTokens tokenrig/spec + Qwen modeling + TRELLIS sparse |
+| TRELLIS.2 RMBG / gated Hub loads | Config/weights/dynamic modules route to `models/hf_hub/*` snapshots (incl. `BiRefNet_config.py`) |
+| Qwen3 RoPE / mask / `_from_auto` | Mimi-safe RoPE shim; `inputs_embeds` mask kwargs; strip nested `_from_auto`; **accelerate 1.15.0** |
 | SkinTokens diffusers `LayerNorm` | `patch_skintokens_repo` uses `FP32LayerNorm` alias |
 | OSV “installed” vs ace_step | Theoretical install scan excludes bundled ACE-Step unless its venv is present; use `--scan-venvs` for ground truth |
 | Kimodo Meta Llama gate | Diagnose probes `meta-llama/Meta-Llama-3-8B-Instruct`; no bypass — `TEXT_ENCODER_MODE=api` alternative |

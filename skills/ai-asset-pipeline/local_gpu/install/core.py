@@ -32,6 +32,7 @@ from .upstream_compat import (
     patch_skintokens_repo,
     patch_stable_audio3_repo,
     patch_trellis2_repo,
+    write_flash_attn_sdpa_shims,
 )
 from .editable_deps import (
     filter_dependency_specs,
@@ -170,6 +171,32 @@ def _ensure_trellis2_sparse_attention_backend(py: Path, root: Path) -> list[str]
     return warnings
 
 
+def _site_packages_for_py(py: Path, root: Path) -> Path | None:
+    env = install_env(py, root)
+    try:
+        out = subprocess.check_output(
+            [
+                str(py),
+                "-c",
+                "import site; print(next((p for p in site.getsitepackages() if 'site-packages' in p), ''))",
+            ],
+            env=env,
+            text=True,
+        ).strip()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+    return Path(out) if out else None
+
+
+def install_flash_attn_sdpa_shims(py: Path, root: Path) -> list[str]:
+    """Write SDPA flash_attn(_interface) stand-ins into the tool venv site-packages."""
+    site = _site_packages_for_py(py, root)
+    if site is None:
+        return ["could not resolve site-packages for flash-attn SDPA shims"]
+    write_flash_attn_sdpa_shims(site)
+    return []
+
+
 def install_flash_attn_for_tool(
     py: Path, pins: dict[str, Any], tool: str, root: Path, *, default_required: bool = False
 ) -> list[str]:
@@ -177,7 +204,12 @@ def install_flash_attn_for_tool(
     policy = str(stack.get("flash_attn_policy") or ("required" if default_required else "try"))
     primary = stack.get("flash_attn")
     if policy == "skip" or not primary:
-        return []
+        # Still provide importable SDPA stand-ins so SkinTokens/tokenrig imports succeed.
+        warnings = install_flash_attn_sdpa_shims(py, root)
+        warnings.append(
+            f"{tool}: flash-attn policy=skip; installed PyTorch SDPA flash_attn(_interface) shims"
+        )
+        return warnings
     required = policy == "required"
     allow_sdpa = policy == "try" or stack.get("attention_backend") == "sdpa"
     versions: list[str] = [str(primary)]
@@ -207,6 +239,10 @@ def install_flash_attn_for_tool(
             return warnings
         except subprocess.CalledProcessError:
             continue
+    if allow_sdpa:
+        warnings.extend(install_flash_attn_sdpa_shims(py, root))
+        warnings.append(f"{tool}: flash-attn wheel unavailable; installed PyTorch SDPA shims")
+        return warnings
     if required:
         raise ToolFinalizeError(
             f"{tool} requires flash-attn ({', '.join(versions)}); install a matching Dao-AILab wheel or build from source"
@@ -488,7 +524,11 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
     "skintokens": (
         "src/model/skin_vae/transformers/tripo2_transformer.py",
         "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py",
+        "src/model/skin_vae/autoencoders/miche_transformer_blocks.py",
         "src/model/skin_vae_model.py",
+        "src/model/tokenrig.py",
+        "src/model/michelangelo/models/modules/transformer_blocks.py",
+        "src/server/spec.py",
     ),
     "trellis2": (
         "trellis2/modules/sparse/config.py",

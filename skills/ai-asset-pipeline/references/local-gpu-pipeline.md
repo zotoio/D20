@@ -49,13 +49,16 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | Rigging `No module named 'scipy'` | optional dep not in upstream requirements | Installer adds scipy; re-run `--install skintokens` |
 | Qwen3 `pad_token_id` on talker config | JSON null + transformers 5.x | `patch_qwen3_tts_repo` sets defaults from `codec_pad_id` |
 | Qwen3 finalize `accelerate==1.12.0` vs pin 1.15.0 | CVE fix forward | `patch_qwen3_tts_repo` relaxes pyproject; constraints pin 1.15.0 |
-| Qwen3 RoPE `default` / `factor` | transformers 5.x dropped default RoPE | Runtime registers 4.x default compute; migrate stale `linear` edit back to `default` |
-| Qwen3 `AutoConfig` `_from_auto` | wrapping Auto* double-bound kwargs | Hub routing via `get_config_dict` + `PreTrainedModel` only |
+| Qwen3 RoPE `default` / `factor` | transformers 5.x dropped default RoPE | Runtime registers 4.x default compute (also reads Mimi `rope_parameters`); migrate stale `linear` → `default` |
+| Qwen3 `AutoConfig` `_from_auto` | speech tokenizer forwards Auto* kwargs | Hub routing via `get_config_dict`/`PreTrainedModel`/`get_cached_module_file` only; strip `_from_auto` before nested load |
+| Qwen3 `create_causal_mask` kwargs | upstream `input_embeds` / `cache_position` in talker + speech tokenizer | Installer rewrites both `modeling_qwen3_tts.py` and `modeling_qwen3_tts_tokenizer_v2.py` to `inputs_embeds` (drop `cache_position`) |
 | Qwen3 `upsample` read-only | MimiModel property on transformers 5.27 | Installer removes encoder `self.upsample = None` assignments |
 | TRELLIS dense/sparse flash_attn | no torch 2.14 wheels; xformers.fmha broken (mslk stub) | `ATTN_BACKEND=sdpa` + `SPARSE_ATTN_BACKEND=sdpa` with install-patched sparse SDPA |
-| SkinTokens `flash_attn_func` | 2.7.4.post1 vulnerable; no 2.14 wheel | `flash_attn_policy=skip`; patch uses PyTorch SDPA |
+| TRELLIS RMBG `BiRefNet_config.py` 401 | `get_cached_module_file` still hit Hub | Route dynamic modules through local `models/hf_hub/*` snapshots |
+| SkinTokens `flash_attn_func` / `flash_attention_2` | 2.7.4.post1 vulnerable; no 2.14 wheel; dtype mha_fwd | `flash_attn_policy=skip`; SDPA shims in site-packages + patch `tokenrig`/`skin_vae_model`/miche; force `attn_implementation=sdpa` |
 | Installer dirty `build/` / egg-info | trailing slash after rstrip broke allowlist | Treat `build` and `build/` as benign; managed paths include prior installer edits |
 | SkinTokens `LayerNorm` import | removed in diffusers 0.43 | `patch_skintokens_repo` maps `LayerNorm` → `FP32LayerNorm` |
+| Unit tests import `attention_sdpa` without torch | module-level `import torch` | Lazy-import torch inside SDPA helpers |
 | Stable Audio 401 on T5Gemma conditioner | `model_config.json` uses hub repo id | Local snapshot path rewrite in `stable_audio_util` |
 | Kimodo 403 Meta-Llama | gated LLM2Vec encoder | Accept Llama license on HF or `TEXT_ENCODER_MODE=api`; `ogs_tool kimodo motion` preflight explains |
 | Stable Audio `invalid_wav` | non-PCM / float WAV | Upstream CLI writes 16-bit PCM WAV; validator allows 16/24/32-bit PCM |

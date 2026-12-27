@@ -45,7 +45,7 @@
     "torch": "2.14.1",
     "torchvision": "0.29.1",
     "flash_attn_policy": "skip",
-    "note": "Do not pin flash-attn 2.7.4.post1 (GHSA-7g5w-pq96-8c5w) or 2.8.3.post2 (no torch 2.14 wheel). Installer patches skin_vae_model.py to PyTorch SDPA."
+    "note": "Do not pin flash-attn 2.7.4.post1 (GHSA-7g5w-pq96-8c5w) or 2.8.3.post2 (no torch 2.14 wheel). Installer patches tokenrig/skin_vae SDPA + site-packages flash_attn(_interface) shims; forces attn_implementation=sdpa."
   },
   "kimodo_python_stack": {
     "pytorch_index": "https://download.pytorch.org/whl/cu126",

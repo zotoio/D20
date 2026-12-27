@@ -25,9 +25,14 @@ from local_gpu.install.upstream_compat import (  # noqa: E402
     patch_qwen3_tts_repo,
     patch_skintokens_repo,
     patch_trellis2_repo,
+    write_flash_attn_sdpa_shims,
 )
+from local_gpu.upstream import attention_sdpa as attention_sdpa_mod  # noqa: E402
 from local_gpu.upstream.attention_sdpa import flash_attn_func, sparse_attention_sdpa  # noqa: E402
-from local_gpu.upstream.qwen3_runtime import apply_qwen3_transformers_rope_shim  # noqa: E402
+from local_gpu.upstream.qwen3_runtime import (  # noqa: E402
+    apply_qwen3_transformers_rope_shim,
+    _compute_default_rope_parameters,
+)
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
     apply_transformers_dinov3_layer_shim,
     apply_transformers_hf_local_snapshots,
@@ -215,9 +220,7 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             kl = root / "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py"
             kl.parent.mkdir(parents=True)
             kl.write_text("from diffusers.models.normalization import LayerNorm\n", encoding="utf-8")
-            skin = root / "src/model/skin_vae_model.py"
-            skin.parent.mkdir(parents=True, exist_ok=True)
-            skin.write_text(
+            flash_block = (
                 "try:\n"
                 "    from flash_attn_interface import flash_attn_func # type: ignore\n"
                 "except Exception as e:\n"
@@ -226,13 +229,57 @@ class UpstreamCompatPatchTests(unittest.TestCase):
                 "        res = _flash_attn_func(*args, **kwargs)\n"
                 "        return res, None\n\n"
                 "class Perceiver:\n"
-                "    pass\n",
+                "    pass\n"
+            )
+            skin = root / "src/model/skin_vae_model.py"
+            skin.parent.mkdir(parents=True, exist_ok=True)
+            skin.write_text(flash_block, encoding="utf-8")
+            tokenrig = root / "src/model/tokenrig.py"
+            tokenrig.write_text(
+                flash_block.replace(
+                    "class Perceiver:",
+                    'self.transformer = AutoModelForCausalLM.from_config(config=llm_config, attn_implementation="flash_attention_2").to(torch.bfloat16)\n\n'
+                    "class Perceiver:",
+                ),
+                encoding="utf-8",
+            )
+            spec = root / "src/server/spec.py"
+            spec.parent.mkdir(parents=True, exist_ok=True)
+            spec.write_text(
+                "a = AutoModel.from_pretrained(\n"
+                "    hf_path,\n"
+                "    local_files_only=True,\n"
+                '    _attn_implementation="flash_attention_2",\n'
+                "    torch_dtype=torch.bfloat16,\n"
+                ")\n",
                 encoding="utf-8",
             )
             patch_skintokens_repo(root)
             self.assertIn("LayerNorm = FP32LayerNorm", trip.read_text(encoding="utf-8"))
             self.assertIn("FP32LayerNorm as LayerNorm", kl.read_text(encoding="utf-8"))
             self.assertIn("scaled_dot_product_attention", skin.read_text(encoding="utf-8"))
+            self.assertIn("scaled_dot_product_attention", tokenrig.read_text(encoding="utf-8"))
+            self.assertIn('attn_implementation="sdpa"', tokenrig.read_text(encoding="utf-8"))
+            self.assertIn('_attn_implementation="sdpa"', spec.read_text(encoding="utf-8"))
+
+    def test_write_flash_attn_sdpa_shims_importable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            write_flash_attn_sdpa_shims(site)
+            self.assertTrue((site / "flash_attn_interface.py").is_file())
+            self.assertTrue((site / "flash_attn" / "__init__.py").is_file())
+            sys.path.insert(0, str(site))
+            try:
+                import flash_attn_interface as fai  # type: ignore
+                import flash_attn  # type: ignore
+
+                self.assertTrue(callable(fai.flash_attn_func))
+                self.assertTrue(callable(flash_attn.flash_attn_func))
+            finally:
+                sys.path.remove(str(site))
+                sys.modules.pop("flash_attn_interface", None)
+                sys.modules.pop("flash_attn", None)
+                sys.modules.pop("flash_attn.flash_attn_interface", None)
 
     def test_patch_qwen3_accelerate_rope_migrate_upsample(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -241,19 +288,60 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             pyproject.write_text('accelerate==1.12.0\n', encoding="utf-8")
             modeling = root / "qwen_tts/core/models/modeling_qwen3_tts.py"
             modeling.parent.mkdir(parents=True)
-            modeling.write_text('self.rope_type = "linear"\n', encoding="utf-8")
+            modeling.write_text(
+                'self.rope_type = "linear"\n'
+                "            mask_kwargs = {\n"
+                '                "config": self.config,\n'
+                '                "input_embeds": inputs_embeds,\n'
+                '                "attention_mask": attention_mask,\n'
+                '                "cache_position": cache_position,\n'
+                '                "past_key_values": past_key_values,\n'
+                "            }\n"
+                "        causal_mask = mask_function(\n"
+                "            config=self.config,\n"
+                "            input_embeds=inputs_embeds,\n"
+                "            attention_mask=attention_mask,\n"
+                "            cache_position=cache_position,\n"
+                "            past_key_values=past_key_values,\n"
+                "            position_ids=text_position_ids,\n"
+                "        )\n"
+                "        speech_tokenizer = Qwen3TTSTokenizer.from_pretrained(\n"
+                "            speech_tokenizer_dir,\n"
+                "            *model_args,\n"
+                "            **kwargs,\n"
+                "        )\n",
+                encoding="utf-8",
+            )
             tok = root / "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py"
             tok.parent.mkdir(parents=True)
             tok.write_text(
                 "        self.upsample = None\n"
                 "        self.decoder_transformer = None\n"
-                "        self.decoder = None\n",
+                "        self.decoder = None\n"
+                "            mask_kwargs = {\n"
+                '                "config": self.config,\n'
+                '                "input_embeds": inputs_embeds,\n'
+                '                "attention_mask": attention_mask,\n'
+                '                "cache_position": cache_position,\n'
+                '                "past_key_values": past_key_values,\n'
+                '                "position_ids": position_ids,\n'
+                "            }\n",
                 encoding="utf-8",
             )
             patch_qwen3_tts_repo(root)
+            text = modeling.read_text(encoding="utf-8")
+            tok_text = tok.read_text(encoding="utf-8")
             self.assertIn("accelerate>=1.15.0", pyproject.read_text(encoding="utf-8"))
-            self.assertIn('"default"', modeling.read_text(encoding="utf-8"))
-            self.assertNotIn("self.upsample = None", tok.read_text(encoding="utf-8"))
+            self.assertIn('"default"', text)
+            self.assertNotIn("self.upsample = None", tok_text)
+            self.assertIn('"inputs_embeds": inputs_embeds', text)
+            self.assertNotIn('"input_embeds": inputs_embeds', text)
+            self.assertNotIn('"cache_position": cache_position', text)
+            self.assertIn('kwargs.pop("_from_auto", None)', text)
+            self.assertIn("inputs_embeds=inputs_embeds", text)
+            self.assertNotIn("input_embeds=inputs_embeds", text)
+            self.assertIn('"inputs_embeds": inputs_embeds', tok_text)
+            self.assertNotIn('"input_embeds": inputs_embeds', tok_text)
 
     def test_patch_trellis2_sparse_sdpa(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -309,6 +397,49 @@ class Qwen3RuntimeTests(unittest.TestCase):
             else:
                 ROPE_INIT_FUNCTIONS.pop("default", None)
 
+    def test_rope_default_reads_mimi_rope_parameters(self) -> None:
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+
+        class _MimiLike:
+            rope_parameters = {"rope_theta": 10_000.0, "rope_type": "default"}
+            hidden_size = 64
+            num_attention_heads = 4
+
+        inv_freq, factor = _compute_default_rope_parameters(_MimiLike(), torch.device("cpu"))
+        self.assertEqual(factor, 1.0)
+        self.assertEqual(inv_freq.shape[0], 8)
+
+    def test_create_causal_mask_accepts_patched_kwargs(self) -> None:
+        try:
+            import torch
+            from transformers import PretrainedConfig
+            from transformers.masking_utils import create_causal_mask
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        cfg = PretrainedConfig()
+        cfg._attn_implementation = "eager"
+        embeds = torch.zeros(1, 4, 8)
+        # Must not raise TypeError for the transformers 5.27.1 signature
+        # (inputs_embeds + past_key_values; not input_embeds / cache_position).
+        with self.assertRaises(TypeError):
+            create_causal_mask(
+                config=cfg,
+                input_embeds=embeds,
+                attention_mask=None,
+                cache_position=torch.arange(4),
+                past_key_values=None,
+            )
+        mask = create_causal_mask(
+            config=cfg,
+            inputs_embeds=embeds,
+            attention_mask=None,
+            past_key_values=None,
+        )
+        self.assertTrue(mask is None or torch.is_tensor(mask))
+
 
 class Trellis2AttentionBackendTests(unittest.TestCase):
     def tearDown(self) -> None:
@@ -333,6 +464,21 @@ class Trellis2AttentionBackendTests(unittest.TestCase):
 
 
 class AttentionSdpaTests(unittest.TestCase):
+    def test_module_imports_without_torch(self) -> None:
+        """attention_sdpa must stay importable on system Python without torch."""
+        import ast
+
+        src = Path(attention_sdpa_mod.__file__).read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        top_imports = []
+        for node in tree.body:
+            if isinstance(node, ast.Import):
+                top_imports.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top_imports.append(node.module)
+        self.assertNotIn("torch", top_imports)
+        self.assertFalse(any(name == "torch" or name.startswith("torch.") for name in top_imports))
+
     def test_flash_attn_func_layout(self) -> None:
         try:
             import torch
@@ -402,11 +548,13 @@ class Trellis2RuntimeTests(unittest.TestCase):
     def test_hf_local_snapshots_patches_get_config_dict_not_auto(self) -> None:
         try:
             from transformers import AutoConfig
+            from transformers import dynamic_module_utils as dmu
             from transformers.configuration_utils import PretrainedConfig
         except ImportError:
             self.skipTest("transformers not installed")
         apply_transformers_hf_local_snapshots()
         self.assertTrue(getattr(PretrainedConfig, "_ogs_hf_local_get_config_dict", False))
+        self.assertTrue(getattr(dmu, "_ogs_hf_local_cached_module", False))
         self.assertFalse(getattr(AutoConfig, "_ogs_hf_local_from_pretrained", False))
         try:
             import torch  # noqa: F401
@@ -414,6 +562,40 @@ class Trellis2RuntimeTests(unittest.TestCase):
         except ImportError:
             return
         self.assertTrue(getattr(PreTrainedModel, "_ogs_hf_local_snapshots", False))
+
+    def test_dynamic_module_routes_to_local_snapshot(self) -> None:
+        try:
+            from transformers import dynamic_module_utils as dmu
+        except ImportError:
+            self.skipTest("transformers not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
+            snap = Path(tmp) / "models" / "hf_hub" / "briaai--RMBG-2.0"
+            snap.mkdir(parents=True)
+            (snap / "config.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(resolve_hf_hub_id("briaai/RMBG-2.0"), str(snap))
+            apply_transformers_hf_local_snapshots()
+            self.assertTrue(getattr(dmu, "_ogs_hf_local_cached_module", False))
+            # Patched get_cached_module_file must resolve hub ids before calling through.
+            seen: list[str] = []
+
+            def fake_original(pretrained_model_name_or_path, module_file, *args, **kwargs):
+                seen.append(str(pretrained_model_name_or_path))
+                return f"{pretrained_model_name_or_path}/{module_file}"
+
+            wrapped = dmu.get_cached_module_file
+            # Replace the closed-over original by rebinding a known wrapper shape.
+            from local_gpu.upstream import trellis2_runtime as tr
+
+            def wrapper(pretrained_model_name_or_path, module_file, *args, **kwargs):
+                pretrained_model_name_or_path = tr.resolve_hf_hub_id(pretrained_model_name_or_path)
+                return fake_original(pretrained_model_name_or_path, module_file, *args, **kwargs)
+
+            with mock.patch.object(dmu, "get_cached_module_file", side_effect=wrapper):
+                out = dmu.get_cached_module_file("briaai/RMBG-2.0", "BiRefNet_config.py")
+            self.assertEqual(seen, [str(snap)])
+            self.assertTrue(str(out).endswith("BiRefNet_config.py"))
+            del wrapped
 
     def test_dinov3_shim_adds_layer_and_rope_aliases(self) -> None:
         try:

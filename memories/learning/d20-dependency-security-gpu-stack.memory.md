@@ -5,7 +5,7 @@ description: "Security scans cover planned installs, _bootstrap venv, and on-dis
 type: "learning"
 strength: 1
 created: 2026-12-27
-modified: 2026-12-28
+modified: 2026-12-27
 source: "d20-public-notes"
 tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, local-gpu]
 ---
@@ -16,13 +16,14 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 - Count **`distinct_vulnerabilities`** (CVE/GHSA alias merge), not raw OSV record fan-out. Do not attribute ACE-Step advisory volume to tools that were not installed in the test root.
 - Merge duplicate advisories; scan packages actually installed, not only lockfile names.
 
-## Fix-forward GPU stack (post PR #10)
+## Fix-forward GPU stack (post PR #10 / #14)
 
 - **ComfyUI** stays on **torch 2.16.0** (OSV-clean on zoto). Other local-GPU tools use **torch 2.14.1+cu126** and **transformers 5.27.1** with checkout patches in `local_gpu/install/upstream_compat.py`.
-- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); default RoPE runtime shim; migrate stale `rope_type=linear`; skip Mimi `upsample=None`; HF routing via **get_config_dict** (never wrap Auto* — `_from_auto` clash).
-- **SkinTokens:** bpy allowlist + scipy; LayerNorm→FP32LayerNorm; **do not** install flash-attn 2.7.4.post1 (GHSA-7g5w-pq96-8c5w) — SDPA `flash_attn_func` shim.
-- **TRELLIS.2:** DINOv3 shims; dense+sparse **sdpa** when flash-attn missing (xformers 0.0.36 fmha broken without real mslk); install-patch sparse attention.
-- **Installer reruns:** treat git `?? build/` (trailing slash) and `*.egg-info/` as benign; keep prior managed patch paths (incl. `modeling_qwen3_tts.py`) so stale edits migrate.
+- **Qwen3-TTS:** pin **accelerate 1.15.0**; Mimi-safe default RoPE shim (`rope_parameters`/`rope_scaling`); strip nested `_from_auto` before speech tokenizer load; rewrite `create_causal_mask` kwargs to `inputs_embeds` (drop `cache_position`); never wrap Auto*.
+- **SkinTokens:** bpy allowlist + scipy; LayerNorm→FP32LayerNorm; **skip** flash-attn 2.7.4.post1 — SDPA site-packages shims + patch `tokenrig`/`skin_vae_model`/miche; force `attn_implementation=sdpa` (avoids flash_attention_2 dtype mha_fwd).
+- **TRELLIS.2:** DINOv3 shims; dense+sparse **sdpa**; HF routing via `get_config_dict` + `PreTrainedModel` + **`get_cached_module_file`** (RMBG `BiRefNet_config.py` local snapshot).
+- **Installer reruns:** benign `build/` + egg-info; managed paths include SkinTokens `tokenrig.py`/`spec.py`/miche/michelangelo and Qwen modeling so prior installs migrate.
+- **Tests:** `attention_sdpa` lazy-imports torch so system Python without torch can collect the suite.
 - **OSV scanner:** theoretical `installed` summary skips bundled **ace_step** unless `venvs/ace_step` exists; `--scan-venvs` remains authoritative on zoto.
 - **Stable Audio 3:** rewrite gated conditioner repo ids to local `small-sfx` paths when loading offline snapshots.
 - **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass).
