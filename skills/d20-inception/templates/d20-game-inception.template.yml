@@ -50,7 +50,7 @@ briefFields:
     detectPatterns:
       - "\\bYou\\s+\\[?verb\\]?\\s+\\w+"
       - "\\byou\\s+(play|pilot|drive|fight|build|survive|explore|manage)\\b[^.]{8,}"
-      - "\\b(through|while|when)\\b[^.]{6,}(wrong|fail|break|chase|collapse)"
+      - "\\b(through|while|when)\\b[^.]{6,}(wrong|fail|break|chase|collaps|dying|dies|power|oxygen|pressure)"
   - id: player_fantasy
     label: Player fantasy & hook
     stageIds: [1]
@@ -105,6 +105,41 @@ briefFields:
     minEvidenceChars: 16
     detectPatterns:
       - "\\b(novel|trope|avoid|homage|not a clone|diverge)\\b"
+  - id: pitch_stakes
+    label: Pitch stakes (follow-up)
+    required: false
+    detectMode: any
+    minEvidenceChars: 20
+    detectPatterns:
+      - "\\b(stakes|tension|fail|pressure|minute)\\b"
+  - id: fun_multiplayer_signal
+    label: Multiplayer fun signal (follow-up)
+    required: false
+    detectMode: any
+    minEvidenceChars: 16
+    detectPatterns:
+      - "\\b(multiplayer|human|co-?op|session|chaos)\\b"
+  - id: dimension_constraints
+    label: Platform constraints (follow-up)
+    required: false
+    detectMode: any
+    minEvidenceChars: 12
+    detectPatterns:
+      - "\\b(60fps|webgpu|mobile|offline|lan)\\b"
+  - id: monorepo_layout
+    label: Monorepo layout (follow-up)
+    required: false
+    detectMode: any
+    minEvidenceChars: 16
+    detectPatterns:
+      - "\\b(packages/|client|server|monorepo)\\b"
+  - id: lighting_plan
+    label: Lighting and reflections plan (stage 5)
+    required: false
+    detectMode: any
+    minEvidenceChars: 24
+    detectPatterns:
+      - "\\b(lighting|reflections|sky|sun|colour plan|color plan)\\b"
 stages:
   - id: pitch
     number: 1
@@ -122,15 +157,25 @@ stages:
           - id: pitch_stakes
             prompt: What is the single fail state or pressure that makes the pitch tense in the first minute?
             mapsTo: pitch_sentence
-            askWhen: gap
+            captureAs: pitch_stakes
+            askWhen: missing
             priority: 8
             when:
               tiers: [medium, complex]
-              answerPatterns:
-                - "\\b(through|while)\\b"
-              fieldPatterns:
-                pitch_sentence:
-                  - ".{0,55}$"
+              answerToQuestionId: pitch_core
+              capturedAnswerPatterns:
+                - ".{10,}"
+          - id: pitch_hook_short
+            prompt: In one line, what is the hook before any mechanics explanation?
+            mapsTo: player_fantasy
+            captureAs: player_fantasy
+            askWhen: gap
+            priority: 9
+            when:
+              tiers: [simple]
+              answerToQuestionId: pitch_core
+              capturedAnswerPatterns:
+                - ".{8,}"
           - id: pitch_audience
             prompt: Who is this for (jam demo, portfolio piece, commercial hobby project)?
             mapsTo: player_fantasy
@@ -167,20 +212,35 @@ stages:
           - id: dimension_constraints
             prompt: Any hard platform constraints (WebGPU only, mobile 60fps, LAN party offline)?
             mapsTo: dimension
-            askWhen: gap
+            captureAs: dimension_constraints
+            askWhen: missing
             priority: 11
             when:
-              tiers: [complex]
-              briefPatterns:
-                - "\\b(webgpu|mobile|60fps|offline|lan)\\b"
+              tiers: [medium, complex]
+              answerToQuestionId: dimension_q
+              capturedAnswerPatterns:
+                - ".{6,}"
           - id: monorepo_layout
             prompt: How should packages be split (client/server/tools) for this game?
             mapsTo: greybox_scope
+            captureAs: monorepo_layout
             priority: 13
             when:
               tiers: [complex]
-              briefPatterns:
-                - "\\b(monorepo|packages/)\\b"
+              answerToQuestionId: greybox_scope_q
+              capturedAnswerPatterns:
+                - "\\b(packages|client|server|tool)\\b"
+          - id: rigor_why
+            prompt: Why that rigor tier (what are we shipping toward)?
+            mapsTo: rigor_tier
+            captureAs: rigor_tier
+            askWhen: gap
+            priority: 12
+            when:
+              tiers: [complex]
+              answerToQuestionId: rigor_q
+              capturedAnswerPatterns:
+                - ".{8,}"
       - id: greybox_scope_q
         prompt: What is playable in the first grey-box milestone (one sentence)?
         mapsTo: greybox_scope
@@ -208,11 +268,23 @@ stages:
           - id: fun_multiplayer
             prompt: What fun signal changes when another human is in the session (rubber-banding, chaos, coaching)?
             mapsTo: fun_success_criteria
+            captureAs: fun_multiplayer_signal
             priority: 14
             when:
+              tiers: [medium, complex]
+              answerToQuestionId: fun_metric_q
+              capturedAnswerPatterns:
+                - ".{10,}"
+          - id: fun_solo_vs_group
+            prompt: How should solo play differ from the first co-op session on fun signals?
+            mapsTo: fun_success_criteria
+            captureAs: fun_multiplayer_signal
+            priority: 16
+            when:
               tiers: [complex]
-              briefPatterns:
-                - "\\b(multiplayer|co-?op|pvp|colyseus)\\b"
+              answerToQuestionId: fun_metric_q
+              capturedAnswerPatterns:
+                - "\\b(multiplayer|co-?op|online|human)\\b"
   - id: game-feel
     number: 4
     title: Game feel
@@ -224,6 +296,28 @@ stages:
         askWhen: missing
         priority: 7
         tiers: [simple, medium, complex]
+        followUps:
+          - id: feel_latency_budget
+            prompt: Target input-to-feedback latency (ms) and how we will measure it in grey box?
+            mapsTo: feel_priorities
+            captureAs: feel_priorities
+            askWhen: gap
+            priority: 10
+            when:
+              tiers: [medium, complex]
+              answerToQuestionId: feel_q
+              capturedAnswerPatterns:
+                - "\\b(ms|millisecond|latency|lag)\\b"
+          - id: feel_camera
+            prompt: Camera behaviour during the core action (follow, lead, shake rules)?
+            mapsTo: feel_priorities
+            captureAs: feel_priorities
+            priority: 17
+            when:
+              tiers: [complex]
+              answerToQuestionId: feel_q
+              capturedAnswerPatterns:
+                - "\\b(3d|third person|first person|camera)\\b"
       - id: adaptive_audio_q
         prompt: >-
           Any adaptive soundtrack / MusicSeed constraints (standing studio rules apply)?
@@ -237,30 +331,65 @@ execution:
   createGuidance:
     skillRef: zoto-create-spec
     generatorPreamble: >-
-      Use the captured D20 inception brief as authoritative for stages 1–4. Subtasks for engineering
-      work should align with game-director stages 5–8 (world, VFX/audio, playtest, ship) and cite
-      artifacts/d20-inception-brief.md in the spec overview.
+      Use the captured D20 inception brief as authoritative for game-director stages 1–4 (Pitch,
+      Grey box, Fun check, Game feel). Engineering subtasks must map to stages 2–8 per
+      skills/game-director/SKILL.md §4 and cite artifacts/d20-inception-brief.md in the spec overview.
+      Do not schedule paid/slow ai-asset-pipeline work before fun check (stage 3) passes.
     subtaskAlignmentHint: >-
-      Grey-box and feel work map to greybox-and-feel; online features spawn colyseus-multiplayer
-      subtasks; packaging mentions package-and-ship explicitly.
+      Stage 2–4 → greybox-and-feel; stage 5 → worlds-and-atmosphere (lighting on boxes); stage 6 →
+      worlds-and-atmosphere + characters-and-animation + game-ai-yuka + procedural-levels; stage 7 →
+      vfx-and-particles + audio-and-music; stage 8 → package-and-ship + intro video pipeline.
   executeGuidance:
     skillRef: zoto-execute-spec
+    assetPipelineAfterStageNumber: 3
+    userStopAfterStages: [2, 4, 5]
     stages:
-      - id: director-greybox
-        title: Game director — grey box & fun check
-        stageNumber: 5
-        skillRef: game-director
+      - id: stage-2-greybox
+        title: Grey box
+        stageNumber: 2
+        skillRef: greybox-and-feel
         checkpoints:
-          - id: playable-greybox
-            label: Playable grey box loop
-            verification: User can complete one vertical slice without art placeholders blocking progress
-            skillRef: greybox-and-feel
-      - id: world-atmosphere
-        title: World & atmosphere
+          - id: user-greybox-stop
+            label: User checkpoint — show playable grey box
+            verification: User played the grey build and confirmed controls/path per brief
+            skillRef: game-director
+      - id: stage-3-fun-check
+        title: Fun check
+        stageNumber: 3
+        skillRef: greybox-and-feel
+        checkpoints:
+          - id: fun-check-user
+            label: User fun check (three rounds, wants a fourth)
+            verification: Matches fun_success_criteria; only user can pass
+            skillRef: game-director
+      - id: stage-4-game-feel
+        title: Game feel
+        stageNumber: 4
+        skillRef: greybox-and-feel
+        checkpoints:
+          - id: user-feel-stop
+            label: User checkpoint — feel review
+            verification: feel_priorities validated in play
+            skillRef: game-director
+      - id: stage-5-lighting
+        title: Lighting and reflections
+        stageNumber: 5
+        skillRef: worlds-and-atmosphere
+        checkpoints:
+          - id: user-lighting-stop
+            label: User checkpoint — lighting on boxes
+            verification: One sun, sky, colour plan on grey geometry per brief
+            skillRef: game-director
+      - id: stage-6-world
+        title: World and biomes
         stageNumber: 6
         skillRef: worlds-and-atmosphere
-      - id: polish-ship
-        title: VFX/audio, playtest, ship
+      - id: stage-7-vfx-audio
+        title: VFX and adaptive audio
+        stageNumber: 7
+        skillRef: vfx-and-particles
+      - id: stage-8-playtest-ship
+        title: Playtest and intro video
         stageNumber: 8
         skillRef: package-and-ship
     verificationCheckpoints:
@@ -272,11 +401,15 @@ execution:
         label: Feel latency budget
         verification: Input-to-feedback path meets feel_priorities from the brief
         skillRef: greybox-and-feel
+      - id: asset-gate
+        label: Asset pipeline gate
+        verification: No paid/slow ai-asset-pipeline jobs started before stage 3 user sign-off
+        skillRef: ai-asset-pipeline
 plan:
   handoffCommand: /z-spec-create
   executionHandoffCommand: /z-spec-execute
   briefArtifact: artifacts/d20-inception-brief.md
   planArtifact: artifacts/d20-inception-plan.md
   specHint: >-
-    Name the engineering spec after the game slug. Subtasks should align with game-director
-    stages 5–8 only after stages 1–4 are captured here; link back to this brief in the spec overview.
+    Name the engineering spec after the game slug. Subtasks align with game-director stages 2–8
+    (stage 1 captured here); link artifacts/d20-inception-brief.md in the spec overview.

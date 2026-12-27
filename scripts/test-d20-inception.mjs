@@ -44,6 +44,11 @@ test("d20-game-inception template file exists", () => {
   assert.match(raw, /^apiVersion: spec-inception-template\/v1/m);
   assert.match(raw, /^id: d20-game-inception/m);
   assert.match(raw, /^minSpecSystemVersion: "0.10.0"/m);
+  assert.match(raw, /title: Lighting and reflections/m);
+  assert.match(raw, /userStopAfterStages: \[2, 4, 5\]/m);
+  assert.match(raw, /assetPipelineAfterStageNumber: 3/m);
+  const stageNums = [...raw.matchAll(/stageNumber: (\d+)/g)].map((m) => Number(m[1]));
+  assert.deepEqual(stageNums, [2, 3, 4, 5, 6, 7, 8]);
 });
 
 test("ensure-spec-system reports ok when compatible plugin is set", () => {
@@ -107,10 +112,17 @@ test("adaptive plan: detailed brief reduces questions vs vague idea", () => {
   const detailedPlan = runPlan(detailed);
   const vaguePlan = runPlan(vague);
   assert.ok(["simple", "medium"].includes(detailedPlan.tier));
-  assert.ok(detailedPlan.questionCount <= vaguePlan.questionCount);
+  const detailedCovered = detailedPlan.coverage.filter((c) => c.covered).length;
+  const vagueCovered = vaguePlan.coverage.filter((c) => c.covered).length;
+  assert.ok(detailedCovered > vagueCovered, `covered ${detailedCovered} vs ${vagueCovered}`);
+  const detailedIds = detailedPlan.questions.map((q) => q.questionId);
   assert.ok(
-    detailedPlan.coverage.filter((c) => c.covered).length >=
-      vaguePlan.coverage.filter((c) => c.covered).length,
+    !detailedIds.includes("dimension_q"),
+    "dimension should be covered in detailed brief",
+  );
+  assert.ok(
+    !detailedIds.includes("greybox_scope_q"),
+    "greybox should be covered in detailed brief",
   );
 });
 
