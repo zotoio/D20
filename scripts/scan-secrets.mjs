@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "coverage", "__pycache__"]);
 const TEXT_EXT = /\.(md|mdc|json|mjs|js|cjs|ts|tsx|py|yml|yaml|toml|sh|svg|html|css)$/i;
@@ -47,7 +47,12 @@ function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     if (SKIP_DIRS.has(name)) continue;
     const abs = join(dir, name);
-    const st = statSync(abs);
+    let st;
+    try {
+      st = statSync(abs);
+    } catch {
+      continue;
+    }
     if (st.isDirectory()) walk(abs, out);
     else if (st.isFile() && (TEXT_EXT.test(name) || name === "LICENSE")) out.push(abs);
   }
