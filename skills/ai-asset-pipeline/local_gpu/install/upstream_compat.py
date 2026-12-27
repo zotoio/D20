@@ -8,6 +8,38 @@ from pathlib import Path
 _D20_TRANSFORMERS_PIN = "5.27.1"
 
 
+def patch_skintokens_repo(dest: Path) -> None:
+    """diffusers 0.43+ dropped ``LayerNorm`` from ``models.normalization``; SkinTokens still imports it."""
+    trip2 = dest / "src" / "model" / "skin_vae" / "transformers" / "tripo2_transformer.py"
+    if trip2.is_file():
+        text = trip2.read_text(encoding="utf-8")
+        old = (
+            "from diffusers.models.normalization import (\n"
+            "    AdaLayerNormContinuous,\n"
+            "    FP32LayerNorm,\n"
+            "    LayerNorm,\n"
+            ")"
+        )
+        new = (
+            "from diffusers.models.normalization import (\n"
+            "    AdaLayerNormContinuous,\n"
+            "    FP32LayerNorm,\n"
+            ")\n"
+            "LayerNorm = FP32LayerNorm"
+        )
+        if old in text:
+            trip2.write_text(text.replace(old, new), encoding="utf-8")
+    kl = dest / "src" / "model" / "skin_vae" / "autoencoders" / "autoencoder_kl_tripo2.py"
+    if kl.is_file():
+        text = kl.read_text(encoding="utf-8")
+        patched = text.replace(
+            "from diffusers.models.normalization import LayerNorm",
+            "from diffusers.models.normalization import FP32LayerNorm as LayerNorm",
+        )
+        if patched != text:
+            kl.write_text(patched, encoding="utf-8")
+
+
 def patch_qwen3_tts_repo(dest: Path) -> None:
     """Qwen3-TTS 0.1.1 targets transformers 4.x decorators; D20 pins transformers 5.27.1."""
     model_py = dest / "qwen_tts" / "core" / "tokenizer_12hz" / "modeling_qwen3_tts_tokenizer_v2.py"
@@ -16,6 +48,13 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
         patched = text.replace("@check_model_inputs()", "@check_model_inputs")
         if patched != text:
             model_py.write_text(patched, encoding="utf-8")
+
+    model_main = dest / "qwen_tts" / "core" / "models" / "modeling_qwen3_tts.py"
+    if model_main.is_file():
+        text = model_main.read_text(encoding="utf-8")
+        patched = text.replace('self.rope_type = "default"', 'self.rope_type = "linear"')
+        if patched != text:
+            model_main.write_text(patched, encoding="utf-8")
 
     cfg_py = dest / "qwen_tts" / "core" / "models" / "configuration_qwen3_tts.py"
     if cfg_py.is_file():
@@ -44,6 +83,11 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
         text = re.sub(
             r"transformers==4\.57\.3",
             f"transformers>={_D20_TRANSFORMERS_PIN}",
+            text,
+        )
+        text = re.sub(
+            r"accelerate==1\.12\.0",
+            "accelerate>=1.15.0",
             text,
         )
         pyproject.write_text(text, encoding="utf-8")

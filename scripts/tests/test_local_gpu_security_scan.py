@@ -78,6 +78,14 @@ class LocalGpuSecurityScanTests(unittest.TestCase):
         self.assertIn("GHSA-test-shared-torch", by_tool.get("comfyui", []))
         self.assertIn("GHSA-test-shared-torch", by_tool.get("trellis2", []))
 
+    def test_bundled_ace_step_excluded_without_venv(self) -> None:
+        pins = json.loads((ROOT / "skills/ai-asset-pipeline/references/upstream-pins.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = scan_mod.bundled_packages(pins, root)
+            tools = {r[0] for r in rows}
+            self.assertNotIn("ace_step", tools)
+
     def test_packages_from_installed_venvs_includes_bootstrap(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

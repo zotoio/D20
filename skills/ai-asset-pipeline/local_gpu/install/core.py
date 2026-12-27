@@ -26,7 +26,12 @@ from .hf import (
 from .constraints import merged_pins
 from .cuda_toolchain import augment_cuda_build_env
 from .extension_build import patch_extension_tree_for_torch
-from .upstream_compat import patch_kimodo_repo, patch_qwen3_tts_repo, patch_stable_audio3_repo
+from .upstream_compat import (
+    patch_kimodo_repo,
+    patch_qwen3_tts_repo,
+    patch_skintokens_repo,
+    patch_stable_audio3_repo,
+)
 from .editable_deps import (
     filter_dependency_specs,
     read_pyproject_dependencies,
@@ -452,8 +457,13 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
         "pyproject.toml",
         "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py",
         "qwen_tts/core/models/configuration_qwen3_tts.py",
+        "qwen_tts/core/models/modeling_qwen3_tts.py",
     ),
     "stable_audio_3": ("pyproject.toml",),
+    "skintokens": (
+        "src/model/skin_vae/transformers/tripo2_transformer.py",
+        "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py",
+    ),
 }
 
 
@@ -750,6 +760,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
 
 def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
+    patch_skintokens_repo(dest)
     stack = pytorch_stack(pins, "skintokens")
     install_pytorch_stack(py, stack, root=root)
     _ensure_cuda_build_deps(py, root)

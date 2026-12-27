@@ -48,6 +48,10 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | SkinTokens finalize `pip check` bpy platform | bpy cp39 wheel tag vs py3.11 | Allowed in `_PIP_CHECK_ALLOWLIST`; install continues + weight download |
 | Rigging `No module named 'scipy'` | optional dep not in upstream requirements | Installer adds scipy; re-run `--install skintokens` |
 | Qwen3 `pad_token_id` on talker config | JSON null + transformers 5.x | `patch_qwen3_tts_repo` sets defaults from `codec_pad_id` |
+| Qwen3 finalize `accelerate==1.12.0` vs pin 1.15.0 | CVE fix forward | `patch_qwen3_tts_repo` relaxes pyproject; constraints pin 1.15.0 |
+| Qwen3 `KeyError: 'default'` in RoPE | transformers 5.x dropped `default` init | Install patch + `prepare_qwen3_runtime()` aliases `default`→`linear` |
+| TRELLIS.2 `401` on RMBG-2.0 | `AutoModelForImageSegmentation` loads via `AutoConfig` first | `apply_transformers_hf_local_snapshots()` patches Config + Auto* `from_pretrained` |
+| SkinTokens `LayerNorm` import | removed in diffusers 0.43 | `patch_skintokens_repo` maps `LayerNorm` → `FP32LayerNorm` |
 | Stable Audio 401 on T5Gemma conditioner | `model_config.json` uses hub repo id | Local snapshot path rewrite in `stable_audio_util` |
 | Kimodo 403 Meta-Llama | gated LLM2Vec encoder | Accept Llama license on HF or `TEXT_ENCODER_MODE=api`; `ogs_tool kimodo motion` preflight explains |
 | Stable Audio `invalid_wav` | non-PCM / float WAV | Upstream CLI writes 16-bit PCM WAV; validator allows 16/24/32-bit PCM |

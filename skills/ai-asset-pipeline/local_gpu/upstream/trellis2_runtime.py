@@ -50,30 +50,75 @@ def hf_hub_local_snapshot(repo_id: str) -> Path | None:
     return None
 
 
-def apply_transformers_hf_local_snapshots() -> bool:
-    """Route known gated repo ids to on-disk snapshots under the install root."""
-    try:
-        from transformers import PreTrainedModel
-    except ImportError:
+def resolve_hf_hub_id(pretrained_model_name_or_path: Any) -> Any:
+    """Map a gated Hub repo id to an on-disk snapshot when one exists under the install root."""
+    name = str(pretrained_model_name_or_path)
+    if "/" in name and not Path(name).exists():
+        local = hf_hub_local_snapshot(name)
+        if local is not None:
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")
+            return str(local)
+    return pretrained_model_name_or_path
+
+
+def _patch_class_from_pretrained(cls: type, *, marker: str) -> bool:
+    if getattr(cls, marker, False):
         return False
-    if getattr(PreTrainedModel, "_ogs_hf_local_snapshots", False):
-        return True
-    original = PreTrainedModel.from_pretrained.__func__  # type: ignore[attr-defined]
+    original = cls.from_pretrained.__func__  # type: ignore[attr-defined]
 
     @classmethod  # type: ignore[misc]
     @wraps(original)
-    def from_pretrained(cls: type, pretrained_model_name_or_path: Any, *args: Any, **kwargs: Any) -> Any:
-        name = str(pretrained_model_name_or_path)
-        if "/" in name and not Path(name).exists():
-            local = hf_hub_local_snapshot(name)
-            if local is not None:
-                os.environ.setdefault("HF_HUB_OFFLINE", "1")
-                pretrained_model_name_or_path = str(local)
-        return original(cls, pretrained_model_name_or_path, *args, **kwargs)
+    def from_pretrained(klass: type, pretrained_model_name_or_path: Any, *args: Any, **kwargs: Any) -> Any:
+        pretrained_model_name_or_path = resolve_hf_hub_id(pretrained_model_name_or_path)
+        return original(klass, pretrained_model_name_or_path, *args, **kwargs)
 
-    PreTrainedModel.from_pretrained = from_pretrained  # type: ignore[method-assign]
-    PreTrainedModel._ogs_hf_local_snapshots = True
+    cls.from_pretrained = from_pretrained  # type: ignore[method-assign]
+    setattr(cls, marker, True)
     return True
+
+
+def _patch_transformers_auto_modules() -> None:
+    """AutoModel* and AutoConfig load configs before weights; patch every Auto* ``from_pretrained``."""
+    try:
+        import transformers.models.auto as auto_pkg
+    except ImportError:
+        return
+    marker_attr = "_ogs_hf_local_from_pretrained"
+    for mod_name in ("configuration_auto", "modeling_auto", "tokenization_auto", "processing_auto"):
+        mod = getattr(auto_pkg, mod_name, None)
+        if mod is None:
+            continue
+        for name in dir(mod):
+            if not name.startswith("Auto"):
+                continue
+            obj = getattr(mod, name, None)
+            if not isinstance(obj, type) or not hasattr(obj, "from_pretrained"):
+                continue
+            _patch_class_from_pretrained(obj, marker=marker_attr)
+
+
+def apply_transformers_hf_local_snapshots() -> bool:
+    """Route known gated Hub repo ids to on-disk snapshots (config + weight load paths)."""
+    patched = False
+    try:
+        from transformers.configuration_utils import PretrainedConfig
+    except ImportError:
+        PretrainedConfig = None  # type: ignore[misc, assignment]
+    if PretrainedConfig is not None and _patch_class_from_pretrained(
+        PretrainedConfig, marker="_ogs_hf_local_snapshots"
+    ):
+        patched = True
+    try:
+        import torch  # noqa: F401
+        from transformers import PreTrainedModel
+    except ImportError:
+        PreTrainedModel = None  # type: ignore[misc, assignment]
+    if PreTrainedModel is not None and _patch_class_from_pretrained(
+        PreTrainedModel, marker="_ogs_hf_local_snapshots"
+    ):
+        patched = True
+        _patch_transformers_auto_modules()
+    return patched
 
 
 def apply_transformers_dinov3_layer_shim() -> bool:

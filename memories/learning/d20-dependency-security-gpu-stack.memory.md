@@ -5,7 +5,7 @@ description: "Security scans cover planned installs, _bootstrap venv, and on-dis
 type: "learning"
 strength: 1
 created: 2026-12-27
-modified: 2026-12-27
+modified: 2026-12-28
 source: "d20-public-notes"
 tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, local-gpu]
 ---
@@ -19,9 +19,10 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 ## Fix-forward GPU stack (post PR #10)
 
 - **ComfyUI** stays on **torch 2.16.0** (OSV-clean on zoto). Other local-GPU tools use **torch 2.14.1+cu126** and **transformers 5.27.1** with checkout patches in `local_gpu/install/upstream_compat.py`.
-- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); patch `pad_token_id` defaults for transformers 5.x talker configs.
-- **SkinTokens:** allow harmless `pip check` bpy platform tag; install **scipy** for rigging.
-- **TRELLIS.2:** DINOv3 `.layer` + `.rope_embeddings` shims, local HF snapshot routing, **xformers** fallback when flash-attn wheels are absent (`SPARSE_ATTN_BACKEND=xformers`).
+- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); relax upstream pyproject; patch `pad_token_id`, RoPE `default`→`linear`, and runtime `ROPE_INIT_FUNCTIONS['default']` alias.
+- **SkinTokens:** allow harmless `pip check` bpy platform tag; install **scipy**; map diffusers **LayerNorm** → **FP32LayerNorm** for 0.43+.
+- **TRELLIS.2:** DINOv3 shims; HF snapshot routing on **PretrainedConfig** + **Auto*** `from_pretrained` (RMBG-2.0 config path); **xformers** sparse backend fallback.
+- **OSV scanner:** theoretical `installed` summary skips bundled **ace_step** unless `venvs/ace_step` exists; `--scan-venvs` remains authoritative on zoto.
 - **Stable Audio 3:** rewrite gated conditioner repo ids to local `small-sfx` paths when loading offline snapshots.
 - **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass).
 

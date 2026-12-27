@@ -5,6 +5,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
+from pathlib import Path
+
+_SKILL_DIR = Path(__file__).resolve().parents[2]
+if str(_SKILL_DIR) not in sys.path:
+    sys.path.insert(0, str(_SKILL_DIR))
+
+from local_gpu.upstream.qwen3_runtime import prepare_qwen3_runtime  # noqa: E402
+
+prepare_qwen3_runtime()
 
 import soundfile as sf
 import torch

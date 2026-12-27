@@ -21,10 +21,14 @@ from local_gpu.studio import blender_argv  # noqa: E402
 from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noqa: E402
 from local_gpu.upstream.kimodo_runtime import kimodo_preflight_errors  # noqa: E402
 from local_gpu.upstream.stable_audio_util import rewrite_stable_audio_config_for_local  # noqa: E402
+from local_gpu.install.upstream_compat import patch_qwen3_tts_repo, patch_skintokens_repo  # noqa: E402
+from local_gpu.upstream.qwen3_runtime import apply_qwen3_transformers_rope_shim  # noqa: E402
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
     apply_transformers_dinov3_layer_shim,
+    apply_transformers_hf_local_snapshots,
     ensure_trellis2_import_path,
     hf_hub_local_snapshot,
+    resolve_hf_hub_id,
     trellis2_src_dir,
 )
 from local_gpu.validators import validate_wav_loudness  # noqa: E402
@@ -189,6 +193,58 @@ class KimodoPreflightTests(unittest.TestCase):
             self.assertTrue(any("Meta Llama" in line for line in errs))
 
 
+class UpstreamCompatPatchTests(unittest.TestCase):
+    def test_patch_skintokens_layer_norm_imports(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            trip = root / "src/model/skin_vae/transformers/tripo2_transformer.py"
+            trip.parent.mkdir(parents=True)
+            trip.write_text(
+                "from diffusers.models.normalization import (\n"
+                "    AdaLayerNormContinuous,\n"
+                "    FP32LayerNorm,\n"
+                "    LayerNorm,\n"
+                ")\n",
+                encoding="utf-8",
+            )
+            kl = root / "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py"
+            kl.parent.mkdir(parents=True)
+            kl.write_text("from diffusers.models.normalization import LayerNorm\n", encoding="utf-8")
+            patch_skintokens_repo(root)
+            self.assertIn("LayerNorm = FP32LayerNorm", trip.read_text(encoding="utf-8"))
+            self.assertIn("FP32LayerNorm as LayerNorm", kl.read_text(encoding="utf-8"))
+
+    def test_patch_qwen3_rope_and_accelerate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model_py = root / "qwen_tts/core/models/modeling_qwen3_tts.py"
+            model_py.parent.mkdir(parents=True)
+            model_py.write_text('self.rope_type = "default"\n', encoding="utf-8")
+            pyproject = root / "pyproject.toml"
+            pyproject.write_text('accelerate==1.12.0\n', encoding="utf-8")
+            patch_qwen3_tts_repo(root)
+            self.assertIn('"linear"', model_py.read_text(encoding="utf-8"))
+            self.assertIn("accelerate>=1.15.0", pyproject.read_text(encoding="utf-8"))
+
+
+class Qwen3RuntimeTests(unittest.TestCase):
+    def test_rope_default_aliases_linear(self) -> None:
+        try:
+            from transformers.modeling_rope_utils import ROPE_INIT_FUNCTIONS
+        except ImportError:
+            self.skipTest("transformers not installed")
+        had_default = "default" in ROPE_INIT_FUNCTIONS
+        if had_default:
+            del ROPE_INIT_FUNCTIONS["default"]
+        try:
+            self.assertTrue(apply_qwen3_transformers_rope_shim())
+            self.assertIn("default", ROPE_INIT_FUNCTIONS)
+            self.assertIs(ROPE_INIT_FUNCTIONS["default"], ROPE_INIT_FUNCTIONS["linear"])
+        finally:
+            if not had_default:
+                ROPE_INIT_FUNCTIONS.pop("default", None)
+
+
 class HfHubLocalSnapshotTests(unittest.TestCase):
     def test_finds_installer_hf_hub_tree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -199,6 +255,15 @@ class HfHubLocalSnapshotTests(unittest.TestCase):
             (snap / "config.json").write_text("{}", encoding="utf-8")
             found = hf_hub_local_snapshot("facebook/dinov3-vitl16-pretrain-lvd1689m")
             self.assertEqual(found, snap)
+
+    def test_resolve_hf_hub_id_maps_repo_to_local(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
+            snap = Path(tmp) / "models" / "hf_hub" / "briaai--RMBG-2.0"
+            snap.mkdir(parents=True)
+            (snap / "config.json").write_text("{}", encoding="utf-8")
+            resolved = resolve_hf_hub_id("briaai/RMBG-2.0")
+            self.assertEqual(resolved, str(snap))
 
 
 class Trellis2RuntimeTests(unittest.TestCase):
@@ -214,6 +279,21 @@ class Trellis2RuntimeTests(unittest.TestCase):
             self.assertEqual(trellis2_src_dir(), src)
             ensure_trellis2_import_path()
             self.assertIn(str(src.resolve()), [str(Path(p).resolve()) for p in sys.path])
+
+    def test_hf_local_snapshots_patches_config_and_model_bases(self) -> None:
+        try:
+            from transformers.configuration_utils import PretrainedConfig
+        except ImportError:
+            self.skipTest("transformers not installed")
+        apply_transformers_hf_local_snapshots()
+        self.assertTrue(getattr(PretrainedConfig, "_ogs_hf_local_snapshots", False))
+        try:
+            import torch  # noqa: F401
+            from transformers import AutoConfig, PreTrainedModel
+        except ImportError:
+            return
+        self.assertTrue(getattr(PreTrainedModel, "_ogs_hf_local_snapshots", False))
+        self.assertTrue(getattr(AutoConfig, "_ogs_hf_local_from_pretrained", False))
 
     def test_dinov3_shim_adds_layer_and_rope_aliases(self) -> None:
         try:

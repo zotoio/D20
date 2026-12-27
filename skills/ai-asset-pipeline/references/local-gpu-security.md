@@ -37,7 +37,7 @@ OGS_VERIFY_PIN_RESOLVE=1 python3 skills/ai-asset-pipeline/scripts/verify_local_g
 
 | Mode | What it inspects |
 | --- | --- |
-| Default | `upstream-pins.json` stacks, `local-gpu-install-constraints.json`, pip `--dry-run --report` transitives per tool |
+| Default | `upstream-pins.json` stacks, `local-gpu-install-constraints.json`, pip `--dry-run --report` transitives per tool (bundled **ace_step** omitted unless `venvs/ace_step` exists under the install root) |
 | `--scan-venvs` | `pip freeze` from `venvs/_bootstrap/` and `venvs/<tool>/` under the install root (post-install ground truth) |
 | Upstream slice | Pinned repo `requirements.txt` / `pyproject.toml` at commits; only **`==` pins** queried (not `>=` minima) |
 
@@ -87,6 +87,10 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
 | bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
 | TRELLIS.2 sparse attention | Install adds **xformers** when flash-attn wheels missing; runtime sets `SPARSE_ATTN_BACKEND` |
+| TRELLIS.2 RMBG / gated Hub loads | `AutoConfig` + `AutoModel*` `from_pretrained` route to `models/hf_hub/*` snapshots |
+| Qwen3 RoPE `default` / accelerate metadata | Install patches + `prepare_qwen3_runtime()`; **accelerate 1.15.0** |
+| SkinTokens diffusers `LayerNorm` | `patch_skintokens_repo` uses `FP32LayerNorm` alias |
+| OSV “installed” vs ace_step | Theoretical install scan excludes bundled ACE-Step unless its venv is present; use `--scan-venvs` for ground truth |
 | Kimodo Meta Llama gate | Diagnose probes `meta-llama/Meta-Llama-3-8B-Instruct`; no bypass — `TEXT_ENCODER_MODE=api` alternative |
 
 ## CUDA / driver (zoto RTX 4090, Linux)
@@ -133,7 +137,7 @@ TRELLIS.2 may use **SDPA** instead of `flash_attn` on torch 2.14+ — expected.
 
 | Package / slice | Notes |
 | --- | --- |
-| **pillow 13.0.0** (all tools) | GHSA-rr9w-vmjp-9cg9 — no fixed PyPI release yet; moderate, ImageMath edge case only. |
+| **pillow 13.0.0** (all tools) | GHSA-rr9w-vmjp-9cg9 — fixed in **13.1.0** per advisory; PyPI still at 13.0.0 (2026-12-27); ImageMath edge case on untrusted mode-I TIFFs. |
 | **ComfyUI** | Upstream `requirements.txt` transitives; torch **2.16.0** OSV-clean. Re-scan with `--scan-venvs`. |
 | **ACE-Step 1.5 bundled** | Separate venv; not a first-class `install_tool`. |
 | **Hunyuan3D 2.1** | Opt-in (`OGS_ALLOW_HUNYUAN3D=1`). |
