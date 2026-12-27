@@ -21,10 +21,13 @@ These studio-wide quality and architecture rules apply to **every** game built w
 
 For any request to design, build, upgrade, polish, or ship a game, start with **`skills/game-director/SKILL.md`**. It runs a short genre-aware brief when needed and loads specialist skills phase-by-phase instead of pulling every reference into context at once.
 
+When the user wants a **spec-backed plan** before building (structured brief, engineering spec, adversarial review), start with **`/D20-inception`** (`skills/d20-inception/SKILL.md`), which captures game-director stages **1–4** via the Zoto Spec System inception template, then hands off to **`/z-spec-create`** in the game workspace.
+
 **Fun before polish.** New games start as flat grey boxes and move through eight stages. Stop and show the user after the grey box, after game feel, and after lighting. Before adding libraries, run `probe_hardware.mjs` and `check_stack.mjs` from `skills/game-director/scripts/`, and pick two to four.
 
 | Domain | Skill | Stack covered |
 | --- | --- | --- |
+| Spec-backed planning | `skills/d20-inception/SKILL.md` | `/D20-inception`, Zoto Spec System template, game-director stages 1–4, `/z-spec-create` handoff |
 | Direction & lifecycle | `skills/game-director/SKILL.md` | Briefs, genre defaults, stage gates, QA evidence, awesome-gamedev-agent-skills patterns |
 | Grey box, fairness & game feel | `skills/greybox-and-feel/SKILL.md` | Bundled starter, balance bots, feel numbers |
 | 2D games & pixel maps | `skills/engine-2d-phaser/SKILL.md` | Phaser 4, Tiled, Pixelorama |
