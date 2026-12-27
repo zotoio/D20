@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,21 +49,33 @@ class TestCruxMemories(unittest.TestCase):
             self.assertIn(mem_id, text)
 
     def test_memory_index_lists_seeded_memories(self) -> None:
+        committed_index = (REPO / ".crux" / "memory-index.yml").read_text(encoding="utf-8")
+        self.assertIn("d20-inception-spec-handoff", committed_index)
+        self.assertIn("d20-dependency-security-gpu-stack", committed_index)
+
         if not INDEX_SCRIPT.is_file():
             self.skipTest("CRUX plugin memory-index script not available in this environment")
 
-        subprocess.run(
-            ["/usr/bin/python3", str(INDEX_SCRIPT), "--config", ".crux/crux-memories.json"],
-            cwd=REPO,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        index_text = (REPO / ".crux" / "memory-index.yml").read_text(encoding="utf-8")
-        self.assertIn("d20-inception-spec-handoff", index_text)
-        self.assertIn("d20-dependency-security-gpu-stack", index_text)
-        self.assertIn("Zoto Spec System", index_text)
-        self.assertIn("PyTorch", index_text)
+        cfg = json.loads((REPO / ".crux" / "crux-memories.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tmp_index = tmp_path / "memory-index.yml"
+            tmp_cfg = tmp_path / "crux-memories.json"
+            cfg["cruxMemories"]["storage"]["indexFile"] = str(tmp_index)
+            tmp_cfg.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+            subprocess.run(
+                ["/usr/bin/python3", str(INDEX_SCRIPT), "--config", str(tmp_cfg)],
+                cwd=REPO,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            index_text = tmp_index.read_text(encoding="utf-8")
+            self.assertIn("d20-inception-spec-handoff", index_text)
+            self.assertIn("d20-dependency-security-gpu-stack", index_text)
+            self.assertIn("Zoto Spec System", index_text)
+            self.assertIn("PyTorch", index_text)
 
     def test_crux_spec_present(self) -> None:
         crux = REPO / "CRUX.md"
