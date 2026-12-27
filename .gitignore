@@ -13,6 +13,7 @@ __pycache__/
 !.env.sample
 !.env.template
 butler_creds
+.ai-ignored/
 *.pem
 *.p12
 *.keystore
