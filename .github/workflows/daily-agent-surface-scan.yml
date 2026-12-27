@@ -1,0 +1,24 @@
+name: daily-agent-surface-scan
+
+on:
+  schedule:
+    # 18:00 UTC = 05:00 Australia/Sydney (AEDT, UTC+11)
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prompt injection, env dump, and token-theft scan
+        run: python3 scripts/scan_agent_surface.py
