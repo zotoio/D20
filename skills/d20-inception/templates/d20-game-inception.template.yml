@@ -1,0 +1,171 @@
+apiVersion: spec-inception-template/v1
+id: d20-game-inception
+displayName: D20 Game Inception
+description: >-
+  Captures the Open Game Studio discovery slice before engineering specs: game-director
+  stages 1–4 (Pitch, Grey box, Fun check, Game feel) plus rigor tier and novelty constraints.
+minSpecSystemVersion: "0.9.0"
+stageSource:
+  label: Open Game Studio — The Eight Stages
+  docRef: skills/game-director/SKILL.md#4-the-eight-stages
+  stageIds: [1, 2, 3, 4]
+complexity:
+  defaultTier: medium
+  tiers:
+    simple: { maxQuestions: 6, minFollowUpsPerStage: 0 }
+    medium: { maxQuestions: 12, minFollowUpsPerStage: 1 }
+    complex: { maxQuestions: 18, minFollowUpsPerStage: 1 }
+  signals:
+    - id: multiplayer
+      tierBump: complex
+      patterns:
+        - "\\b(multiplayer|colyseus|online|pvp|co-?op)\\b"
+    - id: native_or_editor_mcp
+      tierBump: complex
+      patterns:
+        - "\\b(godot|bevy|unity mcp|unreal|tauri|capacitor|native)\\b"
+    - id: monorepo_packages
+      tierBump: complex
+      patterns:
+        - "\\b(monorepo|packages/|multiple games)\\b"
+    - id: uhd_orchestration
+      tierBump: complex
+      patterns:
+        - "\\b(uhd|skill-?chain|design graph|1024)\\b"
+    - id: quick_spike
+      tierBump: simple
+      patterns:
+        - "\\b(weekend|jam|spike|tiny|one-?screen)\\b"
+briefFields:
+  - id: pitch_sentence
+    label: Pitch (stage 1)
+    stageIds: [1]
+    required: true
+    detectPatterns:
+      - "\\bYou\\s+\\[?verb\\]?|\\byou\\s+(play|drive|fight|build|survive|explore)\\b"
+      - "\\b(verb|through|what goes wrong)\\b"
+  - id: player_fantasy
+    label: Player fantasy & hook
+    stageIds: [1]
+    required: true
+    detectPatterns:
+      - "\\b(fantasy|hook|feel like|power fantasy)\\b"
+  - id: dimension
+    label: 2D vs 3D / delivery target
+    stageIds: [1, 2]
+    required: true
+    detectPatterns:
+      - "\\b(2d|3d|phaser|three\\.js|godot|browser|desktop)\\b"
+  - id: greybox_scope
+    label: Grey box scope (stage 2)
+    stageIds: [2]
+    required: true
+    detectPatterns:
+      - "\\b(grey\\s?box|gray\\s?box|start to finish|vertical slice|one level)\\b"
+  - id: fun_success_criteria
+    label: Fun check signal (stage 3)
+    stageIds: [3]
+    required: true
+    detectPatterns:
+      - "\\b(third round|fourth round|fun check|want to replay)\\b"
+  - id: feel_priorities
+    label: Game feel priorities (stage 4)
+    stageIds: [4]
+    required: true
+    detectPatterns:
+      - "\\b(game feel|controls|responsive|hit stop|juice|latency)\\b"
+  - id: rigor_tier
+    label: Production rigor tier
+    required: true
+    detectPatterns:
+      - "\\b(minimal|standard|full)\\s+(tier|rigor)\\b"
+  - id: novelty_notes
+    label: Novelty / anti-clone constraints
+    required: false
+    detectPatterns:
+      - "\\b(novel|trope|avoid|homage|not a clone)\\b"
+stages:
+  - id: pitch
+    number: 1
+    title: Pitch
+    skillRef: game-director
+    questions:
+      - id: pitch_core
+        prompt: >-
+          Finish the pitch sentence — "You [verb] a [thing] through [place], and [what goes wrong]."
+        mapsTo: pitch_sentence
+        askWhen: missing
+        priority: 1
+        tiers: [simple, medium, complex]
+      - id: player_fantasy_q
+        prompt: What should the player feel powerful or clever about in the first 30 seconds?
+        mapsTo: player_fantasy
+        askWhen: missing
+        priority: 2
+        tiers: [medium, complex]
+      - id: novelty_q
+        prompt: >-
+          Which existing game or trope are you diverging from (novel variant, break, or homage)?
+        mapsTo: novelty_notes
+        askWhen: gap
+        priority: 15
+        tiers: [medium, complex]
+  - id: greybox
+    number: 2
+    title: Grey box
+    skillRef: greybox-and-feel
+    questions:
+      - id: dimension_q
+        prompt: Primary stack target?
+        mapsTo: dimension
+        askWhen: missing
+        priority: 3
+        tiers: [simple, medium, complex]
+      - id: greybox_scope_q
+        prompt: What is playable in the first grey-box milestone (one sentence)?
+        mapsTo: greybox_scope
+        askWhen: missing
+        priority: 4
+        tiers: [simple, medium, complex]
+      - id: rigor_q
+        prompt: Production rigor tier for this project?
+        mapsTo: rigor_tier
+        askWhen: missing
+        priority: 5
+        tiers: [medium, complex]
+  - id: fun-check
+    number: 3
+    title: Fun check
+    skillRef: greybox-and-feel
+    questions:
+      - id: fun_metric_q
+        prompt: How will we know the grey build is fun (replay signal, session length, user quote)?
+        mapsTo: fun_success_criteria
+        askWhen: missing
+        priority: 6
+        tiers: [simple, medium, complex]
+  - id: game-feel
+    number: 4
+    title: Game feel
+    skillRef: greybox-and-feel
+    questions:
+      - id: feel_q
+        prompt: Which feel knobs matter most (input lag, acceleration, hit stop, camera, audio punch)?
+        mapsTo: feel_priorities
+        askWhen: missing
+        priority: 7
+        tiers: [simple, medium, complex]
+      - id: adaptive_audio_q
+        prompt: >-
+          Any adaptive soundtrack / MusicSeed constraints (standing studio rules apply)?
+        mapsTo: feel_priorities
+        askWhen: gap
+        priority: 20
+        tiers: [complex]
+plan:
+  handoffCommand: /z-spec-create
+  briefArtifact: artifacts/d20-inception-brief.md
+  planArtifact: artifacts/d20-inception-plan.md
+  specHint: >-
+    Name the engineering spec after the game slug. Subtasks should align with game-director
+    stages 5–8 only after stages 1–4 are captured here; link back to this brief in the spec overview.
