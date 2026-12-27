@@ -38,7 +38,7 @@ OGS_VERIFY_PIN_RESOLVE=1 python3 skills/ai-asset-pipeline/scripts/verify_local_g
 | Mode | What it inspects |
 | --- | --- |
 | Default | `upstream-pins.json` stacks, `local-gpu-install-constraints.json`, pip `--dry-run --report` transitives per tool |
-| `--scan-venvs` | `pip freeze` from `venvs/<tool>/` under the install root (post-install ground truth) |
+| `--scan-venvs` | `pip freeze` from `venvs/_bootstrap/` and `venvs/<tool>/` under the install root (post-install ground truth) |
 | Upstream slice | Pinned repo `requirements.txt` / `pyproject.toml` at commits; only **`==` pins** queried (not `>=` minima) |
 
 Counts report **`distinct_vulnerabilities`** (CVE/GHSA/PYSEC alias merge) and **`osv_vuln_records`** (raw OSV objects). The JSON report includes **`pip_resolve_coverage`** when pip dry-run fails for a tool (incomplete transitive scan — not a silent fallback).
@@ -85,7 +85,9 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | SkinTokens opencv / numpy | **opencv 4.10.0.84** + **numpy 1.26.4** per-tool |
 | Broken venv reported `ok` | Finalize raises; `setup_local_gpu.py` marks tool failed |
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
-| bpy unsupported on zoto | Warning only (non-fatal) |
+| bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
+| TRELLIS.2 sparse attention | Install adds **xformers** when flash-attn wheels missing; runtime sets `SPARSE_ATTN_BACKEND` |
+| Kimodo Meta Llama gate | Diagnose probes `meta-llama/Meta-Llama-3-8B-Instruct`; no bypass — `TEXT_ENCODER_MODE=api` alternative |
 
 ## CUDA / driver (zoto RTX 4090, Linux)
 

@@ -43,7 +43,13 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | `--diagnose` red without HF login | gated probes marked as issues | Gated absence → warnings only |
 | `401` downloading gated models into `models/hf_home` | hub looks for token under redirected `HF_HOME` | Pipeline sets `HF_TOKEN_PATH` to `~/.cache/huggingface/token` when logged in |
 | `No module named trellis2` | missing import path | Re-run `--install trellis2` (writes `ogs_trellis2_path.pth`); runtime prepends `src/trellis2` on `PYTHONPATH` |
-| `DINOv3ViTModel` has no `layer` | transformers ≥4.56 layout | Pin `transformers==5.27.1` + runtime `.layer` shim in `trellis2_image_to_3d.py` |
+| `DINOv3ViTModel` has no `layer` / `rope_embeddings` | transformers 5.x layout | Runtime shims in `prepare_trellis2_runtime()` + local HF snapshot routing |
+| `No module named 'flash_attn'` during TRELLIS.2 | sparse backend defaults to flash_attn | Re-run `--install trellis2` (adds xformers) or set `SPARSE_ATTN_BACKEND=xformers` before inference |
+| SkinTokens finalize `pip check` bpy platform | bpy cp39 wheel tag vs py3.11 | Allowed in `_PIP_CHECK_ALLOWLIST`; install continues + weight download |
+| Rigging `No module named 'scipy'` | optional dep not in upstream requirements | Installer adds scipy; re-run `--install skintokens` |
+| Qwen3 `pad_token_id` on talker config | JSON null + transformers 5.x | `patch_qwen3_tts_repo` sets defaults from `codec_pad_id` |
+| Stable Audio 401 on T5Gemma conditioner | `model_config.json` uses hub repo id | Local snapshot path rewrite in `stable_audio_util` |
+| Kimodo 403 Meta-Llama | gated LLM2Vec encoder | Accept Llama license on HF or `TEXT_ENCODER_MODE=api`; `ogs_tool kimodo motion` preflight explains |
 | Stable Audio `invalid_wav` | non-PCM / float WAV | Upstream CLI writes 16-bit PCM WAV; validator allows 16/24/32-bit PCM |
 | Blender 5.2 segfault in `prefs.refresh_devices()` (visible + headless) | Cycles CUDA enum → Intel Level Zero loader | Mesh postprocess / startup must **not** set `compute_device_type` or call `refresh_devices()` — splash-only prefs. Enumerate Cycles only when a real GPU render needs it. Use `studio.blender_force_headless: true` for `-b` |
 | GLB >30k tris after TRELLIS.2 | decimation default + postprocess quad math | `OGS_TRELLIS2_DECIMATION` follows batch budget; Blender decimates triangle soups correctly |

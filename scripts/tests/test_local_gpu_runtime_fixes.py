@@ -19,8 +19,12 @@ from local_gpu.install import core  # noqa: E402
 from local_gpu.install.hf_auth import augment_hf_env, inference_env, resolve_hf_token_path  # noqa: E402
 from local_gpu.studio import blender_argv  # noqa: E402
 from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noqa: E402
+from local_gpu.upstream.kimodo_runtime import kimodo_preflight_errors  # noqa: E402
+from local_gpu.upstream.stable_audio_util import rewrite_stable_audio_config_for_local  # noqa: E402
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
+    apply_transformers_dinov3_layer_shim,
     ensure_trellis2_import_path,
+    hf_hub_local_snapshot,
     trellis2_src_dir,
 )
 from local_gpu.validators import validate_wav_loudness  # noqa: E402
@@ -162,6 +166,41 @@ class BlenderStudioTests(unittest.TestCase):
             refocus.assert_called_once_with("12345")
 
 
+class StableAudioConfigTests(unittest.TestCase):
+    def test_rewrite_conditioner_repo_to_local_path(self) -> None:
+        cfg = {
+            "conditioners": [
+                {"id": "t5", "config": {"t5_model": "stabilityai/stable-audio-3-small-sfx"}},
+            ]
+        }
+        local = Path("/tmp/small-sfx")
+        out = rewrite_stable_audio_config_for_local(cfg, local)
+        self.assertEqual(out["conditioners"][0]["config"]["t5_model"], str(local.resolve()))
+
+
+class KimodoPreflightTests(unittest.TestCase):
+    def test_preflight_blocks_without_local_llama_weights(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
+            os.environ.pop("TEXT_ENCODER_MODE", None)
+            os.environ.pop("TEXT_ENCODER_URL", None)
+            errs = kimodo_preflight_errors()
+            self.assertTrue(errs)
+            self.assertTrue(any("Meta Llama" in line for line in errs))
+
+
+class HfHubLocalSnapshotTests(unittest.TestCase):
+    def test_finds_installer_hf_hub_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            os.environ["OGS_LOCAL_GPU_ROOT"] = tmp
+            snap = root / "models" / "hf_hub" / "facebook--dinov3-vitl16-pretrain-lvd1689m"
+            snap.mkdir(parents=True)
+            (snap / "config.json").write_text("{}", encoding="utf-8")
+            found = hf_hub_local_snapshot("facebook/dinov3-vitl16-pretrain-lvd1689m")
+            self.assertEqual(found, snap)
+
+
 class Trellis2RuntimeTests(unittest.TestCase):
     def tearDown(self) -> None:
         os.environ.pop("OGS_LOCAL_GPU_ROOT", None)
@@ -175,6 +214,16 @@ class Trellis2RuntimeTests(unittest.TestCase):
             self.assertEqual(trellis2_src_dir(), src)
             ensure_trellis2_import_path()
             self.assertIn(str(src.resolve()), [str(Path(p).resolve()) for p in sys.path])
+
+    def test_dinov3_shim_adds_layer_and_rope_aliases(self) -> None:
+        try:
+            import torch  # noqa: F401
+            from transformers.models.dinov3_vit.modeling_dinov3_vit import DINOv3ViTModel
+        except ImportError:
+            self.skipTest("torch/transformers not installed")
+        apply_transformers_dinov3_layer_shim()
+        self.assertTrue(hasattr(DINOv3ViTModel, "layer"))
+        self.assertTrue(hasattr(DINOv3ViTModel, "rope_embeddings"))
 
     def test_ensure_trellis2_package_writes_pth(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

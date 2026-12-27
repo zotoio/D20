@@ -192,7 +192,26 @@
       "hf_repo": "nvidia/Kimodo-SOMA-RP-v1.2",
       "revision": "0e3c89024d896064b6851201373f7834784a386b",
       "local_subdir": "kimodo/Kimodo-SOMA-RP-v1.2",
-      "checkpoint_dir_name": "Kimodo-SOMA-RP-v1.2"
+      "checkpoint_dir_name": "Kimodo-SOMA-RP-v1.2",
+      "text_encoder_access": [
+        {
+          "hf_repo": "meta-llama/Meta-Llama-3-8B-Instruct",
+          "revision": "main",
+          "probe_file": "config.json",
+          "accept_url": "https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct",
+          "note": "Required for Kimodo local LLM2Vec encoder; D20 does not bypass gating. Use TEXT_ENCODER_MODE=api otherwise."
+        },
+        {
+          "hf_repo": "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp",
+          "revision": "main",
+          "probe_file": "config.json"
+        },
+        {
+          "hf_repo": "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised",
+          "revision": "main",
+          "probe_file": "config.json"
+        }
+      ]
     },
     "qwen3_tts": {
       "hf_repo": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",

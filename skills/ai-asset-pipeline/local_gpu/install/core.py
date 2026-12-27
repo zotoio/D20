@@ -117,7 +117,9 @@ class ToolFinalizeError(RuntimeError):
 
 
 # Substrings allowed in ``pip check`` output without failing the install (document each).
-_PIP_CHECK_ALLOWLIST: tuple[str, ...] = ()
+_PIP_CHECK_ALLOWLIST: tuple[str, ...] = (
+    "bpy 5.0.1 is not supported on this platform",
+)
 
 
 def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path | None = None) -> None:
@@ -144,6 +146,27 @@ def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path 
 
     if errors:
         raise ToolFinalizeError(f"{tool} finalize failed: " + "; ".join(errors))
+
+
+def _ensure_trellis2_sparse_attention_backend(py: Path, root: Path) -> list[str]:
+    """TRELLIS.2 sparse attention requires flash-attn or xformers (dense SDPA is not enough)."""
+    warnings: list[str] = []
+    env = install_env(py, root)
+    try:
+        subprocess.run([str(py), "-c", "import flash_attn"], check=True, env=env, capture_output=True)
+        return warnings
+    except subprocess.CalledProcessError:
+        pass
+    try:
+        _pip(py, "xformers>=0.0.32.post2", root=root)
+        warnings.append(
+            "flash-attn not installed; added xformers for TRELLIS.2 (runtime sets SPARSE_ATTN_BACKEND=xformers)"
+        )
+    except subprocess.CalledProcessError as err:
+        warnings.append(
+            f"xformers install failed ({err}); build flash-attn or set SPARSE_ATTN_BACKEND before inference"
+        )
+    return warnings
 
 
 def install_flash_attn_for_tool(
@@ -428,6 +451,7 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
     "qwen3_tts": (
         "pyproject.toml",
         "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py",
+        "qwen_tts/core/models/configuration_qwen3_tts.py",
     ),
     "stable_audio_3": ("pyproject.toml",),
 }
@@ -506,7 +530,8 @@ def ensure_hf_bootstrap(root: Path, pins: dict[str, Any]) -> Path:
     venv = root / "venvs" / "_bootstrap"
     py = create_venv(py_bin, venv)
     pin = (pins.get("hf_client") or {}).get("huggingface_hub", "2.8.0")
-    bootstrap_hf_venv(py, hub_pin=f"huggingface_hub=={pin}")
+    setuptools_pin = merged_pins("comfyui").get("setuptools", "84.1.0")
+    bootstrap_hf_venv(py, hub_pin=f"huggingface_hub=={pin}", setuptools_pin=setuptools_pin)
     return py
 
 
@@ -661,6 +686,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
             _pip(py, "-r", str(dest / "requirements.txt"))
         ensure_trellis2_package(py, dest, root)
         warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
+        warnings.extend(_ensure_trellis2_sparse_attention_backend(py, root))
         finalize_tool_install(py, "trellis2", pins, root=root)
         warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
@@ -699,6 +725,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     ensure_trellis2_package(py, dest, root)
 
     warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
+    warnings.extend(_ensure_trellis2_sparse_attention_backend(py, root))
     finalize_tool_install(py, "trellis2", pins, root=root)
 
     spec = (pins.get("models") or {}).get("trellis2") or {}
@@ -727,6 +754,7 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
     install_pytorch_stack(py, stack, root=root)
     _ensure_cuda_build_deps(py, root)
     _pip(py, "-r", str(dest / "requirements.txt"), root=root)
+    _pip(py, "scipy>=1.11.0", root=root)
     warnings.extend(install_flash_attn_for_tool(py, pins, "skintokens", root))
     finalize_tool_install(py, "skintokens", pins, root=root)
     bpy_ok, bpy_err = _import_smoke(py, "import bpy")
@@ -1138,5 +1166,13 @@ def access_probe_specs(pins: dict[str, Any]) -> list[dict[str, Any]]:
     if sa.get("hf_repo"):
         specs.append(
             {"hf_repo": sa["hf_repo"], "revision": sa["revision"], "probe_file": "model_config.json"}
+        )
+    for row in (pins.get("models") or {}).get("kimodo", {}).get("text_encoder_access") or []:
+        specs.append(
+            {
+                "hf_repo": row["hf_repo"],
+                "revision": row.get("revision", "main"),
+                "probe_file": row.get("probe_file", "config.json"),
+            }
         )
     return specs

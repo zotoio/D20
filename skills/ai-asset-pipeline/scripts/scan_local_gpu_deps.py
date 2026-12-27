@@ -333,7 +333,10 @@ def resolve_install_root(path: Path | None, pins: dict[str, Any]) -> Path:
 
 def packages_from_installed_venvs(install_root: Path, tools: tuple[str, ...]) -> list[tuple[str, str, str, str]]:
     rows: list[tuple[str, str, str, str]] = []
-    for tool in tools:
+    scan_tools: tuple[str, ...] = tools
+    if "_bootstrap" not in scan_tools:
+        scan_tools = ("_bootstrap",) + scan_tools
+    for tool in scan_tools:
         if tool == "ace_step":
             continue
         py = install_root / "venvs" / tool / "bin" / "python"

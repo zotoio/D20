@@ -1,25 +1,36 @@
 ---
 id: "8e010c7"
 title: "D20 dependency security and GPU stack"
-description: "Security scans must cover every installed GPU stack package; PR #9 upgraded transformers; PR #10 tracks PyTorch splits and remaining ComfyUI/ACE-Step CVEs; validate GPU pins on hardware before release."
+description: "Security scans cover planned installs, _bootstrap venv, and on-disk venv freezes; PR #10 merged PyTorch 2.16/2.14 fix-forward stacks; GPU pipeline follow-up fixes SkinTokens/TRELLIS.2/Qwen3-TTS/Stable Audio/Kimodo runtime gaps."
 type: "learning"
 strength: 1
 created: 2026-12-27
 modified: 2026-12-27
 source: "d20-public-notes"
-tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk]
+tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, local-gpu]
 ---
 
 ## Scan scope
 
-- D20 PR [#9](https://github.com/zotoio/D20/pull/9) updated **`transformers` to 5.27.1**. That scan found **no vulnerabilities in the Three.js starter** but **skipped PyTorch, FlashAttention, and upstream GPU dependencies**.
-- **Future scans** should cover the Three.js starter, **PyTorch**, **FlashAttention**, and packages installed by **each local GPU tool**. Merge duplicate advisories and scan **packages actually installed**, not only lockfile names.
+- OSV scans must include **planned effective installs** (`scan_local_gpu_deps.py`), optional **`--scan-venvs`** (`pip freeze` per tool venv), and the **`venvs/_bootstrap`** Hugging Face helper (setuptools **84.1.0** pin).
+- Count **`distinct_vulnerabilities`** (CVE/GHSA alias merge), not raw OSV record fan-out. Do not attribute ACE-Step advisory volume to tools that were not installed in the test root.
+- Merge duplicate advisories; scan packages actually installed, not only lockfile names.
 
-## Open work (PR #10)
+## Fix-forward GPU stack (post PR #10)
 
-- D20 PR [#10](https://github.com/zotoio/D20/pull/10) is open: **PyTorch 2.16.0** for ComfyUI and **2.14.1** for other tools. Updated scan: **64 distinct remaining vulnerabilities** in ComfyUI and ACE-Step 1.5.
+- **ComfyUI** stays on **torch 2.16.0** (OSV-clean on zoto). Other local-GPU tools use **torch 2.14.1+cu126** and **transformers 5.27.1** with checkout patches in `local_gpu/install/upstream_compat.py`.
+- **Qwen3-TTS:** pin **accelerate 1.15.0** (CVE-2026-69112); patch `pad_token_id` defaults for transformers 5.x talker configs.
+- **SkinTokens:** allow harmless `pip check` bpy platform tag; install **scipy** for rigging.
+- **TRELLIS.2:** DINOv3 `.layer` + `.rope_embeddings` shims, local HF snapshot routing, **xformers** fallback when flash-attn wheels are absent (`SPARSE_ATTN_BACKEND=xformers`).
+- **Stable Audio 3:** rewrite gated conditioner repo ids to local `small-sfx` paths when loading offline snapshots.
+- **Kimodo:** local generation needs **Meta Llama 3** Hugging Face access for LLM2Vec; diagnose/`ogs_tool` preflight reports this — use `TEXT_ENCODER_MODE=api` when Llama is unavailable (no license bypass).
 
-## GPU build risks
+## Unresolved / monitor
 
-- **TRELLIS.2** install failed on zoto: CuMesh extension builds as **C++17** while PyTorch 2.14.1 requires **C++20**; default compiler also conflicted with CUDA 12.4 toolkit. Investigation ongoing.
-- **Test GPU dependency changes on a GPU host before releasing.**
+- **pillow 13.0.0 — GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940):** advisory patched in **13.1.0**; PyPI still capped at **13.0.0** on 2026-12-27 — bump global pin to 13.1.0 once the wheel ships.
+- **ComfyUI upstream transitives:** re-scan with `--scan-venvs` after installs.
+- **ACE-Step 1.5 bundled:** separate optional venv; not part of default `setup_local_gpu.py` tools list.
+
+## Hardware validation
+
+- Re-validate on **Linux + RTX 4090** after installer/runtime changes: `setup_local_gpu.py --install` for affected tools, then `ogs_tool.py` smoke commands documented in `references/local-gpu-security.md`.

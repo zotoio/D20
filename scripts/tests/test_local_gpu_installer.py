@@ -447,6 +447,12 @@ class KimodoCmakeTests(unittest.TestCase):
             self.assertTrue(any("setuptools" in " ".join(a) for a in pip_calls))
 
 
+class PipCheckAllowlistTests(unittest.TestCase):
+    def test_bpy_platform_mismatch_allowed(self) -> None:
+        detail = "bpy 5.0.1 is not supported on this platform"
+        self.assertTrue(any(allowed in detail for allowed in core._PIP_CHECK_ALLOWLIST))
+
+
 class CheckoutManagedPatchTests(unittest.TestCase):
     def _init_repo(self, dest: Path) -> str:
         dest.mkdir(parents=True)

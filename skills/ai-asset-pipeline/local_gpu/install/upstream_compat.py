@@ -17,6 +17,27 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
         if patched != text:
             model_py.write_text(patched, encoding="utf-8")
 
+    cfg_py = dest / "qwen_tts" / "core" / "models" / "configuration_qwen3_tts.py"
+    if cfg_py.is_file():
+        text = cfg_py.read_text(encoding="utf-8")
+        marker_cp = "        layer_type_validation(self.layer_types)\n        self.num_code_groups = num_code_groups\n"
+        insert_cp = (
+            marker_cp
+            + "        if getattr(self, \"pad_token_id\", None) is None:\n"
+            + "            self.pad_token_id = 0\n"
+        )
+        if marker_cp in text and insert_cp not in text:
+            text = text.replace(marker_cp, insert_cp)
+        marker_talker = "        self.spk_is_dialect = spk_is_dialect\n"
+        insert_talker = (
+            marker_talker
+            + "        if getattr(self, \"pad_token_id\", None) is None:\n"
+            + "            self.pad_token_id = self.codec_pad_id\n"
+        )
+        if marker_talker in text and insert_talker not in text:
+            text = text.replace(marker_talker, insert_talker)
+        cfg_py.write_text(text, encoding="utf-8")
+
     pyproject = dest / "pyproject.toml"
     if pyproject.is_file():
         text = pyproject.read_text(encoding="utf-8")
