@@ -115,12 +115,14 @@ pnpm dlx skills add /path/to/this-repo
 
 ## Usage
 
-Open any compatible agent in a new or existing game project and describe your game idea, e.g.:
-- *"Make a 3D forest survival arena with Three.js, EZ-Tree foliage, Rapier physics, Yuka enemies that patrol and chase me, three.quarks fireballs, Tone.js adaptive music, jsfxr SFX, and a zoto-rendered intro video."*
-- *"Build a 2D pixel-art dungeon crawler in Phaser 4 using Tiled maps, Rigby2D lip-synced NPCs voiced with Kokoro-82M, and Pixelorama spritesheets, packaged for iOS/Android with Capacitor."*
-- *"Add Colyseus 0.18 online co-op, package for PC/Mac with Tauri 2, and prepare an itch.io butler dry-run."*
+Open any compatible agent in a new or existing game project and describe **intent** — the game idea, player experience, mood, and goals. D20 chooses frameworks, tools, and best practices. Prefer `/D20-inception` when you want a guided plan before building; otherwise a plain paragraph is enough for **`game-director`**.
 
-The agent loads **`game-director`** first, asks at most one short round of design questions when needed, and pulls in only the specialist skills required for each phase.
+Examples (intent only — do not paste library shopping lists):
+- *"/D20-inception — I want a tense 3D survival arena in a dense forest where I hunt and am hunted. Mood: humid dusk, low visibility, sudden chases. Goal: last until extraction while rival packs close in. Music should swell when I am spotted."*
+- *"/D20-inception — I want a 2D pixel-art dungeon crawl where talking to NPCs matters as much as fighting. Mood: torchlit halls, dry humour, growing dread deeper down. Goal: rescue a companion and escape with the loot; friends should play on phone or browser."*
+- *"/D20-inception — I want online co-op for a small party game friends can install on PC or Mac. Mood: chaotic short rounds. Goal: finish a campaign together without soft-locks, then package a desktop build ready for an itch.io dry-run."*
+
+The agent loads **`game-director`** (or **`d20-inception`** when invoked), asks at most one short round of design questions when needed, and pulls in only the specialist skills required for each phase.
 
 ---
 
