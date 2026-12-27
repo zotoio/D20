@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
+
+from .hf_auth import augment_hf_env
 
 # Pin hub client; modern releases expose the `hf` console script (not huggingface-cli).
 HF_HUB_PIN = "huggingface_hub==0.36.2"
@@ -83,13 +84,7 @@ print(path)
 
 
 def _hf_env() -> dict[str, str]:
-    env = os.environ.copy()
-    root = env.get("OGS_LOCAL_GPU_ROOT")
-    if root:
-        hf_home = str(Path(root).expanduser().resolve() / "models" / "hf_home")
-        env["HF_HOME"] = hf_home
-        env.setdefault("HUGGINGFACE_HUB_CACHE", hf_home)
-    return env
+    return augment_hf_env()
 
 
 def model_access_report(py: Path, specs: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -19,7 +19,20 @@
     "hunyuan3d_21": "3.10"
   },
   "hf_client": {
-    "huggingface_hub": "0.36.2"
+    "huggingface_hub": "0.36.2",
+    "note": "Installer, ogs_tool, and MCP batch subprocesses set HF_TOKEN_PATH to ~/.cache/huggingface/token when present; HF_HOME stays under <install_root>/models/hf_home."
+  },
+  "trellis2_python_stack": {
+    "torch": "2.6.0+cu124",
+    "transformers": "5.20.2",
+    "flash_attn": "2.7.3",
+    "flash_attn_wheel_cuda_tag": "cu12",
+    "note": "Dao-AILab release wheels use cu12torch2.6…, not cu124."
+  },
+  "stable_audio_3_python_stack": {
+    "torch": "2.7.1+cu126",
+    "model_id": "stabilityai/stable-audio-3-small-sfx",
+    "weights_revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0"
   },
   "nvidia_deps": {
     "nvdiffrast": {

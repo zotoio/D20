@@ -6,6 +6,22 @@ from pathlib import Path
 import bpy
 
 
+def _ogs_studio_prefs() -> None:
+    try:
+        bpy.context.preferences.view.show_splash = False
+    except Exception:
+        pass
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "CUDA"
+        prefs.refresh_devices()
+    except Exception:
+        try:
+            bpy.context.preferences.addons["cycles"].preferences.compute_device_type = "NONE"
+        except Exception:
+            pass
+
+
 def main() -> None:
     argv = sys.argv
     args = argv[argv.index("--") + 1 :]
@@ -16,6 +32,7 @@ def main() -> None:
 
         lod_ratios = _json.loads(args[4])
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    _ogs_studio_prefs()
     bpy.ops.import_scene.gltf(filepath=src)
     for obj in bpy.data.objects:
         if obj.type == "MESH":
@@ -24,8 +41,9 @@ def main() -> None:
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
     total_faces = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH" and o.data)
-    if total_faces * 2 > max_tris_s and total_faces > 0:
-        ratio = max(0.05, min(1.0, (max_tris_s / 2) / total_faces))
+    # GLB imports are overwhelmingly triangle soups; budget is triangle count, not quad×2.
+    if total_faces > max_tris_s and total_faces > 0:
+        ratio = max(0.05, min(1.0, max_tris_s / total_faces))
         for obj in bpy.data.objects:
             if obj.type != "MESH" or not obj.data:
                 continue

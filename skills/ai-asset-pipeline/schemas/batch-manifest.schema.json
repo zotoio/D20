@@ -31,6 +31,11 @@
       "additionalProperties": false,
       "properties": {
         "visible_blender": { "type": "boolean", "default": false },
+        "blender_force_headless": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, postprocess uses blender -b even if visible_blender is set (explicit headless opt-in)."
+        },
         "visible_terminals": { "type": "boolean", "default": false },
         "blender_binary": { "type": "string" }
       }

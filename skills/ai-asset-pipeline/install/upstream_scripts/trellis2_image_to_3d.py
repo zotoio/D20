@@ -5,9 +5,23 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+_SKILL_DIR = Path(__file__).resolve().parents[2]
+if str(_SKILL_DIR) not in sys.path:
+    sys.path.insert(0, str(_SKILL_DIR))
+
+from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
+    apply_transformers_dinov3_layer_shim,
+    ensure_trellis2_import_path,
+)
+
+ensure_trellis2_import_path()
+apply_transformers_dinov3_layer_shim()
 
 import cv2  # noqa: E402
 import torch  # noqa: E402
@@ -39,7 +53,8 @@ def main() -> int:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--model", default="auto")
     p.add_argument("--texture-size", type=int, default=int(os.environ.get("OGS_TEXTURE_MAX_PX", "1024")))
-    p.add_argument("--decimation", type=int, default=int(os.environ.get("OGS_TRELLIS2_DECIMATION", "100000")))
+    default_dec = os.environ.get("OGS_TRELLIS2_DECIMATION", "30000")
+    p.add_argument("--decimation", type=int, default=int(default_dec))
     args = p.parse_args()
 
     torch.manual_seed(args.seed)
