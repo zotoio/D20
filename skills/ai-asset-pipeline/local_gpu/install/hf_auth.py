@@ -32,9 +32,9 @@ def augment_hf_env(base: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ) if base is None else dict(base)
     root = env.get("OGS_LOCAL_GPU_ROOT")
     if root:
-        hf_home = str(Path(root).expanduser().resolve() / "models" / "hf_home")
-        env["HF_HOME"] = hf_home
-        env.setdefault("HUGGINGFACE_HUB_CACHE", hf_home)
+        managed_hf_home = str(Path(root).expanduser().resolve() / "models" / "hf_home")
+        env.setdefault("HF_HOME", managed_hf_home)
+        env.setdefault("HUGGINGFACE_HUB_CACHE", env["HF_HOME"])
     if not env.get("HF_TOKEN"):
         token_path = resolve_hf_token_path()
         if token_path is not None:

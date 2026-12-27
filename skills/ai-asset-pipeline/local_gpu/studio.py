@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
+import threading
+import time
 from pathlib import Path
 from typing import Sequence
 
@@ -42,14 +45,69 @@ def blender_env_for_studio(
     return env
 
 
+def get_active_window_id() -> str | None:
+    """Best-effort EWMH active window id (hex string) for refocus after spawning Blender."""
+    if shutil.which("xdotool"):
+        proc = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True, check=False)
+        if proc.returncode == 0 and proc.stdout.strip().isdigit():
+            return proc.stdout.strip()
+    if shutil.which("xprop"):
+        proc = subprocess.run(
+            ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            match = re.search(r"(0x[0-9a-fA-F]+)", proc.stdout)
+            if match:
+                return match.group(1)
+    return None
+
+
+def wmctrl_window_id(window_id: str) -> str:
+    if window_id.startswith("0x"):
+        return window_id
+    try:
+        return hex(int(window_id, 10))
+    except ValueError:
+        return window_id
+
+
+def focus_window(window_id: str) -> None:
+    if not window_id or not shutil.which("wmctrl"):
+        return
+    subprocess.run(
+        ["wmctrl", "-i", "-a", wmctrl_window_id(window_id)],
+        capture_output=True,
+        check=False,
+    )
+
+
+def _schedule_refocus_previous(previous_window_id: str) -> None:
+    """Return keyboard focus to the pre-Blender window (zoto studio / Andrew's terminal)."""
+
+    def worker() -> None:
+        for _ in range(60):
+            time.sleep(0.1)
+            focus_window(previous_window_id)
+
+    threading.Thread(target=worker, name="ogs-blender-refocus", daemon=True).start()
+
+
 def spawn_blender_visible(
     blender_bin: str, argv: list[str], *, user_scripts_dir: Path | None = None
 ) -> subprocess.Popen[str]:
     env = blender_env_for_studio(user_scripts_dir=user_scripts_dir)
-    # Linux: avoid raising window focus when Andrew is watching on zoto.
-    if shutil.which("wmctrl"):
+    no_focus = os.environ.get("OGS_BLENDER_NO_FOCUS", "1") != "0"
+    previous: str | None = None
+    if no_focus and shutil.which("wmctrl"):
         env.setdefault("OGS_BLENDER_NO_FOCUS", "1")
-    return subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        previous = get_active_window_id()
+    pop = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if previous and no_focus and shutil.which("wmctrl"):
+        _schedule_refocus_previous(previous)
+    return pop
 
 
 def blender_user_scripts_dir(install_root: Path) -> Path:
@@ -58,7 +116,8 @@ def blender_user_scripts_dir(install_root: Path) -> Path:
 
 def write_blender_startup_no_splash(user_config_dir: Path) -> None:
     """Studio hosts: no splash, and avoid Cycles OneAPI/Level Zero crashes when the UI enumerates devices."""
-    startup = user_config_dir / "scripts" / "startup"
+    # BLENDER_USER_SCRIPTS points at the scripts root: …/startup/*.py (not scripts/startup).
+    startup = user_config_dir / "startup"
     startup.mkdir(parents=True, exist_ok=True)
     py = startup / "ogs_studio_startup.py"
     desired = """import bpy

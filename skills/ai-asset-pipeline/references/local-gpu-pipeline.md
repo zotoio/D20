@@ -54,7 +54,7 @@ ComfyUI must listen on `127.0.0.1:8188` only. One GPU job at a time (file lock i
 
 ## Studio visibility (Andrew / zoto)
 
-Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable splash via `BLENDER_USER_SCRIPTS` startup (GUI mode must **not** pass `--factory-startup`) plus in-script prefs in `postprocess_glb.py`; see `local_gpu/studio.py`. Explicit headless postprocess: `studio.blender_force_headless: true`. Terminals should not steal focus (`OGS_BLENDER_NO_FOCUS` + `wmctrl` when present).
+Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable splash via `$BLENDER_USER_SCRIPTS/startup/ogs_studio_startup.py` (GUI mode must **not** pass `--factory-startup`) and again after `read_factory_settings` inside `postprocess_glb.py`; see `local_gpu/studio.py`. Explicit headless postprocess: `studio.blender_force_headless: true`. Visible launches refocus the prior X11 window with `wmctrl` when available (`OGS_BLENDER_NO_FOCUS=0` to disable).
 
 ## Models (pin in reports)
 

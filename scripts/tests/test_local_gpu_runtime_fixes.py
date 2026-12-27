@@ -27,6 +27,14 @@ from local_gpu.validators import validate_wav_loudness  # noqa: E402
 
 
 class HfAuthTests(unittest.TestCase):
+    def test_augment_hf_env_preserves_explicit_hf_home(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            custom = str(Path(tmp) / "my_hf_home")
+            env = augment_hf_env(
+                {"OGS_LOCAL_GPU_ROOT": str(Path(tmp) / "ogs"), "HF_HOME": custom}
+            )
+            self.assertEqual(env["HF_HOME"], custom)
+
     def test_augment_hf_env_points_at_login_token_without_copy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             token = Path(tmp) / "token"
@@ -75,6 +83,28 @@ class FlashAttnWheelTests(unittest.TestCase):
 
 
 class BlenderStudioTests(unittest.TestCase):
+    def test_startup_script_lives_under_blender_user_scripts_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            from local_gpu.studio import blender_user_scripts_dir, write_blender_startup_no_splash
+
+            scripts = blender_user_scripts_dir(root)
+            write_blender_startup_no_splash(scripts)
+            expected = scripts / "startup" / "ogs_studio_startup.py"
+            self.assertTrue(expected.is_file())
+            self.assertFalse((scripts / "scripts" / "startup").exists())
+
+    def test_postprocess_disables_splash_after_factory_reset(self) -> None:
+        text = (SKILL / "local_gpu/blender_scripts/postprocess_glb.py").read_text(encoding="utf-8")
+        reset_pos = text.index("read_factory_settings")
+        splash_pos = text.index("_ogs_studio_prefs()", reset_pos)
+        self.assertGreater(splash_pos, reset_pos)
+
+    def test_wmctrl_id_normalizes_decimal_xdotool_ids(self) -> None:
+        from local_gpu.studio import wmctrl_window_id
+
+        self.assertEqual(wmctrl_window_id("12345678"), hex(12345678))
+
     def test_visible_mode_skips_factory_startup(self) -> None:
         script = Path("/tmp/post.py")
         vis = blender_argv("blender", headless=False, script=script, script_args=["a"])
@@ -86,6 +116,17 @@ class BlenderStudioTests(unittest.TestCase):
         head = blender_argv("blender", headless=True, script=script, script_args=["a"])
         self.assertIn("-b", head)
         self.assertIn("--factory-startup", head)
+
+    def test_spawn_blender_visible_schedules_refocus_when_wmctrl_present(self) -> None:
+        from local_gpu import studio
+
+        with mock.patch.object(studio.shutil, "which", side_effect=lambda n: "/usr/bin/wmctrl" if n == "wmctrl" else None), mock.patch.object(
+            studio, "get_active_window_id", return_value="12345"
+        ), mock.patch.object(studio, "_schedule_refocus_previous") as refocus, mock.patch.object(
+            studio.subprocess, "Popen", return_value=mock.MagicMock()
+        ):
+            studio.spawn_blender_visible("blender", ["blender", "-P", "x.py"])
+            refocus.assert_called_once_with("12345")
 
 
 class Trellis2RuntimeTests(unittest.TestCase):

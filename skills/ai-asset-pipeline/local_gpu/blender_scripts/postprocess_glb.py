@@ -22,9 +22,6 @@ def _ogs_studio_prefs() -> None:
             pass
 
 
-_ogs_studio_prefs()
-
-
 def main() -> None:
     argv = sys.argv
     args = argv[argv.index("--") + 1 :]
@@ -35,6 +32,7 @@ def main() -> None:
 
         lod_ratios = _json.loads(args[4])
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    _ogs_studio_prefs()
     bpy.ops.import_scene.gltf(filepath=src)
     for obj in bpy.data.objects:
         if obj.type == "MESH":
