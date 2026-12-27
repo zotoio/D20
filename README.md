@@ -75,6 +75,12 @@ The full catalog, with licences for code and model weights, hardware needs and s
 
 ---
 
+## Repository memories (CRUX Compress)
+
+Cross-session notes for this plugin repo (inception handoff, dependency security, GPU stack status) live in [`memories/`](./memories/) with index [`.crux/memory-index.yml`](./.crux/memory-index.yml). **CRUX Compress v2.11.8** scaffolding is project-local; install the [CRUX Compress plugin](https://github.com/zotoio/zoto-agents) (zoto-agents) in your agent client for `/crux-recall` and `/crux-remember`. See [`memories/README.md`](./memories/README.md) and `AGENTS.md`.
+
+---
+
 ## Portable Security Hooks (`hooks.json` — Agent Plugins v1.1.0)
 
 Pure Node.js (`node` built-ins only — no bash/PowerShell/jq dependencies, zero outbound network calls, zero file writes):
