@@ -49,13 +49,6 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
         if patched != text:
             model_py.write_text(patched, encoding="utf-8")
 
-    model_main = dest / "qwen_tts" / "core" / "models" / "modeling_qwen3_tts.py"
-    if model_main.is_file():
-        text = model_main.read_text(encoding="utf-8")
-        patched = text.replace('self.rope_type = "default"', 'self.rope_type = "linear"')
-        if patched != text:
-            model_main.write_text(patched, encoding="utf-8")
-
     cfg_py = dest / "qwen_tts" / "core" / "models" / "configuration_qwen3_tts.py"
     if cfg_py.is_file():
         text = cfg_py.read_text(encoding="utf-8")

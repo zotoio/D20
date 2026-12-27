@@ -179,14 +179,43 @@ def install_flash_attn_for_tool(
 ) -> list[str]:
     stack = pytorch_stack(pins, tool)
     policy = str(stack.get("flash_attn_policy") or ("required" if default_required else "try"))
-    version = stack.get("flash_attn")
-    if policy == "skip" or not version:
+    primary = stack.get("flash_attn")
+    if policy == "skip" or not primary:
         return []
     required = policy == "required"
     allow_sdpa = policy == "try" or stack.get("attention_backend") == "sdpa"
-    return install_flash_attn(
-        py, str(version), root, required=required, allow_sdpa_fallback=allow_sdpa
-    )
+    versions: list[str] = [str(primary)]
+    for fb in stack.get("flash_attn_fallbacks") or []:
+        if fb and str(fb) not in versions:
+            versions.append(str(fb))
+    warnings: list[str] = []
+    env = install_env(py, root)
+    for idx, version in enumerate(versions):
+        is_last = idx == len(versions) - 1
+        warnings.extend(
+            install_flash_attn(
+                py,
+                version,
+                root,
+                required=required and is_last,
+                allow_sdpa_fallback=allow_sdpa and is_last,
+            )
+        )
+        try:
+            subprocess.run(
+                [str(py), "-c", "import flash_attn"],
+                check=True,
+                env=env,
+                capture_output=True,
+            )
+            return warnings
+        except subprocess.CalledProcessError:
+            continue
+    if required:
+        raise ToolFinalizeError(
+            f"{tool} requires flash-attn ({', '.join(versions)}); install a matching Dao-AILab wheel or build from source"
+        )
+    return warnings
 
 # Build deps required before `--no-build-isolation` CUDA extension installs.
 CUDA_BUILD_DEPS = ("ninja", "psutil", "packaging", "setuptools", "wheel")
@@ -457,7 +486,6 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
         "pyproject.toml",
         "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py",
         "qwen_tts/core/models/configuration_qwen3_tts.py",
-        "qwen_tts/core/models/modeling_qwen3_tts.py",
     ),
     "stable_audio_3": ("pyproject.toml",),
     "skintokens": (
@@ -465,6 +493,33 @@ _MANAGED_COMPAT_PATCH_PATHS: dict[str, tuple[str, ...]] = {
         "src/model/skin_vae/autoencoders/autoencoder_kl_tripo2.py",
     ),
 }
+
+
+def _is_benign_build_artifact(relpath: str) -> bool:
+    """Untracked CUDA extension build outputs that must not block installer reruns."""
+    rel = relpath.strip().rstrip("/")
+    if not rel:
+        return False
+    name = Path(rel).name
+    if rel.startswith("build/") or rel.startswith("dist/"):
+        return True
+    if name.endswith(".egg-info") or ".egg-info/" in rel:
+        return True
+    return False
+
+
+def _porcelain_only_benign_untracked(porcelain: str) -> bool:
+    for raw in porcelain.splitlines():
+        if not raw.strip():
+            continue
+        x, y = raw[0], raw[1]
+        rel = raw[3:].strip()
+        if x == "?" and y == "?":
+            if not _is_benign_build_artifact(rel):
+                return False
+            continue
+        return False
+    return bool(porcelain.strip())
 
 
 def _parse_allowed_dirty_paths(
@@ -480,8 +535,11 @@ def _parse_allowed_dirty_paths(
     for raw in porcelain.splitlines():
         if not raw.strip():
             continue
-        status = raw[:2].strip()
+        x, y = raw[0], raw[1]
         rel = raw[3:].strip()
+        if x == "?" and y == "?" and _is_benign_build_artifact(rel):
+            continue
+        status = (x + y).strip()
         if status != "M" or (rel not in allowed_set and Path(rel).name not in allowed_names):
             return False, []
         rels.append(rel)
@@ -503,6 +561,9 @@ def checkout_repo(
         dirty_raw = subprocess.check_output(["git", "-C", str(dest), "status", "--porcelain"], text=True)
         head = subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
         if dirty_raw.strip():
+            if _porcelain_only_benign_untracked(dirty_raw):
+                if head == commit and not force:
+                    return head
             only_managed, managed_rels = _parse_allowed_dirty_paths(
                 dirty_raw,
                 allowed_paths=allowed_dirty_paths,

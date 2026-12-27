@@ -2,19 +2,42 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    import torch
+    from transformers import PretrainedConfig
+
+
+def _compute_default_rope_parameters(
+    config: Optional["PretrainedConfig"] = None,
+    device: Optional["torch.device"] = None,
+    seq_len: Optional[int] = None,
+) -> tuple["torch.Tensor", float]:
+    """Transformers 5.x dropped ``default`` RoPE; this matches the 4.57 implementation Qwen3-TTS expects."""
+    import torch
+
+    assert config is not None
+    base = config.rope_theta
+    partial_rotary_factor = getattr(config, "partial_rotary_factor", 1.0)
+    head_dim = getattr(config, "head_dim", None) or config.hidden_size // config.num_attention_heads
+    dim = int(head_dim * partial_rotary_factor)
+    attention_factor = 1.0
+    inv_freq = 1.0 / (
+        base ** (torch.arange(0, dim, 2, dtype=torch.int64).to(device=device, dtype=torch.float) / dim)
+    )
+    return inv_freq, attention_factor
+
 
 def apply_qwen3_transformers_rope_shim() -> bool:
-    """Transformers 5.x removed the ``default`` RoPE init; Qwen3-TTS still requests it."""
+    """Register ``default`` RoPE init removed from transformers 5.27.x."""
     try:
         from transformers.modeling_rope_utils import ROPE_INIT_FUNCTIONS
     except ImportError:
         return False
     if "default" in ROPE_INIT_FUNCTIONS:
         return True
-    linear = ROPE_INIT_FUNCTIONS.get("linear")
-    if linear is None:
-        return False
-    ROPE_INIT_FUNCTIONS["default"] = linear
+    ROPE_INIT_FUNCTIONS["default"] = _compute_default_rope_parameters
     return True
 
 

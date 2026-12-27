@@ -478,6 +478,20 @@ class CheckoutManagedPatchTests(unittest.TestCase):
             )
             self.assertEqual(head, commit)
 
+    def test_rerun_allows_benign_untracked_build_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "nvdiffrast"
+            commit = self._init_repo(dest)
+            (dest / "build").mkdir()
+            (dest / "build" / "lib.linux-x86_64-3.11").mkdir()
+            (dest / "nvdiffrast.egg-info").mkdir()
+            head = core.checkout_repo(
+                "https://example.invalid/repo.git",
+                dest,
+                commit,
+            )
+            self.assertEqual(head, commit)
+
     def test_rerun_still_refuses_unrelated_dirty_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "stable_audio_3"

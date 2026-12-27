@@ -86,7 +86,9 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | Broken venv reported `ok` | Finalize raises; `setup_local_gpu.py` marks tool failed |
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
 | bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
-| TRELLIS.2 sparse attention | Install adds **xformers** when flash-attn wheels missing; runtime sets `SPARSE_ATTN_BACKEND` |
+| TRELLIS.2 dense/sparse attention | Runtime sets **ATTN_BACKEND=sdpa** and **SPARSE_ATTN_BACKEND=xformers** independently when flash-attn is absent |
+| SkinTokens flash-attn | **Required** for `skin_vae_model.py`; pin 2.7.4.post1 with wheel fallback |
+| CUDA extension reruns | Untracked `build/` / `*.egg-info` under `extensions/` do not count as a dirty checkout |
 | TRELLIS.2 RMBG / gated Hub loads | `AutoConfig` + `AutoModel*` `from_pretrained` route to `models/hf_hub/*` snapshots |
 | Qwen3 RoPE `default` / accelerate metadata | Install patches + `prepare_qwen3_runtime()`; **accelerate 1.15.0** |
 | SkinTokens diffusers `LayerNorm` | `patch_skintokens_repo` uses `FP32LayerNorm` alias |

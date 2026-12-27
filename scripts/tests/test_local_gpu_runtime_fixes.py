@@ -214,35 +214,61 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             self.assertIn("LayerNorm = FP32LayerNorm", trip.read_text(encoding="utf-8"))
             self.assertIn("FP32LayerNorm as LayerNorm", kl.read_text(encoding="utf-8"))
 
-    def test_patch_qwen3_rope_and_accelerate(self) -> None:
+    def test_patch_qwen3_accelerate_metadata(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            model_py = root / "qwen_tts/core/models/modeling_qwen3_tts.py"
-            model_py.parent.mkdir(parents=True)
-            model_py.write_text('self.rope_type = "default"\n', encoding="utf-8")
             pyproject = root / "pyproject.toml"
             pyproject.write_text('accelerate==1.12.0\n', encoding="utf-8")
             patch_qwen3_tts_repo(root)
-            self.assertIn('"linear"', model_py.read_text(encoding="utf-8"))
             self.assertIn("accelerate>=1.15.0", pyproject.read_text(encoding="utf-8"))
 
 
 class Qwen3RuntimeTests(unittest.TestCase):
-    def test_rope_default_aliases_linear(self) -> None:
+    def test_rope_default_restores_original_computation(self) -> None:
         try:
+            import torch
             from transformers.modeling_rope_utils import ROPE_INIT_FUNCTIONS
         except ImportError:
-            self.skipTest("transformers not installed")
-        had_default = "default" in ROPE_INIT_FUNCTIONS
-        if had_default:
-            del ROPE_INIT_FUNCTIONS["default"]
+            self.skipTest("torch/transformers not installed")
+        saved = ROPE_INIT_FUNCTIONS.pop("default", None)
         try:
             self.assertTrue(apply_qwen3_transformers_rope_shim())
-            self.assertIn("default", ROPE_INIT_FUNCTIONS)
-            self.assertIs(ROPE_INIT_FUNCTIONS["default"], ROPE_INIT_FUNCTIONS["linear"])
+
+            class _Cfg:
+                rope_theta = 10_000.0
+                hidden_size = 128
+                num_attention_heads = 4
+
+            inv_freq, factor = ROPE_INIT_FUNCTIONS["default"](_Cfg(), torch.device("cpu"))
+            self.assertEqual(factor, 1.0)
+            self.assertEqual(inv_freq.shape[0], (_Cfg.hidden_size // _Cfg.num_attention_heads) // 2)
         finally:
-            if not had_default:
+            if saved is not None:
+                ROPE_INIT_FUNCTIONS["default"] = saved
+            else:
                 ROPE_INIT_FUNCTIONS.pop("default", None)
+
+
+class Trellis2AttentionBackendTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        for key in ("ATTN_BACKEND", "SPARSE_ATTN_BACKEND", "OGS_TRELLIS2_DENSE_ATTN"):
+            os.environ.pop(key, None)
+
+    def test_dense_and_sparse_backends_decouple(self) -> None:
+        from local_gpu.upstream.trellis2_runtime import configure_trellis2_attention_backends
+
+        os.environ.pop("ATTN_BACKEND", None)
+        os.environ.pop("SPARSE_ATTN_BACKEND", None)
+        with mock.patch(
+            "local_gpu.upstream.trellis2_runtime._flash_attn_importable",
+            return_value=False,
+        ), mock.patch(
+            "local_gpu.upstream.trellis2_runtime._xformers_importable",
+            return_value=True,
+        ):
+            backends = configure_trellis2_attention_backends()
+        self.assertEqual(backends["dense"], "sdpa")
+        self.assertEqual(backends["sparse"], "xformers")
 
 
 class HfHubLocalSnapshotTests(unittest.TestCase):

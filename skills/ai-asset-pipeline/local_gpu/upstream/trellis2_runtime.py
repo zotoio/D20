@@ -152,32 +152,57 @@ def apply_transformers_dinov3_layer_shim() -> bool:
     return True
 
 
-def configure_trellis2_sparse_attention() -> str:
-    """Pick a sparse attention backend before ``trellis2.modules.sparse`` imports (reads env once)."""
-    forced = os.environ.get("SPARSE_ATTN_BACKEND") or os.environ.get("ATTN_BACKEND")
-    if forced:
-        os.environ.setdefault("SPARSE_ATTN_BACKEND", forced)
-        return forced
+def _flash_attn_importable() -> bool:
     try:
         import flash_attn  # noqa: F401
 
-        os.environ.setdefault("SPARSE_ATTN_BACKEND", "flash_attn")
-        return "flash_attn"
+        return True
     except ImportError:
-        pass
+        return False
+
+
+def _xformers_importable() -> bool:
     try:
         import xformers  # noqa: F401
 
-        os.environ.setdefault("SPARSE_ATTN_BACKEND", "xformers")
-        return "xformers"
+        return True
     except ImportError:
-        pass
-    os.environ.setdefault("SPARSE_ATTN_BACKEND", "xformers")
-    return "xformers"
+        return False
+
+
+def configure_trellis2_attention_backends() -> dict[str, str]:
+    """
+    Set dense (``ATTN_BACKEND``) and sparse (``SPARSE_ATTN_BACKEND``) before trellis2 config modules import.
+
+    Dense attention defaults to PyTorch SDPA when flash-attn is absent. Sparse attention uses xformers
+    without coupling the two backends via a single ``ATTN_BACKEND`` override.
+    """
+    dense = os.environ.get("ATTN_BACKEND")
+    sparse = os.environ.get("SPARSE_ATTN_BACKEND")
+
+    if not dense:
+        if _flash_attn_importable():
+            dense_default = "flash_attn"
+        else:
+            dense_default = os.environ.get("OGS_TRELLIS2_DENSE_ATTN", "sdpa")
+        os.environ.setdefault("ATTN_BACKEND", dense_default)
+        dense = os.environ["ATTN_BACKEND"]
+
+    if not sparse:
+        if _flash_attn_importable():
+            sparse_default = "flash_attn"
+        elif _xformers_importable():
+            sparse_default = "xformers"
+        else:
+            sparse_default = "xformers"
+        os.environ.setdefault("SPARSE_ATTN_BACKEND", sparse_default)
+        sparse = os.environ["SPARSE_ATTN_BACKEND"]
+
+    return {"dense": dense, "sparse": sparse}
 
 
 def prepare_trellis2_runtime() -> None:
     """Call once at process start before importing trellis2 or loading gated HF encoders."""
+    configure_trellis2_attention_backends()
     apply_transformers_hf_local_snapshots()
     apply_transformers_dinov3_layer_shim()
-    configure_trellis2_sparse_attention()
