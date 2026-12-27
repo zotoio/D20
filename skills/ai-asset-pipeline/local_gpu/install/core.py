@@ -32,6 +32,7 @@ from .upstream_compat import (
     patch_skintokens_repo,
     patch_stable_audio3_repo,
     patch_trellis2_repo,
+    remove_flash_attn_sdpa_shims,
     write_flash_attn_sdpa_shims,
 )
 from .editable_deps import (
@@ -207,7 +208,20 @@ def install_flash_attn_sdpa_shims(py: Path, root: Path) -> list[str]:
     site = _site_packages_for_py(py, root)
     if site is None:
         return ["could not resolve site-packages for flash-attn SDPA shims"]
-    write_flash_attn_sdpa_shims(site)
+    written = write_flash_attn_sdpa_shims(site)
+    if not written:
+        return [f"{site}: skipped flash-attn SDPA shims (real flash-attn present)"]
+    return []
+
+
+def remove_tool_flash_attn_sdpa_shims(py: Path, root: Path) -> list[str]:
+    """Drop D20 SDPA shims from a tool venv so TRELLIS falls back to native SDPA."""
+    site = _site_packages_for_py(py, root)
+    if site is None:
+        return []
+    removed = remove_flash_attn_sdpa_shims(site)
+    if removed:
+        return [f"removed D20 flash-attn SDPA shim from {site}"]
     return []
 
 
@@ -217,11 +231,19 @@ def install_flash_attn_for_tool(
     stack = pytorch_stack(pins, tool)
     policy = str(stack.get("flash_attn_policy") or ("required" if default_required else "try"))
     primary = stack.get("flash_attn")
+    # SkinTokens (policy=skip) needs importable SDPA stand-ins. TRELLIS.2 must not get them —
+    # ``import flash_attn`` succeeding makes trellis2 pick flash_attn backends that the shim
+    # cannot satisfy (tuple return / missing packed APIs).
     if policy == "skip" or not primary:
-        # Still provide importable SDPA stand-ins so SkinTokens/tokenrig imports succeed.
-        warnings = install_flash_attn_sdpa_shims(py, root)
+        if tool == "skintokens" or stack.get("flash_attn_sdpa_shim") is True:
+            warnings = install_flash_attn_sdpa_shims(py, root)
+            warnings.append(
+                f"{tool}: flash-attn policy=skip; installed PyTorch SDPA flash_attn(_interface) shims"
+            )
+            return warnings
+        warnings = remove_tool_flash_attn_sdpa_shims(py, root)
         warnings.append(
-            f"{tool}: flash-attn policy=skip; installed PyTorch SDPA flash_attn(_interface) shims"
+            f"{tool}: flash-attn policy=skip; using native SDPA (no flash_attn site-packages shim)"
         )
         return warnings
     required = policy == "required"
@@ -245,7 +267,7 @@ def install_flash_attn_for_tool(
         )
         try:
             subprocess.run(
-                [str(py), "-c", "import flash_attn"],
+                [str(py), "-c", "import flash_attn; assert getattr(flash_attn, '_OGS_SDPA_SHIM', False) is False"],
                 check=True,
                 env=env,
                 capture_output=True,
@@ -254,8 +276,11 @@ def install_flash_attn_for_tool(
         except subprocess.CalledProcessError:
             continue
     if allow_sdpa:
-        warnings.extend(install_flash_attn_sdpa_shims(py, root))
-        warnings.append(f"{tool}: flash-attn wheel unavailable; installed PyTorch SDPA shims")
+        # Prefer native SDPA backends over a flash_attn import shim (breaks TRELLIS dense attn).
+        warnings.extend(remove_tool_flash_attn_sdpa_shims(py, root))
+        warnings.append(
+            f"{tool}: flash-attn wheel unavailable; using native SDPA (ATTN_BACKEND/SPARSE_ATTN_BACKEND)"
+        )
         return warnings
     if required:
         raise ToolFinalizeError(

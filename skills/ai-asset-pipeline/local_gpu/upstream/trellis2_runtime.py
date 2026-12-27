@@ -165,8 +165,17 @@ def apply_transformers_dinov3_layer_shim() -> bool:
 
 
 def _flash_attn_importable() -> bool:
+    """True only for a real flash-attn install (not D20's SDPA-only site-packages shim)."""
     try:
-        import flash_attn  # noqa: F401
+        import flash_attn
+    except ImportError:
+        return False
+    if getattr(flash_attn, "_OGS_SDPA_SHIM", False):
+        return False
+    if hasattr(flash_attn, "flash_attn_qkvpacked_func"):
+        return True
+    try:
+        from flash_attn.flash_attn_interface import flash_attn_qkvpacked_func  # noqa: F401
 
         return True
     except ImportError:

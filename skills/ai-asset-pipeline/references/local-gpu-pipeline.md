@@ -52,8 +52,11 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | Qwen3 RoPE `default` / `factor` | transformers 5.x dropped default RoPE | Runtime registers 4.x default compute (also reads Mimi `rope_parameters`); migrate stale `linear` → `default` |
 | Qwen3 `AutoConfig` `_from_auto` | speech tokenizer forwards Auto* kwargs | Hub routing via `get_config_dict`/`PreTrainedModel`/`get_cached_module_file` only; strip `_from_auto` before nested load |
 | Qwen3 `create_causal_mask` kwargs | upstream `input_embeds` / `cache_position` in talker + speech tokenizer | Installer rewrites both `modeling_qwen3_tts.py` and `modeling_qwen3_tts_tokenizer_v2.py` to `inputs_embeds` (drop `cache_position`) |
-| Qwen3 `upsample` read-only | MimiModel property on transformers 5.27 | Installer removes encoder `self.upsample = None` assignments |
-| TRELLIS dense/sparse flash_attn | no torch 2.14 wheels; xformers.fmha broken (mslk stub) | `ATTN_BACKEND=sdpa` + `SPARSE_ATTN_BACKEND=sdpa` with install-patched sparse SDPA |
+| Qwen3 `upsample` read-only | MimiModel property on transformers 5.27 | Keep `self.decoder = None` only (upsample/decoder_transformer are properties) |
+| Qwen3 identical/wrong speech | TF4 Mimi encoder keys vs TF5 `encoder_seanet` nesting; missing encoder weights | Runtime `WeightRenaming` for `Qwen3TTSTokenizerV2Encoder` + `decoder=None`; re-run `--install qwen3_tts` |
+| TRELLIS dense/sparse flash_attn | no torch 2.14 wheels; xformers.fmha broken (mslk stub) | Native SDPA defaults when only D20 shim/`import flash_attn` exists; do **not** install flash_attn shim into trellis2 venv |
+| TRELLIS shim → `tuple.reshape` | SDPA shim makes `import flash_attn` succeed; dense expects tensor | `_flash_attn_importable` requires real `flash_attn_qkvpacked_func`; shim marked `_OGS_SDPA_SHIM` |
+| GLB >30k tris via `ogs_tool` | shipped default was `100000` | `ogs_tool` + upstream script default `OGS_TRELLIS2_DECIMATION=30000` |
 | TRELLIS RMBG `BiRefNet_config.py` 401 | `get_cached_module_file` still hit Hub | Route dynamic modules through local `models/hf_hub/*` snapshots |
 | SkinTokens `flash_attn_func` / `flash_attention_2` | 2.7.4.post1 vulnerable; no 2.14 wheel; dtype mha_fwd | `flash_attn_policy=skip`; SDPA shims in site-packages + patch `tokenrig`/`skin_vae_model`/miche; force `attn_implementation=sdpa` |
 | Installer dirty `build/` / egg-info | trailing slash after rstrip broke allowlist | Treat `build` and `build/` as benign; managed paths include prior installer edits |
@@ -64,7 +67,7 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | Kimodo preflight misses cached encoder | D20 hub cache is `HF_HOME`, not `HF_HOME/hub` | Preflight searches managed cache roots + explicit `HUGGINGFACE_HUB_CACHE` |
 | Stable Audio `invalid_wav` | non-PCM / float WAV | Upstream CLI writes 16-bit PCM WAV; validator allows 16/24/32-bit PCM |
 | Blender 5.2 segfault in `prefs.refresh_devices()` (visible + headless) | Cycles CUDA enum → Intel Level Zero loader | Mesh postprocess / startup must **not** set `compute_device_type` or call `refresh_devices()` — splash-only prefs. Enumerate Cycles only when a real GPU render needs it. Use `studio.blender_force_headless: true` for `-b` |
-| GLB >30k tris after TRELLIS.2 | decimation default + postprocess quad math | `OGS_TRELLIS2_DECIMATION` follows batch budget; Blender decimates triangle soups correctly |
+| GLB >30k tris after TRELLIS.2 | decimation default + postprocess quad math | Batch budget / `OGS_TRELLIS2_DECIMATION`; Blender decimates triangle soups correctly |
 
 Full CUDA/extension notes: `trellis-and-material-maker.md` § Installer strategies.
 

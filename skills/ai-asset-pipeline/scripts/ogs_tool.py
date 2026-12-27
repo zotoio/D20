@@ -80,7 +80,7 @@ def cmd_trellis2_image_to_3d(ns: argparse.Namespace) -> int:
     script = UPSTREAM_SCRIPTS / "trellis2_image_to_3d.py"
     env = _tool_env(py)
     tex = os.environ.get("OGS_TEXTURE_MAX_PX", "1024")
-    dec = os.environ.get("OGS_TRELLIS2_DECIMATION", "100000")
+    dec = os.environ.get("OGS_TRELLIS2_DECIMATION", "30000")
     env["OGS_TEXTURE_MAX_PX"] = tex
     env["OGS_TRELLIS2_DECIMATION"] = dec
     return _run(

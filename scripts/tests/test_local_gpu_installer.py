@@ -355,6 +355,42 @@ class BuildTmpAndFlashAttnTests(unittest.TestCase):
             self.assertFalse(any("--no-build-isolation" in c and "flash-attn" in c for c in calls))
             self.assertEqual(warnings, [])
 
+    def test_install_flash_attn_for_tool_shim_only_skintokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = Path(tmp) / "site"
+            site.mkdir()
+            py = Path(tmp) / "bin" / "python"
+            pins = {
+                "skintokens_python_stack": {"flash_attn_policy": "skip"},
+                "trellis2_python_stack": {
+                    "flash_attn": "2.8.3.post2",
+                    "flash_attn_policy": "try",
+                },
+            }
+
+            def fake_stack(_pins, tool):
+                return pins[f"{tool}_python_stack"]
+
+            with mock.patch.object(core, "pytorch_stack", side_effect=fake_stack), mock.patch.object(
+                core, "_site_packages_for_py", return_value=site
+            ):
+                skin_warn = core.install_flash_attn_for_tool(py, pins, "skintokens", root)
+                self.assertTrue((site / "flash_attn" / "__init__.py").is_file())
+                self.assertTrue(any("SDPA" in w and "shim" in w for w in skin_warn))
+
+                # Pretend a prior trellis install left a shim; try-path should remove it.
+                from local_gpu.install.upstream_compat import write_flash_attn_sdpa_shims
+
+                write_flash_attn_sdpa_shims(site)
+
+                with mock.patch.object(core, "install_flash_attn", return_value=[]), mock.patch.object(
+                    core, "install_env", return_value={}
+                ), mock.patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "x")):
+                    trellis_warn = core.install_flash_attn_for_tool(py, pins, "trellis2", root)
+                self.assertTrue(any("native SDPA" in w for w in trellis_warn))
+                self.assertFalse((site / "flash_attn").exists())
+
 
 class KimodoCmakeTests(unittest.TestCase):
     def test_ensure_cmake_tools_returns_native_bin_dir(self) -> None:

@@ -77,6 +77,8 @@ _FLASH_ATTN_INTERFACE_SHIM = '''\
 """D20 SDPA stand-in for flash_attn_interface (no vulnerable flash-attn wheel)."""
 from __future__ import annotations
 
+_OGS_SDPA_SHIM = True
+
 def flash_attn_func(q, k, v, *args, **kwargs):
     import torch.nn.functional as F
     out = F.scaled_dot_product_attention(
@@ -91,24 +93,81 @@ def flash_attn_func(q, k, v, *args, **kwargs):
 
 _FLASH_ATTN_PKG_INIT = '''\
 """D20 minimal flash_attn package stub — SDPA only, no CUDA extension."""
+_OGS_SDPA_SHIM = True
+
 from .flash_attn_interface import flash_attn_func
 
-__all__ = ["flash_attn_func"]
+__all__ = ["flash_attn_func", "_OGS_SDPA_SHIM"]
 '''
 
 _FLASH_ATTN_PKG_INTERFACE = '''\
 """D20 SDPA stand-in under flash_attn.flash_attn_interface."""
+_OGS_SDPA_SHIM = True
+
 from flash_attn_interface import flash_attn_func
 
-__all__ = ["flash_attn_func"]
+__all__ = ["flash_attn_func", "_OGS_SDPA_SHIM"]
 '''
+
+_OGS_FLASH_ATTN_SHIM_MARKER = "_OGS_SDPA_SHIM"
+
+
+def is_d20_flash_attn_sdpa_shim(site_packages: Path) -> bool:
+    """True when site-packages holds D20's SDPA-only flash_attn stub."""
+    init_py = site_packages / "flash_attn" / "__init__.py"
+    if not init_py.is_file():
+        top = site_packages / "flash_attn_interface.py"
+        return top.is_file() and _OGS_FLASH_ATTN_SHIM_MARKER in top.read_text(encoding="utf-8", errors="ignore")
+    return _OGS_FLASH_ATTN_SHIM_MARKER in init_py.read_text(encoding="utf-8", errors="ignore")
+
+
+def site_has_real_flash_attn(site_packages: Path) -> bool:
+    """True when a non-shim flash-attn install is present (do not overwrite)."""
+    pkg = site_packages / "flash_attn"
+    if not pkg.is_dir():
+        return False
+    if is_d20_flash_attn_sdpa_shim(site_packages):
+        return False
+    for candidate in (pkg / "__init__.py", pkg / "flash_attn_interface.py"):
+        if candidate.is_file() and "flash_attn_qkvpacked_func" in candidate.read_text(
+            encoding="utf-8", errors="ignore"
+        ):
+            return True
+    return any(pkg.rglob("*.so"))
+
+
+def remove_flash_attn_sdpa_shims(site_packages: Path) -> list[Path]:
+    """Remove D20 SDPA flash_attn shims only (never delete a real flash-attn install)."""
+    removed: list[Path] = []
+    if not is_d20_flash_attn_sdpa_shim(site_packages):
+        return removed
+    top = site_packages / "flash_attn_interface.py"
+    if top.is_file() and _OGS_FLASH_ATTN_SHIM_MARKER in top.read_text(encoding="utf-8", errors="ignore"):
+        top.unlink()
+        removed.append(top)
+    pkg = site_packages / "flash_attn"
+    if pkg.is_dir() and is_d20_flash_attn_sdpa_shim(site_packages):
+        for path in sorted(pkg.rglob("*"), reverse=True):
+            if path.is_file():
+                path.unlink()
+                removed.append(path)
+            elif path.is_dir():
+                path.rmdir()
+        if pkg.is_dir():
+            pkg.rmdir()
+            removed.append(pkg)
+    return removed
 
 
 def write_flash_attn_sdpa_shims(site_packages: Path) -> list[Path]:
     """
     Install importable SDPA stand-ins so SkinTokens (and similar) import paths succeed
     when flash-attn wheels are skipped for security / torch pin reasons.
+
+    Never overwrites a real flash-attn installation.
     """
+    if site_has_real_flash_attn(site_packages):
+        return []
     written: list[Path] = []
     site_packages.mkdir(parents=True, exist_ok=True)
     top = site_packages / "flash_attn_interface.py"
@@ -308,11 +367,23 @@ def patch_qwen3_tts_repo(dest: Path) -> None:
     if model_py.is_file():
         text = model_py.read_text(encoding="utf-8")
         patched = text.replace("@check_model_inputs()", "@check_model_inputs")
-        # MimiModel.upsample is a read-only property on transformers 5.27.1.
+        # MimiModel.upsample / decoder_transformer are read-only properties on transformers 5.27.1,
+        # but self.decoder is a normal attribute — null it so encoder-only loads ignore Mimi decoder
+        # weights and do not leave encoder.decoder.* randomly initialized.
+        _decoder_null = (
+            "        # D20: upsample/decoder_transformer are read-only properties on transformers 5.x;\n"
+            "        # keep decoder=None so TF5 Mimi decoder modules are not expected at load time.\n"
+            "        self.decoder = None\n"
+        )
         patched = patched.replace(
             "        self.upsample = None\n        self.decoder_transformer = None\n        self.decoder = None\n",
+            _decoder_null,
+        )
+        # Migrate installs that previously dropped all three assignments.
+        patched = patched.replace(
             "        # D20: MimiModel.upsample/decoder_* are read-only properties on transformers 5.x\n"
             "        # (encoder-only subclass does not need to null them).\n",
+            _decoder_null,
         )
         patched = _patch_qwen3_create_causal_mask_kwargs(patched)
         if patched != text:

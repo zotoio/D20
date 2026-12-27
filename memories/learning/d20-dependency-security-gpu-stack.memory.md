@@ -1,13 +1,13 @@
 ---
 id: "8e010c7"
 title: "D20 dependency security and GPU stack"
-description: "Security scans cover planned installs, _bootstrap venv, and on-disk venv freezes; PR #10 merged PyTorch 2.16/2.14 fix-forward stacks; GPU pipeline follow-up fixes SkinTokens/TRELLIS.2/Qwen3-TTS/Stable Audio/Kimodo runtime gaps."
+description: "Security scans cover planned installs, _bootstrap venv, and on-disk venv freezes; PR #10 merged PyTorch 2.16/2.14 fix-forward stacks; GPU pipeline follow-up fixes SkinTokens/TRELLIS.2/Qwen3-TTS/Stable Audio/Kimodo runtime gaps including TF4→TF5 Mimi encoder remaps and TRELLIS flash_attn shim isolation."
 type: "learning"
-strength: 1
+strength: 2
 created: 2026-12-27
 modified: 2026-12-27
 source: "d20-public-notes"
-tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, local-gpu]
+tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, local-gpu, qwen3-tts, flash-attn]
 ---
 
 ## Scan scope
@@ -19,9 +19,9 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 ## Fix-forward GPU stack (post PR #10 / #14)
 
 - **ComfyUI** stays on **torch 2.16.0** (OSV-clean on zoto). Other local-GPU tools use **torch 2.14.1+cu126** and **transformers 5.27.1** with checkout patches in `local_gpu/install/upstream_compat.py`.
-- **Qwen3-TTS:** pin **accelerate 1.15.0**; Mimi-safe default RoPE shim (`rope_parameters`/`rope_scaling`); strip nested `_from_auto` before speech tokenizer load; rewrite `create_causal_mask` kwargs to `inputs_embeds` (drop `cache_position`); never wrap Auto*.
-- **SkinTokens:** bpy allowlist + scipy; LayerNorm→FP32LayerNorm; **skip** flash-attn 2.7.4.post1 — SDPA site-packages shims + patch `tokenrig`/`skin_vae_model`/miche; force `attn_implementation=sdpa` (avoids flash_attention_2 dtype mha_fwd).
-- **TRELLIS.2:** DINOv3 shims; dense+sparse **sdpa**; HF routing via `get_config_dict` + `PreTrainedModel` + **`get_cached_module_file`** (RMBG `BiRefNet_config.py` local snapshot).
+- **Qwen3-TTS:** pin **accelerate 1.15.0**; Mimi-safe default RoPE shim (`rope_parameters`/`rope_scaling`); strip nested `_from_auto` before speech tokenizer load; rewrite `create_causal_mask` kwargs to `inputs_embeds` (drop `cache_position`); never wrap Auto*. Register TF4→TF5 `Qwen3TTSTokenizerV2Encoder` `WeightRenaming` (`encoder_transformer.*` / `encoder.layers*` / `downsample.*`); keep **`self.decoder = None`** (do not assign read-only upsample/decoder_transformer). Verify with two distinct sentences + transcription — exit code/amplitude alone is insufficient.
+- **SkinTokens:** bpy allowlist + scipy; LayerNorm→FP32LayerNorm; **skip** flash-attn 2.7.4.post1 — SDPA site-packages shims (`_OGS_SDPA_SHIM`) + patch `tokenrig`/`skin_vae_model`/miche; force `attn_implementation=sdpa`; never overwrite a real flash-attn install.
+- **TRELLIS.2:** DINOv3 shims; dense+sparse **sdpa** when only the D20 flash_attn shim exists (`_flash_attn_importable` requires `flash_attn_qkvpacked_func`); **do not** install flash_attn SDPA shims into the trellis2 venv; remove leftover shims on reinstall; `ogs_tool` default `OGS_TRELLIS2_DECIMATION=30000`; HF routing via `get_config_dict` + `PreTrainedModel` + **`get_cached_module_file`** (RMBG local snapshot).
 - **Installer reruns:** benign `build/` + egg-info; managed paths include SkinTokens `tokenrig.py`/`spec.py`/miche/michelangelo and Qwen modeling so prior installs migrate.
 - **Tests:** `attention_sdpa` lazy-imports torch so system Python without torch can collect the suite.
 - **OSV scanner:** theoretical `installed` summary skips bundled **ace_step** unless `venvs/ace_step` exists; `--scan-venvs` remains authoritative on zoto.

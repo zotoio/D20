@@ -12,13 +12,18 @@ _SKILL_DIR = Path(__file__).resolve().parents[2]
 if str(_SKILL_DIR) not in sys.path:
     sys.path.insert(0, str(_SKILL_DIR))
 
-from local_gpu.upstream.qwen3_runtime import prepare_qwen3_runtime  # noqa: E402
+from local_gpu.upstream.qwen3_runtime import (  # noqa: E402
+    finalize_qwen3_runtime_after_import,
+    prepare_qwen3_runtime,
+)
 
 prepare_qwen3_runtime()
 
 import soundfile as sf
 import torch
 from qwen_tts import Qwen3TTSModel
+
+finalize_qwen3_runtime_after_import()
 
 
 def _resolve_model(default: str) -> str:

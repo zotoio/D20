@@ -22,20 +22,26 @@ from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noq
 from local_gpu.upstream.kimodo_runtime import kimodo_preflight_errors  # noqa: E402
 from local_gpu.upstream.stable_audio_util import rewrite_stable_audio_config_for_local  # noqa: E402
 from local_gpu.install.upstream_compat import (  # noqa: E402
+    is_d20_flash_attn_sdpa_shim,
     patch_qwen3_tts_repo,
     patch_skintokens_repo,
     patch_trellis2_repo,
+    remove_flash_attn_sdpa_shims,
+    site_has_real_flash_attn,
     write_flash_attn_sdpa_shims,
 )
 from local_gpu.upstream import attention_sdpa as attention_sdpa_mod  # noqa: E402
 from local_gpu.upstream.attention_sdpa import flash_attn_func, sparse_attention_sdpa  # noqa: E402
 from local_gpu.upstream.qwen3_runtime import (  # noqa: E402
     apply_qwen3_transformers_rope_shim,
+    qwen3_tf4_mimi_encoder_key_mapping,
+    register_qwen3_mimi_encoder_weight_mapping,
     _compute_default_rope_parameters,
 )
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
     apply_transformers_dinov3_layer_shim,
     apply_transformers_hf_local_snapshots,
+    configure_trellis2_attention_backends,
     ensure_trellis2_import_path,
     hf_hub_local_snapshot,
     resolve_hf_hub_id,
@@ -299,6 +305,8 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             write_flash_attn_sdpa_shims(site)
             self.assertTrue((site / "flash_attn_interface.py").is_file())
             self.assertTrue((site / "flash_attn" / "__init__.py").is_file())
+            self.assertTrue(is_d20_flash_attn_sdpa_shim(site))
+            self.assertFalse(site_has_real_flash_attn(site))
             sys.path.insert(0, str(site))
             try:
                 import flash_attn_interface as fai  # type: ignore
@@ -306,11 +314,46 @@ class UpstreamCompatPatchTests(unittest.TestCase):
 
                 self.assertTrue(callable(fai.flash_attn_func))
                 self.assertTrue(callable(flash_attn.flash_attn_func))
+                self.assertTrue(getattr(flash_attn, "_OGS_SDPA_SHIM", False))
             finally:
                 sys.path.remove(str(site))
                 sys.modules.pop("flash_attn_interface", None)
                 sys.modules.pop("flash_attn", None)
                 sys.modules.pop("flash_attn.flash_attn_interface", None)
+
+    def test_write_flash_attn_sdpa_shims_skips_real_install(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            pkg = site / "flash_attn"
+            pkg.mkdir(parents=True)
+            (pkg / "__init__.py").write_text(
+                "def flash_attn_qkvpacked_func(*a, **k):\n    raise RuntimeError('real')\n",
+                encoding="utf-8",
+            )
+            written = write_flash_attn_sdpa_shims(site)
+            self.assertEqual(written, [])
+            self.assertTrue(site_has_real_flash_attn(site))
+            self.assertFalse(is_d20_flash_attn_sdpa_shim(site))
+            self.assertNotIn("_OGS_SDPA_SHIM", (pkg / "__init__.py").read_text(encoding="utf-8"))
+
+    def test_remove_flash_attn_sdpa_shims_preserves_real(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            pkg = site / "flash_attn"
+            pkg.mkdir(parents=True)
+            (pkg / "__init__.py").write_text(
+                "def flash_attn_qkvpacked_func(*a, **k):\n    return None\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(remove_flash_attn_sdpa_shims(site), [])
+            self.assertTrue((pkg / "__init__.py").is_file())
+            self.assertEqual(write_flash_attn_sdpa_shims(site), [])  # no-op over real
+            # Replace with shim then remove
+            (pkg / "__init__.py").write_text("_OGS_SDPA_SHIM = True\n", encoding="utf-8")
+            (site / "flash_attn_interface.py").write_text("_OGS_SDPA_SHIM = True\n", encoding="utf-8")
+            removed = remove_flash_attn_sdpa_shims(site)
+            self.assertTrue(removed)
+            self.assertFalse((site / "flash_attn").exists())
 
     def test_patch_qwen3_accelerate_rope_migrate_upsample(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -365,6 +408,8 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             self.assertIn("accelerate>=1.15.0", pyproject.read_text(encoding="utf-8"))
             self.assertIn('"default"', text)
             self.assertNotIn("self.upsample = None", tok_text)
+            self.assertNotIn("self.decoder_transformer = None", tok_text)
+            self.assertIn("self.decoder = None", tok_text)
             self.assertIn('"inputs_embeds": inputs_embeds', text)
             self.assertNotIn('"input_embeds": inputs_embeds', text)
             self.assertNotIn('"cache_position": cache_position', text)
@@ -373,6 +418,22 @@ class UpstreamCompatPatchTests(unittest.TestCase):
             self.assertNotIn("input_embeds=inputs_embeds", text)
             self.assertIn('"inputs_embeds": inputs_embeds', tok_text)
             self.assertNotIn('"input_embeds": inputs_embeds', tok_text)
+
+    def test_patch_qwen3_migrates_stale_decoder_null_comment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tok = root / "qwen_tts/core/tokenizer_12hz/modeling_qwen3_tts_tokenizer_v2.py"
+            tok.parent.mkdir(parents=True)
+            tok.write_text(
+                "        # D20: MimiModel.upsample/decoder_* are read-only properties on transformers 5.x\n"
+                "        # (encoder-only subclass does not need to null them).\n"
+                "        self.post_init()\n",
+                encoding="utf-8",
+            )
+            patch_qwen3_tts_repo(root)
+            tok_text = tok.read_text(encoding="utf-8")
+            self.assertIn("self.decoder = None", tok_text)
+            self.assertNotIn("does not need to null them", tok_text)
 
     def test_patch_trellis2_sparse_sdpa(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -404,6 +465,57 @@ class UpstreamCompatPatchTests(unittest.TestCase):
 
 
 class Qwen3RuntimeTests(unittest.TestCase):
+    def test_tf4_mimi_encoder_mapping_patterns_do_not_chain(self) -> None:
+        mapping = qwen3_tf4_mimi_encoder_key_mapping()
+        sources = [m.source_patterns[0] for m in mapping]
+        self.assertIn(r"^encoder_transformer\.", sources)
+        self.assertIn(r"^encoder\.layers", sources)
+        self.assertNotIn(r"^encoder\.", sources)
+        self.assertTrue(register_qwen3_mimi_encoder_weight_mapping())
+        # Idempotent
+        self.assertTrue(register_qwen3_mimi_encoder_weight_mapping())
+
+        class _FakeTransform:
+            def __init__(self, source: str, target: str, scope: str) -> None:
+                from transformers.conversion_mapping import WeightRenaming
+
+                inner = WeightRenaming(source, target)
+                inner.scope_prefix = scope
+                inner.base_model_prefix = "model"
+                self._inner = inner
+
+            def rename(self, key: str) -> str:
+                renamed, _ = self._inner.rename_source_key(key)
+                return renamed
+
+        # Simulate chained apply_renamings order used by transformers 5.27
+        renames = [
+            _FakeTransform(s, t, "encoder")
+            for s, t in (
+                (r"^encoder_transformer\.", "encoder.encoder_transformer."),
+                (r"^encoder\.layers", "encoder.encoder_seanet.layers"),
+                (r"^downsample\.", "encoder.downsample."),
+            )
+        ]
+
+        def apply_all(key: str) -> str:
+            for r in renames:
+                key = r.rename(key)
+            return key
+
+        self.assertEqual(
+            apply_all("encoder.encoder_transformer.layers.0.self_attn.q_proj.weight"),
+            "encoder.encoder.encoder_transformer.layers.0.self_attn.q_proj.weight",
+        )
+        self.assertEqual(
+            apply_all("encoder.encoder.layers.0.conv.weight"),
+            "encoder.encoder.encoder_seanet.layers.0.conv.weight",
+        )
+        self.assertEqual(
+            apply_all("encoder.downsample.conv.weight"),
+            "encoder.encoder.downsample.conv.weight",
+        )
+
     def test_rope_default_restores_original_computation(self) -> None:
         try:
             import torch
@@ -478,8 +590,6 @@ class Trellis2AttentionBackendTests(unittest.TestCase):
             os.environ.pop(key, None)
 
     def test_dense_and_sparse_backends_decouple(self) -> None:
-        from local_gpu.upstream.trellis2_runtime import configure_trellis2_attention_backends
-
         os.environ.pop("ATTN_BACKEND", None)
         os.environ.pop("SPARSE_ATTN_BACKEND", None)
         with mock.patch(
@@ -492,6 +602,20 @@ class Trellis2AttentionBackendTests(unittest.TestCase):
             backends = configure_trellis2_attention_backends()
         self.assertEqual(backends["dense"], "sdpa")
         self.assertEqual(backends["sparse"], "sdpa")
+
+    def test_sdpa_shim_is_not_treated_as_real_flash_attn(self) -> None:
+        from local_gpu.upstream import trellis2_runtime as tr
+
+        class _Shim:
+            _OGS_SDPA_SHIM = True
+
+        with mock.patch.dict(sys.modules, {"flash_attn": _Shim()}):
+            self.assertFalse(tr._flash_attn_importable())
+
+    def test_ogs_tool_trellis_decimation_default_is_30k(self) -> None:
+        ogs = (SKILL / "scripts" / "ogs_tool.py").read_text(encoding="utf-8")
+        self.assertIn('OGS_TRELLIS2_DECIMATION", "30000"', ogs)
+        self.assertNotIn('OGS_TRELLIS2_DECIMATION", "100000"', ogs)
 
 
 class AttentionSdpaTests(unittest.TestCase):

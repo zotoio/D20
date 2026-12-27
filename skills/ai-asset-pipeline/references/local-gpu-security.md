@@ -86,12 +86,13 @@ Offline CI: default `pnpm run test:scripts` does **not** hit OSV/GitHub/pip reso
 | Broken venv reported `ok` | Finalize raises; `setup_local_gpu.py` marks tool failed |
 | ComfyUI re-downloaded weights | Skip HF fetch when file exists; hardlink reuse |
 | bpy unsupported on zoto | `pip check` platform tag allowlisted; import smoke remains warning-only |
-| TRELLIS.2 dense/sparse attention | **sdpa/sdpa** when flash-attn absent; sparse SDPA install patch (avoid xformers.fmha + empty mslk) |
-| SkinTokens flash-attn | **skip** vulnerable 2.7.4.post1; SDPA site-packages shims + `tokenrig`/`skin_vae_model`/miche patches; force `sdpa` attn |
+| TRELLIS.2 dense/sparse attention | **sdpa/sdpa** when real flash-attn absent; never install D20 flash_attn SDPA shim into trellis2 (shim fools backend selection) |
+| SkinTokens flash-attn | **skip** vulnerable 2.7.4.post1; SDPA site-packages shims + `tokenrig`/`skin_vae_model`/miche patches; force `sdpa` attn; shims never overwrite real flash-attn |
 | HF local routing | `get_config_dict` + `PreTrainedModel.from_pretrained` + `get_cached_module_file` (no Auto* wrap) |
 | CUDA extension reruns | Untracked `build`/`build/` + `*.egg-info` allowed; managed paths include SkinTokens tokenrig/spec + Qwen modeling + TRELLIS sparse |
 | TRELLIS.2 RMBG / gated Hub loads | Config/weights/dynamic modules route to `models/hf_hub/*` snapshots (incl. `BiRefNet_config.py`) |
 | Qwen3 RoPE / mask / `_from_auto` | Mimi-safe RoPE shim; `inputs_embeds` mask kwargs; strip nested `_from_auto`; **accelerate 1.15.0** |
+| Qwen3 speech-tokenizer weights | TF4→TF5 Mimi encoder `WeightRenaming` + `self.decoder = None`; verify two distinct sentences (not exit code alone) |
 | SkinTokens diffusers `LayerNorm` | `patch_skintokens_repo` uses `FP32LayerNorm` alias |
 | OSV “installed” vs ace_step | Theoretical install scan excludes bundled ACE-Step unless its venv is present; use `--scan-venvs` for ground truth |
 | Kimodo Meta Llama gate | Diagnose probes `meta-llama/Meta-Llama-3-8B-Instruct`; no bypass — `TEXT_ENCODER_MODE=api` alternative |
