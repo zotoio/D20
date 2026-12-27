@@ -73,13 +73,15 @@ class HfAuthTests(unittest.TestCase):
 
 class FlashAttnWheelTests(unittest.TestCase):
     def test_cu124_maps_to_cu12_release_wheel(self) -> None:
-        urls = core.flash_attn_release_wheel_urls("2.7.3", "2.6", "cu124", "cp310")
-        self.assertTrue(any("+cu12torch2.6" in u for u in urls))
-        self.assertTrue(any("+cu124torch2.6" in u for u in urls))
+        urls = core.flash_attn_release_wheel_urls("2.8.3.post2", "2.8", "cu126", "cp310")
+        self.assertTrue(any("2.8.3.post2" in u and "+cu12torch2.8" in u for u in urls))
+        legacy = core.flash_attn_release_wheel_urls("2.8.3.post2", "2.6", "cu124", "cp310")
+        self.assertTrue(any("+cu12torch2.6" in u for u in legacy))
+        self.assertTrue(any("+cu124torch2.6" in u for u in legacy))
 
     def test_skintokens_wheel_version_uses_same_cuda_tags(self) -> None:
-        urls = core.flash_attn_release_wheel_urls("2.7.4.post1", "2.7", "cu128", "cp311")
-        self.assertTrue(any("2.7.4.post1" in u and "+cu12torch2.7" in u for u in urls))
+        urls = core.flash_attn_release_wheel_urls("2.8.3.post2", "2.8", "cu128", "cp311")
+        self.assertTrue(any("2.8.3.post2" in u and "+cu12torch2.8" in u for u in urls))
 
 
 class BlenderStudioTests(unittest.TestCase):

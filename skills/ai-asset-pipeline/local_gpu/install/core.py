@@ -36,6 +36,31 @@ TOOL_KEYS = (
 )
 
 UTILS3D_COMMIT = "9a4eb15e4021b67b12c460c7057d642626897ec8"
+DEFAULT_PYTORCH_INDEX = "https://download.pytorch.org/whl/cu126"
+
+
+def pytorch_stack(pins: dict[str, Any], tool: str) -> dict[str, Any]:
+    """Return the ``*_python_stack`` section for a tool (empty dict if unset)."""
+    return dict(pins.get(f"{tool}_python_stack") or {})
+
+
+def install_pytorch_stack(
+    py: Path, stack: dict[str, Any], root: Path | None = None, *, extras: tuple[str, ...] = ()
+) -> None:
+    if not stack.get("torch"):
+        raise ValueError("pytorch stack missing torch pin")
+    pkgs = [f"torch=={stack['torch']}"]
+    for key in ("torchvision", "torchaudio"):
+        if stack.get(key):
+            pkgs.append(f"{key}=={stack[key]}")
+    pkgs.extend(extras)
+    index = stack.get("pytorch_index") or DEFAULT_PYTORCH_INDEX
+    _pip(py, *pkgs, "--index-url", index, root=root)
+
+
+def trellis2_flash_attn_version(pins: dict[str, Any]) -> str:
+    stack = pytorch_stack(pins, "trellis2")
+    return str(stack.get("flash_attn") or "2.8.3.post2")
 
 # Build deps required before `--no-build-isolation` CUDA extension installs.
 CUDA_BUILD_DEPS = ("ninja", "psutil", "packaging", "setuptools", "wheel")
@@ -308,7 +333,10 @@ def _install_comfy_assets(py: Path, pins: dict[str, Any], pack: str) -> None:
 
 
 def install_comfyui(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> None:
-    _pip(py, "-r", str(dest / "requirements.txt"))
+    stack = pytorch_stack(pins, "comfyui")
+    if stack.get("torch"):
+        install_pytorch_stack(py, stack, root=install_root())
+    _pip(py, "-r", str(dest / "requirements.txt"), root=install_root())
     for pack in ("z_image_turbo", "flux2_klein"):
         _install_comfy_assets(hf_py, pins, pack)
     for folder in ("input", "output"):
@@ -414,20 +442,16 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
             _pip(py, "-r", str(dest / "requirements.txt"))
         ensure_trellis2_package(py, dest, root)
         try:
-            warnings.extend(install_flash_attn(py, "2.7.3", root, required=False))
+            warnings.extend(
+                install_flash_attn(py, trellis2_flash_attn_version(pins), root, required=False)
+            )
         except RuntimeError as err:
             warnings.append(str(err))
         warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
 
-    _pip(
-        py,
-        "torch==2.6.0",
-        "torchvision==0.21.0",
-        "--index-url",
-        "https://download.pytorch.org/whl/cu124",
-        root=root,
-    )
+    stack = pytorch_stack(pins, "trellis2")
+    install_pytorch_stack(py, stack, root=root)
     _ensure_cuda_build_deps(py, root)
     _pip(
         py,
@@ -437,7 +461,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "easydict",
         "opencv-python-headless",
         "trimesh",
-        "transformers==5.27.1",
+        f"transformers=={stack.get('transformers', '5.27.1')}",
         "tensorboard",
         "pandas",
         "lpips",
@@ -457,7 +481,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     _install_trellis_extensions(py, dest, root, pins)
     ensure_trellis2_package(py, dest, root)
 
-    warnings.extend(install_flash_attn(py, "2.7.3", root, required=True))
+    warnings.extend(install_flash_attn(py, trellis2_flash_attn_version(pins), root, required=True))
 
     spec = (pins.get("models") or {}).get("trellis2") or {}
     local = expected_model_dir(pins, "trellis2")
@@ -481,18 +505,12 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
 
 def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
-    _pip(
-        py,
-        "torch==2.7.0",
-        "torchvision==0.22.0",
-        "torchaudio==2.7.0",
-        "--index-url",
-        "https://download.pytorch.org/whl/cu128",
-        root=root,
-    )
+    stack = pytorch_stack(pins, "skintokens")
+    install_pytorch_stack(py, stack, root=root)
     _ensure_cuda_build_deps(py, root)
     _pip(py, "-r", str(dest / "requirements.txt"), root=root)
-    warnings.extend(install_flash_attn(py, "2.7.4.post1", root, required=True))
+    fa = str(stack.get("flash_attn") or "2.8.3.post2")
+    warnings.extend(install_flash_attn(py, fa, root, required=True))
     _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root))
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
@@ -513,15 +531,7 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
 def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root: Path) -> list[str]:
     warnings: list[str] = []
     # Kimodo's pyproject omits torch (NVIDIA container base supplies it); install CUDA torch first.
-    _pip(
-        py,
-        "torch==2.5.1",
-        "torchvision==0.20.1",
-        "torchaudio==2.5.1",
-        "--index-url",
-        "https://download.pytorch.org/whl/cu124",
-        root=root,
-    )
+    install_pytorch_stack(py, pytorch_stack(pins, "kimodo"), root=root)
     # Native cmake/data/bin on PATH (not venv/bin/cmake wrapper — broken under pip build isolation).
     cmake_bin = _ensure_cmake_tools(py, root)
     # setup.py builds MotionCorrection via CMakeExtension; needs setuptools + a C++17 toolchain.
@@ -546,13 +556,7 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
 
 def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
-    _pip(
-        py,
-        "torch==2.6.0",
-        "torchaudio==2.6.0",
-        "--index-url",
-        "https://download.pytorch.org/whl/cu124",
-    )
+    install_pytorch_stack(py, pytorch_stack(pins, "qwen3_tts"))
     _pip(py, "-e", str(dest), "soundfile")
     m = (pins.get("models") or {}).get("qwen3_tts") or {}
     try:
@@ -567,13 +571,7 @@ def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -
 def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
     # Pin CUDA torch before editable install so PyPI does not pull a CPU wheel.
-    _pip(
-        py,
-        "torch==2.7.1",
-        "torchaudio==2.7.1",
-        "--index-url",
-        "https://download.pytorch.org/whl/cu126",
-    )
+    install_pytorch_stack(py, pytorch_stack(pins, "stable_audio_3"))
     _pip(py, "-e", str(dest))
     m = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
     try:
