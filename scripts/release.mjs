@@ -37,6 +37,7 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--") continue;
     if (a === "--dry-run") out.dryRun = true;
     else if (a === "--apply") out.dryRun = false;
     else if (a === "--push") out.push = true;
