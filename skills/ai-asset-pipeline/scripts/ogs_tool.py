@@ -15,6 +15,7 @@ SKILL_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SKILL_DIR))
 
 from local_gpu.d20_root import find_d20_root, skill_dir  # noqa: E402
+from local_gpu.install.hf_auth import augment_hf_env  # noqa: E402
 from local_gpu.install.python_runtime import venv_bin_dir  # noqa: E402
 from local_gpu.upstream.trellis2_runtime import trellis2_src_dir  # noqa: E402
 from local_gpu.upstream.paths import (  # noqa: E402
@@ -45,7 +46,8 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
 
 
 def _tool_env(py: Path | None = None) -> dict[str, str]:
-    env: dict[str, str] = {"OGS_LOCAL_GPU_ROOT": str(install_root())}
+    env = augment_hf_env()
+    env["OGS_LOCAL_GPU_ROOT"] = str(install_root())
     skill = skill_dir()
     path_extra: list[str] = [str(skill)]
     t2 = trellis2_src_dir(install_root())

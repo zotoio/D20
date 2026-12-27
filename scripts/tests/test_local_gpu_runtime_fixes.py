@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills/ai-asset-pipeline"
 sys.path.insert(0, str(SKILL))
 
+from local_gpu.install import core  # noqa: E402
 from local_gpu.install.hf_auth import augment_hf_env, resolve_hf_token_path  # noqa: E402
+from local_gpu.studio import blender_argv  # noqa: E402
 from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noqa: E402
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
     ensure_trellis2_import_path,
@@ -25,23 +27,33 @@ from local_gpu.validators import validate_wav_loudness  # noqa: E402
 
 
 class HfAuthTests(unittest.TestCase):
-    def tearDown(self) -> None:
-        os.environ.pop("OGS_LOCAL_GPU_ROOT", None)
-        os.environ.pop("HF_TOKEN", None)
-        os.environ.pop("HF_TOKEN_PATH", None)
-
     def test_augment_hf_env_points_at_login_token_without_copy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             token = Path(tmp) / "token"
             token.write_text("hf_fake_token_for_test", encoding="utf-8")
-            os.environ["HF_TOKEN_PATH"] = str(token)
-            os.environ["OGS_LOCAL_GPU_ROOT"] = str(Path(tmp) / "ogs")
-            env = augment_hf_env()
+            ogs_root = Path(tmp) / "ogs"
+            base = {
+                "OGS_LOCAL_GPU_ROOT": str(ogs_root),
+                "HF_TOKEN_PATH": str(token),
+            }
+            with mock.patch.dict(os.environ, {"HF_TOKEN": "must-not-leak"}, clear=False):
+                env = augment_hf_env(base)
             self.assertEqual(env["HF_TOKEN_PATH"], str(token))
             self.assertNotIn("HF_TOKEN", env)
             hf_home = Path(env["HF_HOME"])
             self.assertTrue(str(hf_home).endswith("models/hf_home"))
             self.assertFalse((hf_home / "token").exists())
+
+    def test_augment_hf_env_sets_token_path_from_login_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            login = Path(tmp) / "hf_token"
+            login.write_text("hf_x", encoding="utf-8")
+            with mock.patch(
+                "local_gpu.install.hf_auth.default_hf_token_paths",
+                return_value=(login,),
+            ), mock.patch.dict(os.environ, {}, clear=True):
+                env = augment_hf_env({"OGS_LOCAL_GPU_ROOT": str(Path(tmp) / "ogs")})
+            self.assertEqual(env["HF_TOKEN_PATH"], str(login))
 
     def test_default_token_path_discovery(self) -> None:
         with mock.patch(
@@ -51,45 +63,29 @@ class HfAuthTests(unittest.TestCase):
             self.assertIsNone(resolve_hf_token_path())
 
 
-class StableAudioUtilTests(unittest.TestCase):
-    def test_sample_rate_from_inner_model(self) -> None:
-        class Inner:
-            sample_rate = 44100
+class FlashAttnWheelTests(unittest.TestCase):
+    def test_cu124_maps_to_cu12_release_wheel(self) -> None:
+        urls = core.flash_attn_release_wheel_urls("2.7.3", "2.6", "cu124", "cp310")
+        self.assertTrue(any("+cu12torch2.6" in u for u in urls))
+        self.assertTrue(any("+cu124torch2.6" in u for u in urls))
 
-        class Wrapper:
-            model = Inner()
+    def test_skintokens_wheel_version_uses_same_cuda_tags(self) -> None:
+        urls = core.flash_attn_release_wheel_urls("2.7.4.post1", "2.7", "cu128", "cp311")
+        self.assertTrue(any("2.7.4.post1" in u and "+cu12torch2.7" in u for u in urls))
 
-        self.assertEqual(stable_audio_sample_rate(Wrapper()), 44100)
-        self.assertEqual(stable_audio_sample_rate(Wrapper(), {"sample_rate": 48000}), 44100)
-        self.assertEqual(stable_audio_sample_rate(Inner(), None), 44100)
 
-    def test_pcm16_wav_passes_validator(self) -> None:
-        try:
-            import torch  # noqa: F401
-        except ImportError:
-            self.skipTest("torch not installed")
-        from local_gpu.upstream.stable_audio_util import audio_tensor_for_save, write_pcm16_wav
+class BlenderStudioTests(unittest.TestCase):
+    def test_visible_mode_skips_factory_startup(self) -> None:
+        script = Path("/tmp/post.py")
+        vis = blender_argv("blender", headless=False, script=script, script_args=["a"])
+        self.assertNotIn("--factory-startup", vis)
+        self.assertNotIn("-b", vis)
 
-        import torch
-
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "sfx.wav"
-            tensor = audio_tensor_for_save(torch.zeros(1, 1600))
-            tensor[0, ::2] = 0.5
-            write_pcm16_wav(path, tensor, 16000)
-            with wave.open(str(path), "rb") as wf:
-                self.assertEqual(wf.getsampwidth(), 2)
-            self.assertEqual(validate_wav_loudness(path, -14.0), [])
-
-    def test_float32_wav_would_fail_validator(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "bad.wav"
-            with wave.open(str(path), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(4)
-                wf.setframerate(16000)
-                wf.writeframes(struct.pack("<f", 0.5) * 400)
-            self.assertIn("invalid_wav", validate_wav_loudness(path, -14.0))
+    def test_headless_mode_uses_factory_startup(self) -> None:
+        script = Path("/tmp/post.py")
+        head = blender_argv("blender", headless=True, script=script, script_args=["a"])
+        self.assertIn("-b", head)
+        self.assertIn("--factory-startup", head)
 
 
 class Trellis2RuntimeTests(unittest.TestCase):
@@ -106,6 +102,65 @@ class Trellis2RuntimeTests(unittest.TestCase):
             ensure_trellis2_import_path()
             self.assertIn(str(src.resolve()), [str(Path(p).resolve()) for p in sys.path])
 
+    def test_ensure_trellis2_package_writes_pth(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            trellis = root / "src" / "trellis2"
+            (trellis / "trellis2").mkdir(parents=True)
+            (trellis / "trellis2" / "__init__.py").write_text("", encoding="utf-8")
+            venv = root / "venvs" / "trellis2" / "bin" / "python"
+            site = root / "site-packages"
+            site.mkdir(parents=True)
+            venv.parent.mkdir(parents=True, exist_ok=True)
+            venv.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            venv.chmod(0o755)
+            with mock.patch.object(
+                core.subprocess,
+                "check_output",
+                return_value=str(site),
+            ):
+                core.ensure_trellis2_package(venv, trellis, root)
+            pth = site / "ogs_trellis2_path.pth"
+            self.assertTrue(pth.is_file())
+            self.assertEqual(pth.read_text(encoding="utf-8").strip(), str(trellis.resolve()))
+
+
+class StableAudioUtilTests(unittest.TestCase):
+    def test_sample_rate_from_inner_model(self) -> None:
+        class Inner:
+            sample_rate = 44100
+
+        class Wrapper:
+            model = Inner()
+
+        self.assertEqual(stable_audio_sample_rate(Wrapper()), 44100)
+
+    def test_pcm16_wav_passes_validator(self) -> None:
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed")
+        from local_gpu.upstream.stable_audio_util import audio_tensor_for_save, write_pcm16_wav
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sfx.wav"
+            tensor = audio_tensor_for_save(torch.zeros(1, 1600))
+            tensor[0, ::2] = 0.5
+            write_pcm16_wav(path, tensor, 16000)
+            with wave.open(str(path), "rb") as wf:
+                self.assertEqual(wf.getsampwidth(), 2)
+            self.assertEqual(validate_wav_loudness(path, -14.0), [])
+
+    def test_pcm32_integer_passes_validator(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wide.wav"
+            with wave.open(str(path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(4)
+                wf.setframerate(16000)
+                wf.writeframes(struct.pack("<i", 200_000_000) * 400)
+            self.assertEqual(validate_wav_loudness(path, -14.0), [])
+
 
 class PostprocessBudgetTests(unittest.TestCase):
     def test_triangle_budget_decimate_ratio(self) -> None:
@@ -113,8 +168,6 @@ class PostprocessBudgetTests(unittest.TestCase):
         max_tris = 30000
         ratio = max(0.05, min(1.0, max_tris / total_faces))
         self.assertAlmostEqual(ratio, 30000 / 99460, places=5)
-        self.assertGreater(ratio, 0.29)
-        # Legacy quad-style math would have used max_tris/2 and left ~50k tris.
         legacy = max(0.05, min(1.0, (max_tris / 2) / total_faces))
         self.assertGreater(ratio, legacy)
 

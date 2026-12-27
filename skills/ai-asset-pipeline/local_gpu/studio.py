@@ -26,8 +26,9 @@ def blender_argv(
     argv = [blender_bin]
     if headless:
         argv.append("-b")
-    if factory_startup:
-        argv.append("--factory-startup")
+        if factory_startup:
+            argv.append("--factory-startup")
+    # GUI mode intentionally omits --factory-startup so BLENDER_USER_SCRIPTS startup runs (no splash).
     argv.extend(["-P", str(script), "--", *script_args])
     return argv
 

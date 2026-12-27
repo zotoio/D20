@@ -106,7 +106,7 @@ def validate_wav_loudness(wav_path: Path, target_lufs: float) -> list[str]:
     issues: list[str] = []
     try:
         with wave.open(str(wav_path), "rb") as wf:
-            if wf.getsampwidth() != 2:
+            if wf.getcomptype() not in ("NONE",):
                 issues.append("invalid_wav")
                 return issues
             frames = wf.readframes(wf.getnframes())

@@ -168,21 +168,41 @@ print(tv, cu, py)
     return parts[0], parts[1], parts[2]
 
 
+def flash_attn_cuda_wheel_tags(cu_tag: str) -> list[str]:
+    """Dao-AILab release wheels use ``cu12``; torch reports ``cu124`` for CUDA 12.4."""
+    tags: list[str] = []
+    if cu_tag and cu_tag not in tags:
+        tags.append(cu_tag)
+    suffix = cu_tag.removeprefix("cu")
+    if suffix.isdigit() and len(suffix) >= 1:
+        major_digits = suffix[:2] if len(suffix) >= 2 else suffix
+        short = f"cu{major_digits}"
+        if short not in tags:
+            tags.append(short)
+    return tags
+
+
+def flash_attn_release_wheel_urls(
+    version: str, torch_minor: str, cu_tag: str, cp_tag: str
+) -> list[str]:
+    base = f"https://github.com/Dao-AILab/flash-attention/releases/download/v{version}"
+    urls: list[str] = []
+    for cuda in flash_attn_cuda_wheel_tags(cu_tag):
+        for abi in ("FALSE", "TRUE"):
+            name = (
+                f"flash_attn-{version}+{cuda}torch{torch_minor}cxx11abi{abi}-"
+                f"{cp_tag}-{cp_tag}-linux_x86_64.whl"
+            )
+            urls.append(f"{base}/{name}")
+    return urls
+
+
 def _flash_attn_release_wheel_urls(version: str, py: Path, env: dict[str, str]) -> list[str]:
     tags = _torch_wheel_tags(py, env)
     if tags is None:
         return []
     torch_minor, cu_tag, cp_tag = tags
-    base = f"https://github.com/Dao-AILab/flash-attention/releases/download/v{version}"
-    abi_flags = ("FALSE", "TRUE")
-    urls: list[str] = []
-    for abi in abi_flags:
-        name = (
-            f"flash_attn-{version}+{cu_tag}torch{torch_minor}cxx11abi{abi}-"
-            f"{cp_tag}-{cp_tag}-linux_x86_64.whl"
-        )
-        urls.append(f"{base}/{name}")
-    return urls
+    return flash_attn_release_wheel_urls(version, torch_minor, cu_tag, cp_tag)
 
 
 def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) -> list[str]:
@@ -220,10 +240,22 @@ def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) ->
 
 
 def ensure_trellis2_package(py: Path, trellis_src: Path, root: Path) -> None:
-    """Editable install + PYTHONPATH-safe import for installs created before -e was added."""
-    if not (trellis_src / "pyproject.toml").is_file() and not (trellis_src / "setup.py").is_file():
+    """Register ``import trellis2`` via a venv ``.pth`` (upstream repo has no packaging metadata)."""
+    if not (trellis_src / "trellis2" / "__init__.py").is_file():
         return
-    _pip_no_isolation(py, "-e", str(trellis_src), root=root)
+    pkg_root = trellis_src.resolve()
+    code = "import site; print(site.getsitepackages()[0])"
+    try:
+        site_dir = Path(
+            subprocess.check_output([str(py), "-c", code], text=True, encoding="utf-8").strip()
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError, IndexError):
+        return
+    pth = site_dir / "ogs_trellis2_path.pth"
+    line = f"{pkg_root}\n"
+    if pth.is_file() and pth.read_text(encoding="utf-8") == line:
+        return
+    pth.write_text(line, encoding="utf-8")
 
 
 def checkout_repo(url: str, dest: Path, commit: str, *, recursive: bool = False) -> str:
@@ -405,7 +437,7 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "easydict",
         "opencv-python-headless",
         "trimesh",
-        "transformers==4.49.2",
+        "transformers==5.20.2",
         "tensorboard",
         "pandas",
         "lpips",

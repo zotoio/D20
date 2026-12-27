@@ -20,12 +20,14 @@
   },
   "hf_client": {
     "huggingface_hub": "0.36.2",
-    "note": "Installer sets HF_TOKEN_PATH to ~/.cache/huggingface/token when present; HF_HOME stays under <install_root>/models/hf_home."
+    "note": "Installer, ogs_tool, and MCP batch subprocesses set HF_TOKEN_PATH to ~/.cache/huggingface/token when present; HF_HOME stays under <install_root>/models/hf_home."
   },
   "trellis2_python_stack": {
     "torch": "2.6.0+cu124",
-    "transformers": "4.49.2",
-    "flash_attn": "2.7.3"
+    "transformers": "5.20.2",
+    "flash_attn": "2.7.3",
+    "flash_attn_wheel_cuda_tag": "cu12",
+    "note": "Dao-AILab release wheels use cu12torch2.6…, not cu124."
   },
   "stable_audio_3_python_stack": {
     "torch": "2.7.1+cu126",

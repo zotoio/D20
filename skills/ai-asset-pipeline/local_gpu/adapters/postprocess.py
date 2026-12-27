@@ -58,7 +58,11 @@ class PostprocessAdapter:
             issues = validate_glb_budget(out, max_tris)
             return StageOutput(ok=not issues, artifact=out, issues=issues, meta={"blender": "skipped"})
 
-        headless = not (ctx.studio or {}).get("visible_blender", False)
+        studio = ctx.studio or {}
+        visible = bool(studio.get("visible_blender", False)) and not bool(
+            studio.get("blender_force_headless", False)
+        )
+        headless = not visible
         lod_ratios = ctx.budgets.get("lod_ratios") if ctx.budgets.get("generate_lods") else []
         import json as _json
 
@@ -77,41 +81,25 @@ class PostprocessAdapter:
             script=script,
             script_args=script_args,
         )
-        studio_env = blender_env_for_studio(user_scripts_dir=user_scripts)
-
-        def _run_headless() -> subprocess.CompletedProcess[str]:
-            head_argv = blender_argv(
-                blender_bin,
-                headless=True,
-                script=script,
-                script_args=script_args,
-            )
-            return subprocess.run(
-                head_argv, capture_output=True, text=True, check=False, env=studio_env
-            )
+        studio_env = blender_env_for_studio(
+            user_scripts_dir=user_scripts if visible else None
+        )
 
         if headless:
-            proc = _run_headless()
+            proc = subprocess.run(argv, capture_output=True, text=True, check=False, env=studio_env)
             if proc.returncode != 0:
                 ctx.telemetry.record("stage_fail", stage=self.name, stderr=proc.stderr[-1500:])
                 return StageOutput(ok=False, issues=["blender_post_failed"], meta={"stderr": proc.stderr[-400:]})
         else:
             pop = spawn_blender_visible(blender_bin, argv, user_scripts_dir=user_scripts)
             rc = pop.wait(timeout=3600)
+            stderr_tail = (pop.stderr.read() if pop.stderr else "")[-800:]
             if rc != 0:
-                ctx.telemetry.record(
-                    "stage_warn",
-                    stage=self.name,
-                    detail="visible_blender_failed_retry_headless",
-                    stderr=(pop.stderr.read() if pop.stderr else "")[-800:],
+                return StageOutput(
+                    ok=False,
+                    issues=["blender_post_failed_visible"],
+                    meta={"stderr": stderr_tail, "visible_blender": True},
                 )
-                proc = _run_headless()
-                if proc.returncode != 0:
-                    return StageOutput(
-                        ok=False,
-                        issues=["blender_post_failed_visible"],
-                        meta={"stderr": proc.stderr[-400:], "fallback": "headless"},
-                    )
 
         if shutil.which("pnpm"):
             self._gltf_transform(ctx, out)

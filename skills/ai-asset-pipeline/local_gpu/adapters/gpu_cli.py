@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from ..d20_root import find_d20_root, skill_dir
-from ..upstream.trellis2_runtime import trellis2_src_dir
+from ..install.hf_auth import augment_hf_env
 from ..install.python_runtime import venv_bin_dir
+from ..upstream.trellis2_runtime import trellis2_src_dir
 from .base import AdapterContext, StageOutput
 from .reuse import mock_fixture, try_existing_glb, try_existing_audio, try_mesh2motion_cc0
 
@@ -23,8 +24,8 @@ def _run_cli(
     env_extra: dict[str, str] | None = None,
     cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
-    env["CUDA_VISIBLE_DEVICES"] = env.get("CUDA_VISIBLE_DEVICES", "0")
+    env = augment_hf_env()
+    env.setdefault("CUDA_VISIBLE_DEVICES", "0")
     if env_extra:
         env.update(env_extra)
     return subprocess.run(

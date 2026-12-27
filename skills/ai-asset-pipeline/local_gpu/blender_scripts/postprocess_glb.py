@@ -6,6 +6,25 @@ from pathlib import Path
 import bpy
 
 
+def _ogs_studio_prefs() -> None:
+    try:
+        bpy.context.preferences.view.show_splash = False
+    except Exception:
+        pass
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "CUDA"
+        prefs.refresh_devices()
+    except Exception:
+        try:
+            bpy.context.preferences.addons["cycles"].preferences.compute_device_type = "NONE"
+        except Exception:
+            pass
+
+
+_ogs_studio_prefs()
+
+
 def main() -> None:
     argv = sys.argv
     args = argv[argv.index("--") + 1 :]

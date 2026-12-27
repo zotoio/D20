@@ -25,7 +25,7 @@ python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install trellis2 s
 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
 ```
 
-This applies editable `trellis2` package registration, `flash-attn==2.7.3` wheels when available, `transformers==4.49.2` in the TRELLIS.2 venv, D20 runtime shims, and Stable Audio PCM16 export fixes.
+This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.7.3` Dao-AILab `cu12` release wheels when available, `transformers==5.20.2` in the TRELLIS.2 venv (with DINOv3 `.layer` shim), and Stable Audio PCM16 export fixes.
 
 ### Agent checklist (from zoto installs)
 
@@ -42,10 +42,10 @@ This applies editable `trellis2` package registration, `flash-attn==2.7.3` wheel
 | Runtime still downloads `ss_dec_conv3d…` from HF | companion under `ckpts/` not under `microsoft/TRELLIS-image-large/ckpts/` | Place/link at pipeline probe path; diagnose that path |
 | `--diagnose` red without HF login | gated probes marked as issues | Gated absence → warnings only |
 | `401` downloading gated models into `models/hf_home` | hub looks for token under redirected `HF_HOME` | Pipeline sets `HF_TOKEN_PATH` to `~/.cache/huggingface/token` when logged in |
-| `No module named trellis2` | checkout not editable-installed | Re-run `--install trellis2`; runtime also prepends `src/trellis2` on `PYTHONPATH` |
-| `DINOv3ViTModel` has no `layer` | transformers 5.x layout | Installer pins `transformers==4.49.2`; shim maps `.layer` for existing 5.x venvs |
-| Stable Audio `invalid_wav` | float32 WAV from torchaudio | Upstream CLI writes 16-bit PCM WAV |
-| Blender 5.2 GUI crash listing Cycles devices | Intel Level Zero / OneAPI | Studio startup prefers CUDA; visible postprocess falls back to headless |
+| `No module named trellis2` | missing import path | Re-run `--install trellis2` (writes `ogs_trellis2_path.pth`); runtime prepends `src/trellis2` on `PYTHONPATH` |
+| `DINOv3ViTModel` has no `layer` | transformers ≥4.56 layout | Pin `transformers==5.20.2` + runtime `.layer` shim in `trellis2_image_to_3d.py` |
+| Stable Audio `invalid_wav` | non-PCM / float WAV | Upstream CLI writes 16-bit PCM WAV; validator allows 16/24/32-bit PCM |
+| Blender 5.2 GUI crash listing Cycles devices | Intel Level Zero / OneAPI | Visible mode omits `--factory-startup`; startup script + postprocess prefs prefer CUDA. Use `studio.blender_force_headless: true` to opt into `-b` |
 | GLB >30k tris after TRELLIS.2 | decimation default + postprocess quad math | `OGS_TRELLIS2_DECIMATION` follows batch budget; Blender decimates triangle soups correctly |
 
 Full CUDA/extension notes: `trellis-and-material-maker.md` § Installer strategies.
@@ -54,7 +54,7 @@ ComfyUI must listen on `127.0.0.1:8188` only. One GPU job at a time (file lock i
 
 ## Studio visibility (Andrew / zoto)
 
-Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable splash via user startup script (`show_splash = False`); see `local_gpu/studio.py`. Terminals should not steal focus (`OGS_BLENDER_NO_FOCUS` + `wmctrl` when present).
+Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable splash via `BLENDER_USER_SCRIPTS` startup (GUI mode must **not** pass `--factory-startup`) plus in-script prefs in `postprocess_glb.py`; see `local_gpu/studio.py`. Explicit headless postprocess: `studio.blender_force_headless: true`. Terminals should not steal focus (`OGS_BLENDER_NO_FOCUS` + `wmctrl` when present).
 
 ## Models (pin in reports)
 
@@ -63,7 +63,7 @@ Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable spl
 | Host | ComfyUI | `42fcf290e59d` |
 | Concept / textures | Z-Image-Turbo | `26f23eda626f` |
 | Style edit | FLUX.2 klein 4B | `50fe51627778` |
-| Image→3D default | TRELLIS.2 (`torch==2.6.0+cu124`, `transformers==4.49.2`, `flash-attn==2.7.3`) | repo `75fbf0183001`, weights `af44b45f2e35` |
+| Image→3D default | TRELLIS.2 (`torch==2.6.0+cu124`, `transformers==5.20.2`, `flash-attn==2.7.3+cu12torch2.6`) | repo `75fbf0183001`, weights `af44b45f2e35` |
 | Image→3D opt-in | Hunyuan3D 2.1 | `cb8965df64dd` |
 | Rigging | SkinTokens | `273b691d3598` |
 | Motion | Kimodo / Mesh2Motion CC0 | `e1c219c99b4b` / D20 bundled |
