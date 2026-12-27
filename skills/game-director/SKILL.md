@@ -4,7 +4,7 @@ description: Entrypoint and orchestrator for designing, building, upgrading, pol
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.1.0"
+  version: "1.2.0"
   repos: Donchitos/Claude-Code-Game-Studios, majidmanzarpour/threejs-game-skills, gamedev-skills/awesome-gamedev-agent-skills, seeconever/game-studio (workflow ideas)
 ---
 
