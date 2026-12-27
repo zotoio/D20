@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCAN = ROOT / "skills" / "ai-asset-pipeline" / "scripts" / "scan_local_gpu_deps.py"
@@ -22,7 +24,8 @@ _spec.loader.exec_module(scan_mod)
 
 
 class LocalGpuSecurityScanTests(unittest.TestCase):
-    def test_scan_script_runs(self) -> None:
+    @unittest.skipUnless(os.environ.get("OGS_VERIFY_OSV_SCAN") == "1", "set OGS_VERIFY_OSV_SCAN=1 for live OSV scan")
+    def test_scan_script_runs_live(self) -> None:
         proc = subprocess.run(
             [
                 sys.executable,
@@ -61,6 +64,18 @@ class LocalGpuSecurityScanTests(unittest.TestCase):
             "aliases": ["CVE-2026-12345", "PYSEC-2026-1"],
         }
         self.assertEqual(scan_mod.vulnerability_canonical_id(vuln), "CVE-2026-12345")
+
+    def test_osv_report_fanout_shared_package_to_all_tools(self) -> None:
+        packages = [
+            ("comfyui", "torch", "2.14.1", "stack:comfyui"),
+            ("trellis2", "torch", "2.14.1", "stack:trellis2"),
+        ]
+        vuln = {"id": "GHSA-test-shared-torch", "summary": "example", "aliases": []}
+        with mock.patch.object(scan_mod, "osv_query_batch", return_value=[{"vulns": [vuln]}]):
+            _adv, by_tool, raw = scan_mod.osv_report(packages)
+        self.assertEqual(raw, 2)
+        self.assertIn("GHSA-test-shared-torch", by_tool.get("comfyui", []))
+        self.assertIn("GHSA-test-shared-torch", by_tool.get("trellis2", []))
 
 
 if __name__ == "__main__":

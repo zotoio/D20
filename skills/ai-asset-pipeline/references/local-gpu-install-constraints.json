@@ -3,21 +3,24 @@
   "note": "Applied after upstream -r / editable install so later steps cannot downgrade security pins. Keys are PyPI names (normalized).",
   "global_pins": {
     "transformers": "5.27.1",
-    "urllib3": "2.6.3",
-    "filelock": "3.20.3",
+    "urllib3": "2.8.1",
+    "filelock": "4.7.0",
     "gradio": "6.33.1",
     "opencv-python-headless": "4.12.0.88",
-    "huggingface-hub": "0.36.2",
+    "huggingface-hub": "2.8.0",
     "python-multipart": "0.0.37"
   },
   "per_tool": {
     "trellis2": {
-      "gradio": "6.33.1"
+      "gradio": "6.33.1",
+      "pillow": "11.3.0"
     },
     "comfyui": {
       "transformers": "5.27.1"
     },
-    "skintokens": {},
+    "skintokens": {
+      "numpy": "1.26.4"
+    },
     "kimodo": {
       "transformers": "5.27.1"
     },
@@ -27,7 +30,7 @@
     "stable_audio_3": {
       "transformers": "5.27.1",
       "torch": "2.14.1",
-      "torchaudio": "2.14.1"
+      "torchaudio": "2.11.0"
     },
     "hunyuan3d_21": {
       "transformers": "5.27.1",

@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -22,6 +22,7 @@ RAW_GITHUB = "https://raw.githubusercontent.com"
 
 sys.path.insert(0, str(SKILL_DIR))
 from local_gpu.install import constraints as install_constraints  # noqa: E402
+from local_gpu.install.pip_resolve import PipDryRunResult, pip_dry_run  # noqa: E402
 
 UPSTREAM_REQ_PATHS: dict[str, list[str]] = {
     "comfyui": ["requirements.txt"],
@@ -122,56 +123,55 @@ def osv_report(
     packages: list[tuple[str, str, str, str]],
 ) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]], int]:
     """Return (advisories_by_canonical_id, canonical_ids_by_tool, raw_osv_vuln_records)."""
-    seen: set[tuple[str, str]] = set()
-    queries: list[dict[str, Any]] = []
-    meta: list[tuple[str, str, str, str]] = []
+    rows_by_query: dict[tuple[str, str], list[tuple[str, str, str, str]]] = defaultdict(list)
     for tool, name, version, origin in packages:
         if not version or version == "*":
             continue
         clean = re.split(r"[+;]", version, maxsplit=1)[0]
-        key = (name, clean)
-        if key in seen:
-            continue
-        seen.add(key)
-        queries.append({"package": {"name": name, "ecosystem": "PyPI"}, "version": clean})
-        meta.append((tool, name, clean, origin))
+        rows_by_query[(name, clean)].append((tool, name, clean, origin))
+
+    query_keys = list(rows_by_query.keys())
+    queries = [
+        {"package": {"name": name, "ecosystem": "PyPI"}, "version": ver} for name, ver in query_keys
+    ]
 
     advisories: dict[str, dict[str, Any]] = {}
     by_tool: dict[str, set[str]] = defaultdict(set)
-    alias_index: dict[str, str] = {}
     raw_records = 0
     for i in range(0, len(queries), 500):
         results = osv_query_batch(queries[i : i + 500])
-        for row, result in zip(meta[i : i + 500], results, strict=False):
-            tool, name, version, origin = row
-            for vuln in result.get("vulns") or []:
-                raw_records += 1
-                canonical = vulnerability_canonical_id(vuln)
-                osv_id = vuln.get("id") or canonical
-                all_ids = [osv_id, canonical] + list(vuln.get("aliases") or [])
-                for ident in all_ids:
-                    if ident:
-                        alias_index[str(ident)] = canonical
-                if canonical not in advisories:
-                    advisories[canonical] = {
-                        "canonical_id": canonical,
-                        "osv_ids": [],
-                        "aliases": [],
-                        "summary": vuln.get("summary", ""),
-                        "occurrences": [],
-                    }
-                entry = advisories[canonical]
-                if osv_id and osv_id not in entry["osv_ids"]:
-                    entry["osv_ids"].append(osv_id)
-                for alias in vuln.get("aliases") or []:
-                    if alias and alias not in entry["aliases"]:
-                        entry["aliases"].append(alias)
-                if not entry.get("summary"):
-                    entry["summary"] = vuln.get("summary", "")
-                entry["occurrences"].append(
-                    {"tool": tool, "package": name, "version": version, "origin": origin, "osv_id": osv_id}
-                )
-                by_tool[tool].add(canonical)
+        for key, result in zip(query_keys[i : i + 500], results, strict=False):
+            for tool, name, version, origin in rows_by_query[key]:
+                for vuln in result.get("vulns") or []:
+                    raw_records += 1
+                    canonical = vulnerability_canonical_id(vuln)
+                    osv_id = vuln.get("id") or canonical
+                    if canonical not in advisories:
+                        advisories[canonical] = {
+                            "canonical_id": canonical,
+                            "osv_ids": [],
+                            "aliases": [],
+                            "summary": vuln.get("summary", ""),
+                            "occurrences": [],
+                        }
+                    entry = advisories[canonical]
+                    if osv_id and osv_id not in entry["osv_ids"]:
+                        entry["osv_ids"].append(osv_id)
+                    for alias in vuln.get("aliases") or []:
+                        if alias and alias not in entry["aliases"]:
+                            entry["aliases"].append(alias)
+                    if not entry.get("summary"):
+                        entry["summary"] = vuln.get("summary", "")
+                    entry["occurrences"].append(
+                        {
+                            "tool": tool,
+                            "package": name,
+                            "version": version,
+                            "origin": origin,
+                            "osv_id": osv_id,
+                        }
+                    )
+                    by_tool[tool].add(canonical)
     return advisories, {k: sorted(v) for k, v in sorted(by_tool.items())}, raw_records
 
 
@@ -186,54 +186,62 @@ def pytorch_specs(stack: dict[str, Any]) -> list[str]:
     return [s for s in specs if s]
 
 
-def pip_dry_run_packages(
-    specs: list[str], index_url: str | None, extra_index_url: str | None = None
-) -> list[tuple[str, str]]:
-    """Resolve transitive PyPI packages via ``pip install --dry-run --report``."""
-    if not specs:
-        return []
-    report_path = Path(tempfile.gettempdir()) / f"d20-pip-report-{abs(hash(tuple(specs)))}.json"
-    cmd = [sys.executable, "-m", "pip", "install", "--dry-run", "--report", str(report_path), *specs]
-    if index_url:
-        cmd.extend(["--index-url", index_url])
-        extra = extra_index_url or (
-            None if index_url.rstrip("/").endswith("pypi.org/simple") else "https://pypi.org/simple"
-        )
-        if extra:
-            cmd.extend(["--extra-index-url", extra])
-    try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        return [(normalize_pkg(s.split("==")[0]), s.split("==", 1)[1]) for s in specs if "==" in s]
-    if not report_path.is_file():
-        return []
-    data = json.loads(report_path.read_text(encoding="utf-8"))
-    out: list[tuple[str, str]] = []
-    for item in data.get("install") or []:
-        meta = item.get("metadata") or {}
-        name = meta.get("name")
-        ver = meta.get("version")
-        if name and ver:
-            out.append((normalize_pkg(name), str(ver).split("+", 1)[0]))
-    report_path.unlink(missing_ok=True)
-    return out
+def _stack_pip_args(tool: str, pins: dict[str, Any]) -> tuple[dict[str, Any], list[str], str | None, str | None]:
+    stack = pins.get(f"{tool}_python_stack") or {}
+    direct_specs = pytorch_specs(stack) + [
+        f"{name}=={ver}" for name, ver in install_constraints.merged_pins(tool).items()
+    ]
+    return stack, direct_specs, stack.get("pytorch_index"), stack.get("pytorch_extra_index")
 
 
-def installed_packages_for_tool(tool: str, pins: dict[str, Any]) -> list[tuple[str, str, str, str]]:
+def installed_packages_for_tool(
+    tool: str, pins: dict[str, Any]
+) -> tuple[list[tuple[str, str, str, str]], PipDryRunResult | None]:
     rows: list[tuple[str, str, str, str]] = []
-    stack_key = f"{tool}_python_stack"
-    stack = pins.get(stack_key) or {}
-    index = stack.get("pytorch_index")
-    extra_index = stack.get("pytorch_extra_index")
-    direct_specs = pytorch_specs(stack)
-    for name, ver in install_constraints.merged_pins(tool).items():
-        direct_specs.append(f"{name}=={ver}")
+    _stack, direct_specs, index, extra_index = _stack_pip_args(tool, pins)
     for name, ver, origin in install_constraints.effective_install_specs(pins, tool):
         rows.append((tool, name, ver, origin))
-    for name, ver in pip_dry_run_packages(direct_specs, index, extra_index):
-        origin = "resolved_transitive" if (name, ver) not in {(r[1], r[2]) for r in rows} else "resolved_direct"
-        rows.append((tool, name, ver, f"pip_resolve:{tool}:{origin}"))
-    return dedupe_package_rows(rows)
+    resolve = pip_dry_run(direct_specs, index_url=index, extra_index_url=extra_index)
+    if resolve.ok:
+        direct_keys = {(r[1], r[2]) for r in rows}
+        for name, ver in resolve.package_list:
+            origin = "resolved_transitive" if (name, ver) not in direct_keys else "resolved_direct"
+            rows.append((tool, name, ver, f"pip_resolve:{tool}:{origin}"))
+        return dedupe_package_rows(rows), None
+    return dedupe_package_rows(rows), resolve
+
+
+def upstream_resolved_packages_for_tool(
+    tool: str, pins: dict[str, Any]
+) -> tuple[list[tuple[str, str, str, str]], PipDryRunResult | None]:
+    """Dry-run upstream ``-r`` / requirements with D20 stack + constraint pins prepended."""
+    rows: list[tuple[str, str, str, str]] = []
+    meta = (pins.get("repos") or {}).get(tool) or {}
+    url, commit = meta.get("url"), meta.get("commit")
+    _stack, direct_specs, index, extra_index = _stack_pip_args(tool, pins)
+    last_fail: PipDryRunResult | None = None
+    for path in UPSTREAM_REQ_PATHS.get(tool, []):
+        if not url or not commit:
+            continue
+        text = fetch_upstream_file(url, commit, path)
+        if not text:
+            last_fail = PipDryRunResult((), False, f"could not fetch upstream {path} for {tool}")
+            continue
+        resolve = pip_dry_run(
+            direct_specs,
+            index_url=index,
+            extra_index_url=extra_index,
+            requirements_text=text,
+            requirements_label=f"{tool}-{path}",
+        )
+        if not resolve.ok:
+            last_fail = resolve
+            continue
+        for name, ver in resolve.package_list:
+            rows.append((tool, name, ver, f"upstream_resolve:{tool}@{commit[:12]}:{path}"))
+    if rows:
+        return dedupe_package_rows(rows), None
+    return [], last_fail
 
 
 def upstream_packages_for_tool(tool: str, pins: dict[str, Any]) -> list[tuple[str, str, str, str]]:
@@ -278,12 +286,14 @@ def bundled_packages(pins: dict[str, Any]) -> list[tuple[str, str, str, str]]:
             rows.append((tool, normalize_pkg(pkg), ver, f"bundled_installer:{name}_python_stack"))
         for pkg, ver in install_constraints.merged_pins(name).items():
             rows.append((tool, pkg, ver, f"bundled_constraints:{name}"))
-        for pkg, ver in pip_dry_run_packages(
+        resolve = pip_dry_run(
             pytorch_specs(stack) + [f"{p}=={v}" for p, v in install_constraints.merged_pins(name).items()],
-            stack.get("pytorch_index"),
-            stack.get("pytorch_extra_index"),
-        ):
-            rows.append((tool, pkg, ver, f"bundled_resolve:{name}"))
+            index_url=stack.get("pytorch_index"),
+            extra_index_url=stack.get("pytorch_extra_index"),
+        )
+        if resolve.ok:
+            for pkg, ver in resolve.package_list:
+                rows.append((tool, pkg, ver, f"bundled_resolve:{name}"))
     return dedupe_package_rows(rows)
 
 
@@ -309,6 +319,43 @@ def mesh2motion_npm_scan(pins: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def resolve_install_root(path: Path | None, pins: dict[str, Any]) -> Path:
+    if path is not None:
+        return path.expanduser().resolve()
+    default = (pins.get("defaults") or {}).get("install_root") or "~/.local/share/ogs-local-gpu"
+    raw = os.environ.get("OGS_LOCAL_GPU_ROOT", default)
+    return Path(str(raw)).expanduser().resolve()
+
+
+def packages_from_installed_venvs(install_root: Path, tools: tuple[str, ...]) -> list[tuple[str, str, str, str]]:
+    rows: list[tuple[str, str, str, str]] = []
+    for tool in tools:
+        if tool == "ace_step":
+            continue
+        py = install_root / "venvs" / tool / "bin" / "python"
+        if not py.is_file():
+            continue
+        try:
+            out = subprocess.check_output(
+                [str(py), "-m", "pip", "freeze"],
+                text=True,
+                timeout=180,
+                stderr=subprocess.DEVNULL,
+            )
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
+            continue
+        origin = f"venv_freeze:{install_root}:{tool}"
+        for line in out.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or " @ " in line:
+                continue
+            if "==" not in line:
+                continue
+            name, ver = line.split("==", 1)
+            rows.append((tool, normalize_pkg(name), ver.split("+", 1)[0], origin))
+    return dedupe_package_rows(rows)
+
+
 def summarize(
     advisories: dict[str, dict[str, Any]],
     by_tool: dict[str, set[str] | list[str]],
@@ -326,32 +373,74 @@ def main() -> int:
     parser.add_argument("--pins", type=Path, default=PIN_PATH)
     parser.add_argument("--out", type=Path, help="Write JSON report path")
     parser.add_argument("--skip-pip-resolve", action="store_true", help="Skip pip dry-run (faster, less complete)")
+    parser.add_argument(
+        "--scan-venvs",
+        action="store_true",
+        help="Also OSV-scan packages from real tool venvs (pip freeze) under --install-root",
+    )
+    parser.add_argument(
+        "--install-root",
+        type=Path,
+        help="ogs-local-gpu root for --scan-venvs (default: OGS_LOCAL_GPU_ROOT or upstream-pins defaults)",
+    )
     args = parser.parse_args()
 
     pins = json.loads(args.pins.read_text(encoding="utf-8"))
     installed: list[tuple[str, str, str, str]] = []
     upstream: list[tuple[str, str, str, str]] = []
+    upstream_resolved: list[tuple[str, str, str, str]] = []
+    coverage: dict[str, Any] = {"installed_resolve": {}, "upstream_resolve": {}}
     if args.skip_pip_resolve:
         for tool in INSTALLER_TOOLS:
             if tool == "ace_step":
                 continue
             for name, ver, origin in install_constraints.effective_install_specs(pins, tool):
                 installed.append((tool, name, ver, origin))
+            coverage["installed_resolve"][tool] = {"ok": False, "skipped": True}
     else:
         for tool in INSTALLER_TOOLS:
             if tool == "ace_step":
                 continue
-            installed.extend(installed_packages_for_tool(tool, pins))
+            tool_rows, fail = installed_packages_for_tool(tool, pins)
+            installed.extend(tool_rows)
+            if fail is None:
+                coverage["installed_resolve"][tool] = {"ok": True}
+            else:
+                coverage["installed_resolve"][tool] = {"ok": False, "error": fail.error}
     installed.extend(bundled_packages(pins))
     installed = dedupe_package_rows(installed)
     for tool in UPSTREAM_REQ_PATHS:
         upstream.extend(upstream_packages_for_tool(tool, pins))
+        if not args.skip_pip_resolve:
+            urows, ufail = upstream_resolved_packages_for_tool(tool, pins)
+            upstream_resolved.extend(urows)
+            if ufail is None and urows:
+                coverage["upstream_resolve"][tool] = {"ok": True, "package_rows": len(urows)}
+            elif ufail is None:
+                coverage["upstream_resolve"][tool] = {"ok": False, "error": "no upstream requirements resolved"}
+            else:
+                coverage["upstream_resolve"][tool] = {"ok": False, "error": ufail.error}
     upstream = dedupe_package_rows(upstream)
+    upstream_resolved = dedupe_package_rows(upstream_resolved)
 
     inst_adv, inst_by_tool, inst_raw = osv_report(installed)
     up_adv, up_by_tool, up_raw = osv_report(upstream)
+    up_res_adv, up_res_by_tool, up_res_raw = osv_report(upstream_resolved)
 
     only_installed_ids = set(inst_adv) - set(up_adv)
+    venv_report: dict[str, Any] | None = None
+    if args.scan_venvs:
+        root = resolve_install_root(args.install_root, pins)
+        venv_rows = packages_from_installed_venvs(root, INSTALLER_TOOLS)
+        vadv, vby_tool, vraw = osv_report(venv_rows)
+        venv_report = {
+            "install_root": str(root),
+            "package_rows": len(venv_rows),
+            "distinct_vulnerabilities": len(vadv),
+            "osv_vuln_records": vraw,
+            "advisory_ids_by_tool": vby_tool,
+            "summary": summarize(vadv, vby_tool, vraw),
+        }
     report = {
         "pins_review_date": pins.get("review_date"),
         "methodology": {
@@ -376,8 +465,17 @@ def main() -> int:
             "osv_vuln_records": up_raw,
             "advisory_ids_by_tool": up_by_tool,
         },
+        "upstream_resolved": {
+            "package_rows": len(upstream_resolved),
+            "distinct_vulnerabilities": len(up_res_adv),
+            "osv_vuln_records": up_res_raw,
+            "advisory_ids_by_tool": up_res_by_tool,
+            "summary": summarize(up_res_adv, up_res_by_tool, up_res_raw),
+        },
+        "pip_resolve_coverage": coverage,
         "bundled": {"mesh2motion": mesh2motion_npm_scan(pins)},
         "advisories_installed_only": sorted(only_installed_ids),
+        "installed_venvs": venv_report,
     }
     text = json.dumps(report, indent=2)
     if args.out:
