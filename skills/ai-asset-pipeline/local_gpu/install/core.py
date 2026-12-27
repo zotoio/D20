@@ -32,6 +32,7 @@ from .editable_deps import (
     read_pyproject_dependencies,
     read_pyproject_name,
 )
+from .hf_auth import strip_secret_env
 from .python_runtime import create_venv, resolve_python, venv_bin_dir
 
 # Re-pinned after editable ``--no-deps`` installs (never install these from upstream pyproject).
@@ -187,7 +188,7 @@ def install_env(
     ``extra_path_dirs`` are prepended (e.g. pip ``cmake`` package's native ``data/bin``) so
     subprocesses find real ELF tools before the Python console-script wrappers in ``venv/bin``.
     """
-    env = os.environ.copy()
+    env = strip_secret_env(os.environ.copy(), keep_hf_auth=True)
     # absolute() — not resolve() — so uv-symlinked bin/python still yields venvs/<tool>/bin.
     parts: list[str] = []
     for d in extra_path_dirs or []:

@@ -16,7 +16,7 @@ SKILL = ROOT / "skills/ai-asset-pipeline"
 sys.path.insert(0, str(SKILL))
 
 from local_gpu.install import core  # noqa: E402
-from local_gpu.install.hf_auth import augment_hf_env, resolve_hf_token_path  # noqa: E402
+from local_gpu.install.hf_auth import augment_hf_env, inference_env, resolve_hf_token_path  # noqa: E402
 from local_gpu.studio import blender_argv  # noqa: E402
 from local_gpu.upstream.stable_audio_util import stable_audio_sample_rate  # noqa: E402
 from local_gpu.upstream.trellis2_runtime import (  # noqa: E402
@@ -69,6 +69,12 @@ class HfAuthTests(unittest.TestCase):
             return_value=(Path("/nope"), Path("/also-nope")),
         ):
             self.assertIsNone(resolve_hf_token_path())
+
+    def test_inference_env_does_not_inherit_hf_token(self) -> None:
+        with mock.patch.dict(os.environ, {"HF_TOKEN": "must-not-leak", "PATH": "/usr/bin"}, clear=False):
+            env = inference_env({"OGS_LOCAL_GPU_ROOT": "/tmp/ogs"})
+        self.assertNotIn("HF_TOKEN", env)
+        self.assertNotIn("HF_TOKEN_PATH", env)
 
 
 class FlashAttnWheelTests(unittest.TestCase):

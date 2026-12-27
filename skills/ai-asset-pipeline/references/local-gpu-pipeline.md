@@ -16,7 +16,7 @@ python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
 
 Independent tool failures no longer abort the rest; the JSON result lists `failed` and the process exits non-zero. Gated HF models (DINOv3, RMBG-2.0, Stable Audio 3 small-sfx) are warnings when no Hugging Face login is available.
 
-**Hugging Face auth:** weights download into `<install_root>/models/hf_home`, but the login token stays in the user cache (`~/.cache/huggingface/token` by default). The installer and MCP pipeline set `HF_TOKEN_PATH` to that file when present — do not copy tokens into `HF_HOME` or commit them. You can still `export HF_TOKEN=…` for headless hosts.
+**Hugging Face auth:** weights download into `<install_root>/models/hf_home`, but the login token stays in the user cache (`~/.cache/huggingface/token` by default). Download subprocesses set `HF_TOKEN_PATH` to that file when present — do not copy tokens into `HF_HOME` or commit them. You can still `export HF_TOKEN=…` for headless hosts. Local generation (`ogs_tool.py`, ComfyUI, Blender) strips `HF_TOKEN`, `HF_TOKEN_PATH`, and other API keys from the child environment.
 
 **Existing installs (repair without deleting venvs):** re-run the installer for the tools you use; it is safe on top of `~/.local/share/ogs-local-gpu`:
 

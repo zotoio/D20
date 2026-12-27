@@ -1,5 +1,16 @@
 # Local GPU dependency security (OSV)
 
+## Daily agent-surface scan (prompt injection, env vars, tokens)
+
+Run **every day** (also on PRs via `.github/workflows/daily-agent-surface-scan.yml`):
+
+```bash
+python3 scripts/scan_agent_surface.py
+# or: pnpm run scan:agent-surface
+```
+
+This walks the plugin for hidden Unicode / prompt-injection directives, env dumps (`printenv`, `process.env`), token-file reads, embedded credentials, and CLI `--api-key`. GPU inference, ComfyUI, Blender, and `ogs_tool.py` children use `inference_env()` so host `HF_TOKEN` / API keys are not inherited. Hub downloads keep HF auth only (`augment_hf_env()`).
+
 ## Scan commands
 
 **Planned effective install** (pins + constraints + pip dry-run transitives):
