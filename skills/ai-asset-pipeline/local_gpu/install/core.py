@@ -23,6 +23,7 @@ from .hf import (
     model_access_report,
     snapshot_download,
 )
+from .constraints import merged_pins
 from .python_runtime import create_venv, resolve_python, venv_bin_dir
 
 TOOL_KEYS = (
@@ -55,12 +56,44 @@ def install_pytorch_stack(
             pkgs.append(f"{key}=={stack[key]}")
     pkgs.extend(extras)
     index = stack.get("pytorch_index") or DEFAULT_PYTORCH_INDEX
-    _pip(py, *pkgs, "--index-url", index, root=root)
+    pip_args: list[str] = list(pkgs)
+    pip_args.extend(["--index-url", index])
+    extra_index = stack.get("pytorch_extra_index")
+    if extra_index:
+        pip_args.extend(["--extra-index-url", extra_index])
+    _pip(py, *pip_args, root=root)
 
 
-def trellis2_flash_attn_version(pins: dict[str, Any]) -> str:
-    stack = pytorch_stack(pins, "trellis2")
-    return str(stack.get("flash_attn") or "2.8.3.post2")
+def apply_install_constraints(py: Path, tool: str, root: Path | None = None) -> None:
+    """Re-pin security-sensitive packages after upstream installs (cannot be downgraded later)."""
+    pins = merged_pins(tool)
+    if not pins:
+        return
+    specs = [f"{name}=={ver}" for name, ver in sorted(pins.items())]
+    _pip(py, *specs, root=root)
+
+
+def finalize_tool_install(py: Path, tool: str, pins: dict[str, Any], root: Path | None = None) -> None:
+    """Apply constraint pins, then re-assert the CUDA torch stack (wins over upstream pyproject pins)."""
+    apply_install_constraints(py, tool, root)
+    stack = pytorch_stack(pins, tool)
+    if stack.get("torch"):
+        install_pytorch_stack(py, stack, root=root)
+
+
+def install_flash_attn_for_tool(
+    py: Path, pins: dict[str, Any], tool: str, root: Path, *, default_required: bool = False
+) -> list[str]:
+    stack = pytorch_stack(pins, tool)
+    policy = str(stack.get("flash_attn_policy") or ("required" if default_required else "try"))
+    version = stack.get("flash_attn")
+    if policy == "skip" or not version:
+        return []
+    required = policy == "required"
+    allow_sdpa = policy == "try" or stack.get("attention_backend") == "sdpa"
+    return install_flash_attn(
+        py, str(version), root, required=required, allow_sdpa_fallback=allow_sdpa
+    )
 
 # Build deps required before `--no-build-isolation` CUDA extension installs.
 CUDA_BUILD_DEPS = ("ninja", "psutil", "packaging", "setuptools", "wheel")
@@ -230,8 +263,15 @@ def _flash_attn_release_wheel_urls(version: str, py: Path, env: dict[str, str]) 
     return flash_attn_release_wheel_urls(version, torch_minor, cu_tag, cp_tag)
 
 
-def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) -> list[str]:
-    """Prefer a prebuilt wheel; fall back to source build with TMPDIR on the install-root FS."""
+def install_flash_attn(
+    py: Path,
+    version: str,
+    root: Path,
+    *,
+    required: bool,
+    allow_sdpa_fallback: bool = False,
+) -> list[str]:
+    """Prefer a prebuilt wheel; optional PyTorch SDPA fallback instead of a source build."""
     warnings: list[str] = []
     _ensure_cuda_build_deps(py, root)
     env = install_env(py, root)
@@ -250,6 +290,12 @@ def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) ->
             return warnings
         except subprocess.CalledProcessError:
             continue
+    sdpa_msg = (
+        f"no prebuilt {pin} for this torch/CUDA/Python; using PyTorch scaled_dot_product_attention (SDPA)"
+    )
+    if allow_sdpa_fallback:
+        warnings.append(sdpa_msg)
+        return warnings
     warnings.append(
         f"no prebuilt {pin} wheel for this torch/CUDA/Python; "
         f"building from source under {build_tmp_dir(root)} (not /tmp)"
@@ -259,7 +305,7 @@ def install_flash_attn(py: Path, version: str, root: Path, *, required: bool) ->
     except subprocess.CalledProcessError as err:
         msg = f"flash-attn=={version} install failed"
         if required:
-            raise RuntimeError(f"SkinTokens requires flash-attn; {msg}") from err
+            raise RuntimeError(msg) from err
         warnings.append(f"{msg} (optional on this host)")
     return warnings
 
@@ -333,10 +379,12 @@ def _install_comfy_assets(py: Path, pins: dict[str, Any], pack: str) -> None:
 
 
 def install_comfyui(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path) -> None:
+    root = install_root()
     stack = pytorch_stack(pins, "comfyui")
     if stack.get("torch"):
-        install_pytorch_stack(py, stack, root=install_root())
-    _pip(py, "-r", str(dest / "requirements.txt"), root=install_root())
+        install_pytorch_stack(py, stack, root=root)
+    _pip(py, "-r", str(dest / "requirements.txt"), root=root)
+    finalize_tool_install(py, "comfyui", pins, root=root)
     for pack in ("z_image_turbo", "flux2_klein"):
         _install_comfy_assets(hf_py, pins, pack)
     for folder in ("input", "output"):
@@ -441,12 +489,8 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         if (dest / "requirements.txt").is_file():
             _pip(py, "-r", str(dest / "requirements.txt"))
         ensure_trellis2_package(py, dest, root)
-        try:
-            warnings.extend(
-                install_flash_attn(py, trellis2_flash_attn_version(pins), root, required=False)
-            )
-        except RuntimeError as err:
-            warnings.append(str(err))
+        warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
+        finalize_tool_install(py, "trellis2", pins, root=root)
         warnings.extend(_install_trellis_companion(hf_py, pins, expected_model_dir(pins, "trellis2")))
         return warnings
 
@@ -468,7 +512,6 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
         "zstandard",
         "kornia",
         "timm",
-        "gradio==6.0.1",
         root=root,
     )
     _pip_git(py, "https://github.com/EasternJournalist/utils3d.git", UTILS3D_COMMIT, root=root)
@@ -481,7 +524,8 @@ def install_trellis2(dest: Path, py: Path, root: Path, pins: dict[str, Any], hf_
     _install_trellis_extensions(py, dest, root, pins)
     ensure_trellis2_package(py, dest, root)
 
-    warnings.extend(install_flash_attn(py, trellis2_flash_attn_version(pins), root, required=True))
+    warnings.extend(install_flash_attn_for_tool(py, pins, "trellis2", root))
+    finalize_tool_install(py, "trellis2", pins, root=root)
 
     spec = (pins.get("models") or {}).get("trellis2") or {}
     local = expected_model_dir(pins, "trellis2")
@@ -509,8 +553,8 @@ def install_skintokens(dest: Path, py: Path, pins: dict[str, Any], hf_py: Path, 
     install_pytorch_stack(py, stack, root=root)
     _ensure_cuda_build_deps(py, root)
     _pip(py, "-r", str(dest / "requirements.txt"), root=root)
-    fa = str(stack.get("flash_attn") or "2.8.3.post2")
-    warnings.extend(install_flash_attn(py, fa, root, required=True))
+    warnings.extend(install_flash_attn_for_tool(py, pins, "skintokens", root))
+    finalize_tool_install(py, "skintokens", pins, root=root)
     _run([str(py), str(dest / "download.py"), "--model"], cwd=dest, env=install_env(py, root))
     weights = (pins.get("models") or {}).get("skintokens_weights") or {}
     if weights.get("hf_repo"):
@@ -543,7 +587,8 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
         )
     env = install_env(py, root, extra_path_dirs=[cmake_bin])
     # --no-build-isolation: keep site-packages visible; PATH still prefers the native cmake ELF.
-    _pip_no_isolation(py, "-e", str(dest), root=root, env=env)
+    _pip_no_isolation(py, "-e", str(dest), "--no-deps", root=root, env=env)
+    finalize_tool_install(py, "kimodo", pins, root=root)
     km = (pins.get("models") or {}).get("kimodo") or {}
     try:
         snapshot_download(hf_py, km["hf_repo"], expected_model_dir(pins, "kimodo"), revision=km["revision"])
@@ -556,8 +601,10 @@ def install_kimodo(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path, root
 
 def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
-    install_pytorch_stack(py, pytorch_stack(pins, "qwen3_tts"))
-    _pip(py, "-e", str(dest), "soundfile")
+    root = install_root()
+    install_pytorch_stack(py, pytorch_stack(pins, "qwen3_tts"), root=root)
+    _pip(py, "-e", str(dest), "--no-deps", "soundfile", root=root)
+    finalize_tool_install(py, "qwen3_tts", pins, root=root)
     m = (pins.get("models") or {}).get("qwen3_tts") or {}
     try:
         snapshot_download(hf_py, m["hf_repo"], expected_model_dir(pins, "qwen3_tts"), revision=m["revision"])
@@ -571,8 +618,10 @@ def install_qwen3_tts(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -
 def install_stable_audio(py: Path, dest: Path, pins: dict[str, Any], hf_py: Path) -> list[str]:
     warnings: list[str] = []
     # Pin CUDA torch before editable install so PyPI does not pull a CPU wheel.
-    install_pytorch_stack(py, pytorch_stack(pins, "stable_audio_3"))
-    _pip(py, "-e", str(dest))
+    root = install_root()
+    install_pytorch_stack(py, pytorch_stack(pins, "stable_audio_3"), root=root)
+    _pip(py, "-e", str(dest), "--no-deps", root=root)
+    finalize_tool_install(py, "stable_audio_3", pins, root=root)
     m = (pins.get("models") or {}).get("stable_audio_3_sfx") or {}
     try:
         snapshot_download(hf_py, m["hf_repo"], model_tree(*m["local_subdir"].split("/")), revision=m["revision"])
@@ -608,7 +657,9 @@ def install_tool(tool: str, pins: dict[str, Any], root: Path, hf_py: Path) -> di
     elif tool == "stable_audio_3":
         warnings = install_stable_audio(py, dest, pins, hf_py)
     elif tool == "hunyuan3d_21":
-        _pip(py, "-r", str(dest / "requirements.txt"))
+        install_pytorch_stack(py, pytorch_stack(pins, "hunyuan3d_21"), root=root)
+        _pip(py, "-r", str(dest / "requirements.txt"), root=root)
+        finalize_tool_install(py, "hunyuan3d_21", pins, root=root)
         m = (pins.get("models") or {}).get("hunyuan3d_21") or {}
         if m.get("hf_repo") and m.get("revision") != "main":
             snapshot_download(

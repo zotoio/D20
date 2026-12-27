@@ -47,10 +47,16 @@ $ROOT/venvs/comfyui/bin/python -c "import torch; print('comfy', torch.__version_
 $ROOT/venvs/trellis2/bin/python -c "from transformers import AutoConfig; AutoConfig.from_pretrained('facebook/dinov3-vitl16-pretrain-lvd1689m', local_files_only=True); print('dino config ok')"
 ```
 
+## Scan methodology notes
+
+- Reports **`distinct_vulnerabilities`** (alias-merged OSV ids) separately from **`osv_vuln_records`** (raw vuln objects returned per package query).
+- Upstream requirement files: only **`==` pins** are OSV-queried. **`>=` minima** are not treated as installed versions.
+- **Effective installs** use `upstream-pins.json` stacks + `local-gpu-install-constraints.json` + optional pip dry-run transitives.
+
 ## Known unresolved / upstream-bound advisories
 
-- **TRELLIS.2 torch 2.8.0:** OSV may still report a small number of PyTorch advisories (fewer than 2.6.0+cu124). **torch 2.13.0+cu126** is OSV-clean but has **no** Dao-AILab `flash-attn` release wheel; source builds are slow and unverified here.
-- **Kimodo `transformers==5.1.0`:** pulled by editable `pyproject.toml`; not overridden without motion QA.
-- **Qwen3-TTS `transformers==4.57.3`:** upstream pin; bump only after TTS smoke on zoto.
+- **TRELLIS.2 / SkinTokens torch 2.14.1+cu126:** OSV-clean on sampled queries; **no** Dao-AILab `flash-attn` wheel above torch 2.8 — installer uses `flash_attn_policy: try` then PyTorch SDPA.
+- **ComfyUI torch 2.16.0:** keep zoto’s existing OSV-clean stack; do **not** downgrade to 2.8.0 or other vulnerable CUDA-index-only pins.
+- **Kimodo / Qwen3-TTS / Stable Audio 3:** editable `--no-deps` + `finalize_tool_install` forces **transformers 5.27.1** and re-asserts the D20 torch stack (overrides upstream `transformers==5.1.0`, `4.57.3`, and Stable Audio `torch==2.7.1`).
 - **Hunyuan3D 2.1 (opt-in):** legacy pins (`transformers==4.46.0`, `gradio==5.33.0`, etc.) remain at repo commit; opt-in install only with `OGS_ALLOW_HUNYUAN3D=1`.
 - **ComfyUI / SkinTokens / Hunyuan upstream `-r` trees:** many third-party pins still surface OSV hits in the scan; D20 installer pre-pins CUDA torch stacks but does not rewrite upstream requirement files.

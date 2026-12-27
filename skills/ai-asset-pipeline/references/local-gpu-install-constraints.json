@@ -1,0 +1,55 @@
+{
+  "review_date": "2026-12-27",
+  "note": "Applied after upstream -r / editable install so later steps cannot downgrade security pins. Keys are PyPI names (normalized).",
+  "global_pins": {
+    "transformers": "5.27.1",
+    "urllib3": "2.6.3",
+    "filelock": "3.20.3",
+    "gradio": "6.33.1",
+    "opencv-python-headless": "4.12.0.88",
+    "huggingface-hub": "0.36.2",
+    "python-multipart": "0.0.37"
+  },
+  "per_tool": {
+    "trellis2": {
+      "gradio": "6.33.1"
+    },
+    "comfyui": {
+      "transformers": "5.27.1"
+    },
+    "skintokens": {},
+    "kimodo": {
+      "transformers": "5.27.1"
+    },
+    "qwen3_tts": {
+      "transformers": "5.27.1"
+    },
+    "stable_audio_3": {
+      "transformers": "5.27.1",
+      "torch": "2.14.1",
+      "torchaudio": "2.14.1"
+    },
+    "hunyuan3d_21": {
+      "transformers": "5.27.1",
+      "gradio": "6.33.1",
+      "fastapi": "0.168.5",
+      "starlette": "1.11.2",
+      "uvicorn": "0.34.3",
+      "opencv-python": "4.12.0.88"
+    },
+    "ace_step": {
+      "transformers": "5.27.1",
+      "gradio": "6.33.1",
+      "python-multipart": "0.0.37"
+    }
+  },
+  "bundled_scan": {
+    "mesh2motion": {
+      "ecosystem": "npm",
+      "repo": "https://github.com/Mesh2Motion/mesh2motion-app.git",
+      "commit": "342da14956893dab0d2a4687588c2ce09f423e01",
+      "root_package": "package.json",
+      "note": "Browser rigging app (CC0 motion); not installed by local_gpu. Scan documents vite dev-server pin."
+    }
+  }
+}

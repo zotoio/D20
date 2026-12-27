@@ -25,7 +25,7 @@ python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install trellis2 s
 python3 skills/ai-asset-pipeline/scripts/setup_local_gpu.py --diagnose
 ```
 
-This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` Dao-AILab `cu12` release wheels when available, `torch==2.8.0+cu126`, `transformers==5.27.1` in the TRELLIS.2 venv (with DINOv3 `.layer` shim), and Stable Audio PCM16 export fixes.
+This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` Dao-AILab `cu12` release wheels when available (else SDPA), `torch==2.14.1+cu126`, `transformers==5.27.1` in the TRELLIS.2 venv (with DINOv3 `.layer` shim), ComfyUI on **torch 2.16.0** (zoto, OSV-clean), and Stable Audio PCM16 export fixes.
 
 ### Agent checklist (from zoto installs)
 
@@ -63,12 +63,12 @@ Set in batch manifest `studio.visible_blender: true`. Blender 5.2.x: disable spl
 | Host | ComfyUI | `42fcf290e59d` |
 | Concept / textures | Z-Image-Turbo | `26f23eda626f` |
 | Style edit | FLUX.2 klein 4B | `50fe51627778` |
-| Image→3D default | TRELLIS.2 (`torch==2.8.0+cu126`, `transformers==5.27.1`, `flash-attn==2.8.3.post2+cu12torch2.8`) | repo `75fbf0183001`, weights `af44b45f2e35` |
+| Image→3D default | TRELLIS.2 (`torch==2.14.1+cu126`, `transformers==5.27.1`, flash-attn try → SDPA) | repo `75fbf0183001`, weights `af44b45f2e35` |
 | Image→3D opt-in | Hunyuan3D 2.1 | `cb8965df64dd` |
 | Rigging | SkinTokens | `273b691d3598` |
 | Motion | Kimodo / Mesh2Motion CC0 | `e1c219c99b4b` / D20 bundled |
 | Voice | Qwen3-TTS | `022e286b98fb` |
-| SFX | Stable Audio 3 small-sfx (`torch==2.8.0+cu126`) | repo `4007b6f2987b`, weights `05ca3857881c` |
+| SFX | Stable Audio 3 small-sfx (`torch==2.14.1+cu126`, overrides upstream `2.7.1`) | repo `4007b6f2987b`, weights `05ca3857881c` |
 | Music | ACE-Step 1.5 | D20 bundled `2e59c9d0` |
 
 ## Evolution
