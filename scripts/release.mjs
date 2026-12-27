@@ -146,11 +146,10 @@ function prepareMarketplace(zotoRoot, version, dryRun) {
   const pluginDir = join(zotoRoot, "plugins/open-game-studio");
   const commit = git(["rev-parse", "HEAD"]).toLowerCase();
   writeReleasePin(zotoRoot, version, commit, dryRun);
-  const syncArgs = ["scripts/sync-upstream.mjs", "--dir", ROOT, "--ref", commit];
-  if (dryRun) {
-    syncArgs.unshift("--check");
-    console.log(`\nrelease: would run sync-upstream in ${pluginDir}`);
-  }
+  const syncArgs = dryRun
+    ? ["scripts/sync-upstream.mjs", "--check", "--dir", ROOT, "--ref", commit]
+    : ["scripts/sync-upstream.mjs", "--dir", ROOT, "--ref", commit];
+  if (dryRun) console.log(`\nrelease: sync-upstream --check in ${pluginDir}`);
   run(process.execPath, syncArgs, { cwd: pluginDir, label: "sync-upstream" });
   if (!dryRun) {
     run(process.execPath, ["scripts/apply-d20-release-pin.mjs"], { cwd: pluginDir, label: "apply-d20-release-pin" });
