@@ -9,8 +9,9 @@
  *
  * Default is --dry-run: validates, scans, and prints/plans marketplace work without
  * committing, tagging, or pushing. --apply writes version bumps, updates CHANGELOG
- * placeholders when needed, refreshes zoto-agents (when found), and creates a local
- * git tag (does not push unless --push is also set).
+ * placeholders when needed, validates/tests, commits those release edits, refreshes
+ * zoto-agents pinned to that release commit (when found), and creates a local
+ * annotated git tag at that commit (does not push unless --push is also set).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -73,6 +74,14 @@ function git(args) {
   return (r.stdout || "").trim();
 }
 
+function tagCommit(tag) {
+  const r = spawnSync("git", ["rev-parse", "-q", "--verify", `refs/tags/${tag}^{commit}`], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  return r.status === 0 ? (r.stdout || "").trim().toLowerCase() : null;
+}
+
 function resolveZotoAgents(dir) {
   const candidates = [];
   if (dir) candidates.push(resolve(dir));
@@ -84,19 +93,49 @@ function resolveZotoAgents(dir) {
   return null;
 }
 
+function hasChangelogSection(version) {
+  const path = join(ROOT, "CHANGELOG.md");
+  if (!existsSync(path)) return false;
+  const escaped = version.replaceAll(".", "\\.");
+  return new RegExp(`^## ${escaped}(?:\\s|$)`, "m").test(readFileSync(path, "utf8"));
+}
+
 function ensureChangelog(version, notes, dryRun) {
   const path = join(ROOT, "CHANGELOG.md");
   const heading = `## ${version}`;
   let text = existsSync(path) ? readFileSync(path, "utf8") : "# Changelog\n\n";
-  if (!text.includes(heading)) {
-    const entry = `${heading}\n\n${notes || "- (add release notes before tagging)\n"}\n`;
+  if (!hasChangelogSection(version)) {
+    const body = (notes || "- (add release notes before tagging)").trimEnd();
+    const entry = `${heading}\n\n${body}\n\n`;
     if (!text.startsWith("#")) text = `# Changelog\n\n${text}`;
     const first = text.indexOf("\n## ");
-    text = first === -1 ? `${text.trimEnd()}\n\n${entry}` : `${text.slice(0, first)}\n${entry}${text.slice(first + 1)}`;
-    console.log(`\nrelease: will add CHANGELOG section ${heading}`);
+    text =
+      first === -1
+        ? `${text.trimEnd()}\n\n${heading}\n\n${body}\n`
+        : `${text.slice(0, first).trimEnd()}\n\n${entry}${text.slice(first + 1)}`;
+    console.log(`\nrelease: ${dryRun ? "would add" : "adding"} CHANGELOG section ${heading}`);
     if (!dryRun) writeFileSync(path, text.endsWith("\n") ? text : `${text}\n`);
+    return "CHANGELOG.md";
   } else if (notes && !dryRun) {
     console.log("release: CHANGELOG already has section; leaving text unchanged");
+  }
+  return null;
+}
+
+function commitReleaseChanges(version, touched) {
+  if (touched.length > 0) {
+    git(["add", "--", ...touched]);
+    const diff = spawnSync("git", ["diff", "--cached", "--quiet"], { cwd: ROOT });
+    if (diff.status === 1) {
+      git(["commit", "-m", `chore(release): prepare ${version}`]);
+      console.log(`\nrelease: committed release changes (${git(["rev-parse", "--short", "HEAD"])})`);
+    } else if (diff.status !== 0) {
+      die("git diff --cached --quiet failed");
+    }
+  }
+  const remaining = git(["status", "--porcelain"]);
+  if (remaining) {
+    die(`working tree is not clean after committing release edits:\n${remaining}`);
   }
 }
 
@@ -142,9 +181,8 @@ function bumpMarketplaceVersions(zotoRoot, version, dryRun) {
   }
 }
 
-function prepareMarketplace(zotoRoot, version, dryRun) {
+function prepareMarketplace(zotoRoot, version, commit, dryRun) {
   const pluginDir = join(zotoRoot, "plugins/open-game-studio");
-  const commit = git(["rev-parse", "HEAD"]).toLowerCase();
   writeReleasePin(zotoRoot, version, commit, dryRun);
   const syncArgs = dryRun
     ? ["scripts/sync-upstream.mjs", "--check", "--dir", ROOT, "--ref", commit]
@@ -172,41 +210,79 @@ function prepareMarketplace(zotoRoot, version, dryRun) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const current = readPluginVersion(ROOT);
+  const tag = `v${args.version}`;
   if (git(["status", "--porcelain"])) {
     if (!args.dryRun) die("working tree is not clean; commit or stash before --apply");
     console.warn("release: working tree has uncommitted changes (OK for --dry-run)");
   }
 
-  console.log(`Open Game Studio release ${args.version} (${args.dryRun ? "dry-run" : "apply"})`);
-  if (current !== args.version) {
-    console.log(`release: plugin version ${current ?? "(none)"} → ${args.version}`);
-    if (!args.dryRun) bumpPluginTree(ROOT, args.version);
+  const headBefore = git(["rev-parse", "HEAD"]).toLowerCase();
+  const existingTagCommit = tagCommit(tag);
+  const needsChangelog = !hasChangelogSection(args.version);
+  if (!args.dryRun && existingTagCommit) {
+    if (existingTagCommit !== headBefore) {
+      die(
+        `tag ${tag} already exists at ${existingTagCommit.slice(0, 8)}, not HEAD (${headBefore.slice(0, 8)}); delete the tag or bump version before --apply`,
+      );
+    }
+    if (current !== args.version || needsChangelog) {
+      die(
+        `tag ${tag} already exists at ${existingTagCommit.slice(0, 8)}, but release edits are pending; delete the tag or bump version before --apply`,
+      );
+    }
   }
 
-  ensureChangelog(args.version, args.notes, args.dryRun);
+  console.log(`Open Game Studio release ${args.version} (${args.dryRun ? "dry-run" : "apply"})`);
+  const touched = [];
+  if (current !== args.version) {
+    console.log(`release: plugin version ${current ?? "(none)"} → ${args.version}`);
+  }
+  if (!args.dryRun) {
+    touched.push(...bumpPluginTree(ROOT, args.version));
+  }
+
+  const changelogTouched = ensureChangelog(args.version, args.notes, args.dryRun);
+  if (!args.dryRun && changelogTouched) touched.push(changelogTouched);
+
   run(process.execPath, ["scripts/scan-secrets.mjs"], { label: "scan-secrets" });
   run("pnpm", ["run", "validate"], { label: "validate" });
   if (!args.skipTests) run("pnpm", ["test"], { label: "test" });
 
+  if (!args.dryRun) {
+    if (touched.length > 0 && tagCommit(tag)) {
+      die(
+        `tag ${tag} already exists, but release edits (${touched.join(", ")}) require a new commit; delete the tag or bump version before --apply`,
+      );
+    }
+    commitReleaseChanges(args.version, touched);
+  } else if (current !== args.version || needsChangelog) {
+    console.log(
+      `\nrelease: dry-run — --apply will commit version/changelog edits before pinning zoto-agents and tagging ${tag}`,
+    );
+  }
+
+  const releaseCommit = git(["rev-parse", "HEAD"]).toLowerCase();
   const zotoRoot = resolveZotoAgents(args.zotoAgentsDir);
   if (zotoRoot) {
     console.log(`\nrelease: zoto-agents checkout: ${zotoRoot}`);
-    prepareMarketplace(zotoRoot, args.version, args.dryRun);
+    prepareMarketplace(zotoRoot, args.version, releaseCommit, args.dryRun);
   } else {
     console.warn("\nrelease: zoto-agents not found — marketplace prep skipped (set --zoto-agents-dir)");
   }
 
-  const tag = `v${args.version}`;
   if (args.dryRun) {
     console.log(`\nrelease: dry-run complete. To finish after merge:\n  pnpm run release -- --version ${args.version} --apply [--push]`);
     return;
   }
 
-  if (!git(["tag", "-l", tag])) {
-    git(["tag", "-a", tag, "-m", `Open Game Studio ${args.version}`]);
-    console.log(`\nrelease: created tag ${tag} (local only)`);
+  const currentTagCommit = tagCommit(tag);
+  if (!currentTagCommit) {
+    git(["tag", "-a", tag, "-m", `Open Game Studio ${args.version}`, releaseCommit]);
+    console.log(`\nrelease: created tag ${tag} at ${releaseCommit.slice(0, 8)} (local only)`);
+  } else if (currentTagCommit === releaseCommit) {
+    console.log(`\nrelease: tag ${tag} already exists at ${releaseCommit.slice(0, 8)}`);
   } else {
-    console.log(`\nrelease: tag ${tag} already exists`);
+    die(`tag ${tag} points to ${currentTagCommit.slice(0, 8)}, expected ${releaseCommit.slice(0, 8)}`);
   }
   if (args.push) {
     git(["push", "origin", "HEAD"]);

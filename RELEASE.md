@@ -31,15 +31,16 @@ pnpm run release -- --version 1.2.0 --apply --push --zoto-agents-dir ../zoto-age
 1. Bumps `plugin.json`, `package.json`, and every `skills/*/SKILL.md` `version` field
 2. Ensures `CHANGELOG.md` has a section for the release
 3. Runs `scripts/scan-secrets.mjs`, `pnpm validate`, and `pnpm test`
-4. In zoto-agents (when found):
-   - Updates `plugins/open-game-studio/d20-release-pin.json` (commit + tag for Claude/Codex)
-   - Runs `sync-upstream.mjs` from this checkout
+4. Commits the D20 version and `CHANGELOG.md` edits (when any files changed) before pinning or tagging so `HEAD` matches the validated release tree
+5. In zoto-agents (when found):
+   - Updates `plugins/open-game-studio/d20-release-pin.json` (release commit + tag for Claude/Codex)
+   - Runs `sync-upstream.mjs` from this checkout at that release commit
    - Regenerates `site/open-game-studio/` docs from D20 README (no duplicated manual edits)
    - Adds any missing `/z-<skill>` wrappers
    - Bumps marketplace plugin manifests to the new version
    - Runs `node scripts/validate-template.mjs` and `pnpm -C plugins/open-game-studio test`
 
-5. Creates an **annotated local tag** `v<version>` (does not push unless `--push`)
+6. Creates an **annotated local tag** `v<version>` at the committed release `HEAD` (does not push unless `--push`)
 
 ## Marketplace layout
 
@@ -54,8 +55,7 @@ Document edits belong in **this repo** (`README.md`, `AGENTS.md`, skills). The z
 ## Typical flow for a new version
 
 1. Merge the D20 and zoto-agents release PRs to each repo’s `main`
-2. On D20 `main`: `pnpm run release -- --version X.Y.Z --apply --zoto-agents-dir ../zoto-agents`
-3. Commit and push the zoto-agents changes from that run (version bump, sync, site, pin)
-4. Commit any remaining D20 version/changelog changes if not already on `main`
-5. `pnpm run release -- --version X.Y.Z --apply --push` to push the tag and trigger GitHub release notes
-6. Create the GitHub Release for `vX.Y.Z` in the GitHub UI if you want release notes attachments beyond the tag
+2. On D20 `main`: `pnpm run release -- --version X.Y.Z --apply --zoto-agents-dir ../zoto-agents` (bumps/validates, commits any D20 version/changelog edits, pins zoto-agents to that release commit, and creates the local `vX.Y.Z` tag)
+3. Review the local D20 release commit/tag and commit + push the zoto-agents changes from that run (version bump, sync, site, pin)
+4. `pnpm run release -- --version X.Y.Z --apply --push` to push the D20 release commit and `vX.Y.Z` tag
+5. Create the GitHub Release for `vX.Y.Z` in the GitHub UI if you want release notes attachments beyond the tag

@@ -26,33 +26,52 @@ export function readPluginVersion(root) {
 
 export function bumpPluginTree(root, version) {
   assertSemver(version);
+  const touched = [];
   const pluginPath = join(root, "plugin.json");
   const pkgPath = join(root, "package.json");
   if (existsSync(pluginPath)) {
     const plugin = readJson(pluginPath);
-    plugin.version = version;
-    writeJson(pluginPath, plugin);
+    if (plugin.version !== version) {
+      plugin.version = version;
+      writeJson(pluginPath, plugin);
+      touched.push("plugin.json");
+    }
   }
   if (existsSync(pkgPath)) {
     const pkg = readJson(pkgPath);
-    pkg.version = version;
-    if (typeof pkg.description === "string") {
-      pkg.description = pkg.description.replace(/\(v\d+\.\d+\.\d+\)/, `(v${version})`);
+    let changed = false;
+    if (pkg.version !== version) {
+      pkg.version = version;
+      changed = true;
     }
-    writeJson(pkgPath, pkg);
+    if (typeof pkg.description === "string") {
+      const nextDesc = pkg.description.replace(/\(v\d+\.\d+\.\d+\)/, `(v${version})`);
+      if (nextDesc !== pkg.description) {
+        pkg.description = nextDesc;
+        changed = true;
+      }
+    }
+    if (changed) {
+      writeJson(pkgPath, pkg);
+      touched.push("package.json");
+    }
   }
   const skillsDir = join(root, "skills");
-  if (!existsSync(skillsDir)) return;
+  if (!existsSync(skillsDir)) return touched;
   for (const name of readdirSync(skillsDir)) {
     const skillFile = join(skillsDir, name, "SKILL.md");
     if (!existsSync(skillFile)) continue;
-    let text = readFileSync(skillFile, "utf8");
+    const text = readFileSync(skillFile, "utf8");
     if (!text.startsWith("---\n")) continue;
     const end = text.indexOf("\n---\n", 4);
     if (end === -1) continue;
     const fm = text.slice(4, end);
     const body = text.slice(end);
     const updated = fm.replace(/^(\s*version:\s*)"[^"]*"/m, `$1"${version}"`);
-    if (updated !== fm) writeFileSync(skillFile, `---\n${updated}${body}`);
+    if (updated !== fm) {
+      writeFileSync(skillFile, `---\n${updated}${body}`);
+      touched.push(join("skills", name, "SKILL.md"));
+    }
   }
+  return touched;
 }
