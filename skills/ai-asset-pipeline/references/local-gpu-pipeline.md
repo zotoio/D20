@@ -95,6 +95,11 @@ Set in batch manifest `studio.visible_blender: true`. **Blender 5.2.1 LTS** (and
 | Voice | Qwen3-TTS | `022e286b98fb` |
 | SFX | Stable Audio 3 small-sfx (`torch==2.7.1+cu126`, matches upstream) | repo `4007b6f2987b`, weights `05ca3857881c` |
 | Music | ACE-Step 1.5 | D20 bundled `2e59c9d0` |
+| LoRA training (opt-in) | `ostris/ai-toolkit` (MIT) / `kohya-ss/sd-scripts` (Apache-2.0, v0.13.1) | `0ac1c820c2c5` / `88ff6b5391e8` |
+
+## ComfyUI LoRAs (`.safetensors` only)
+
+Place verified `.safetensors` LoRAs under `<install_root>/src/comfyui/models/loras/` (`setup_local_gpu.py --diagnose` flags any legacy `.ckpt`/`.pt`/`.bin` pickle files). Use `scripts/lora_workflow.py` and see `references/lora-pipeline.md` for single/stacked `LoraLoader` / `LoraLoaderModelOnly` templates (`flux_lora_concept.api.json`, `sdxl_lora_concept.api.json`, `turntable_lora_sheet.api.json`), curated presets (`references/lora-presets.json`), provenance requirements, and bespoke 10–20 frame art-bible training.
 
 ## Evolution
 

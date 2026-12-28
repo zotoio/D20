@@ -136,7 +136,7 @@ For larger jobs, `references/studio-roles.md` says who owns what when work is sp
   It inspects `process.env` only and prints `KEY=SET` or `KEY=MISSING`.
 - **Confirm before spending:** Always state an estimated cost and get explicit user approval before the first paid image/3D/audio API call.
 - **Confirm before publishing:** Never run live `butler push`, store uploads, or public releases without a passing dry-run/preview and explicit user approval.
-- **Confirm before a model licence:** Model weights can have different terms from their code. Show the user the terms before downloading.
+- **Confirm before a model licence:** Model weights (and LoRAs — strictly `.safetensors` only, with pinned repo/commit SHA, base model version, and license recorded in manifests/reports) can have different terms from their code. Show the user the terms before downloading.
 - **Keep local servers on loopback:** Bind Vite (`127.0.0.1`), ACE-Step (`127.0.0.1:8001`), Kimodo (`SERVER_NAME=127.0.0.1`), Unity MCP (`127.0.0.1:8080` or `stdio`), Unreal EngineWire (`127.0.0.1:3000`, remote tunnel off), and local Gradio model UIs to localhost.
 - **Ask before connecting to editor MCPs or running outside code:** Blender MCP, Unity MCP, Unreal EngineWire MCP, and Genex Desktop native plugins execute code inside live user tools — always save work and get explicit approval first.
 - **Package manager:** Use `pnpm` for JavaScript dependencies and install current patched stable versions (`vite >= 8.3.7`, `@capacitor/android|ios >= 8.5.1` or `9.x`, Tauri `>= 2.11.1`).
