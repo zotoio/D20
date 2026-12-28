@@ -19,6 +19,6 @@ metadata:
 | `standard` | polished demos | 60k + LODs | capped via LOD2 |
 | `uhd_production` | showcase / AAA target | up to ~180k LOD0 | ship LOD1/2 in browser builds |
 
-Read `references/mcp-local-setup.md` (in `ai-asset-pipeline`) for stdio MCP wiring. Read `references/uhd-aaa-compose.json` for skill order. External skills must pass `d20_external_skill_check` before use.
+Read `references/mcp-local-setup.md` (in `ai-asset-pipeline`) for stdio MCP wiring. Read `references/uhd-aaa-compose.json` for skill order. For consistent art-direction LoRAs, stacked style + turntable workflows before `TRELLIS.2`, and `.safetensors`-only provenance rules in `production-handoff.json` (`art_direction.lora_preset`, `art_direction.loras`), read `skills/ai-asset-pipeline/references/lora-pipeline.md`. External skills must pass `d20_external_skill_check` before use.
 
 **Decision routing:** for reproducible skill selection, stage gates, and design-space steering (1024-node gameplay×aesthetics×features graph), load `skills/skill-chain-orchestrator/SKILL.md`. Jev makes bulk decisions (including Box + images); LLMs only generate Jev feed; Opus/Astra-class models stay on qualitative human-interaction review.
