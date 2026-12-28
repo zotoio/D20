@@ -75,6 +75,20 @@ The full catalog, with licences for code and model weights, hardware needs and s
 
 ---
 
+## One-Command D20 Workflows & Jev Visual-QA Gate
+
+D20 packages three composable local-GPU / WebGL workflows as one-command CLIs (exposed via `package.json` `bin` & `pnpm run d20:*`) and matching stdio MCP tools in `skills/ai-asset-pipeline/mcp/d20_mcp_server.py`:
+
+| Workflow | CLI (`bin` / script) | MCP Tool | What It Does |
+| --- | --- | --- | --- |
+| **Hero Asset Build** | `d20-hero-asset` (`skills/ai-asset-pipeline/scripts/hero_asset_build.py`) | `d20_hero_asset_build` | ComfyUI (+ optional `.safetensors` LoRA) → TRELLIS.2 → Blender 5.2.1 visible postprocess (`<25k`-tri GLB, no-splash, no-Cycles-enum, Wayland quit SIGSEGV salvage) → turntable contact sheet → optional Jev visual-QA |
+| **60 fps WebGL Capture** | `d20-capture-webgl` (`skills/package-and-ship/scripts/capture_webgl_60fps.mjs`) | `d20_capture_webgl` | Loopback Playwright real-GPU (`--enable-gpu`) fixed-step frame capture → `ffmpeg` 1080p60 MP4 (optional `--nvenc`, `--tilt-shift`, `--subtitles`, `--audio --loudnorm`) → 4 keyframes (`hero_closeup`, `wide_shot`, `action_frame`, `hud_frame`) + `poster.png` → optional Jev visual-QA |
+| **Jev Visual-QA Gate** | `d20-visual-qa` (`skills/ai-asset-pipeline/scripts/visual_qa_jev.py`) | `d20_visual_qa` | Cheap deterministic TypeSafe Jev vision gate (`--mode asset` & `--mode gameplay`, `JEV_API_KEY` env-only, `--dry-run` / `--mock` CI-safe) returning structured `pass`, `score`, `findings`, and `fix_instructions` |
+
+See [`skills/ai-asset-pipeline/references/visual-qa-and-workflows.md`](./skills/ai-asset-pipeline/references/visual-qa-and-workflows.md) for full CLI flags, JSON schema, and rubric details.
+
+---
+
 ## Repository memories (CRUX Compress)
 
 Cross-session notes for this plugin repo (inception handoff, dependency security, GPU stack status) live in [`memories/`](./memories/) with index [`.crux/memory-index.yml`](./.crux/memory-index.yml). **CRUX Compress v2.11.8** scaffolding is project-local; install the [CRUX Compress plugin](https://github.com/zotoio/zoto-agents) (zoto-agents) in your agent client for `/crux-recall` and `/crux-remember`. See [`memories/README.md`](./memories/README.md) and `AGENTS.md`.

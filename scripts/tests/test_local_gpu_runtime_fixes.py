@@ -174,6 +174,7 @@ class BlenderStudioTests(unittest.TestCase):
         for rel in (
             "local_gpu/blender_scripts/postprocess_glb.py",
             "local_gpu/blender_scripts/retarget_bvh_to_glb.py",
+            "local_gpu/blender_scripts/render_turntable.py",
         ):
             text = (SKILL / rel).read_text(encoding="utf-8")
             self.assertNotIn("refresh_devices", text, msg=rel)
