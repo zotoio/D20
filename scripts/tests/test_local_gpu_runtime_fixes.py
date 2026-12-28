@@ -133,6 +133,8 @@ class BlenderStudioTests(unittest.TestCase):
             self.assertFalse((scripts / "scripts" / "startup").exists())
             text = expected.read_text(encoding="utf-8")
             self.assertIn("show_splash = False", text)
+            self.assertIn("def register():", text)
+            self.assertIn("def unregister():", text)
             self.assertIn("_ogs_disable_splash()", text)
             self.assertNotIn("refresh_devices", text)
             self.assertNotIn("compute_device_type", text)
@@ -144,6 +146,21 @@ class BlenderStudioTests(unittest.TestCase):
         splash_pos = text.index("_ogs_disable_splash()", reset_pos)
         self.assertGreater(splash_pos, reset_pos)
         self.assertIn("show_splash = False", text)
+
+    def test_postprocess_uses_temp_override_for_export_ops(self) -> None:
+        """Visible Blender 5.2.1: glTF export needs active_object after factory reset."""
+        text = (SKILL / "local_gpu/blender_scripts/postprocess_glb.py").read_text(encoding="utf-8")
+        self.assertIn("temp_override", text)
+        self.assertIn("active_object", text)
+        self.assertIn("_ops_override", text)
+        self.assertIn("export_scene.gltf", text)
+        export_pos = text.index("export_scene.gltf")
+        # export must sit inside an override (helper used immediately above).
+        self.assertLess(text.rindex("_ops_override", 0, export_pos), export_pos)
+        self.assertIn("quit_blender", text)
+        self.assertIn("sys.exit(1)", text)
+        self.assertNotIn("refresh_devices", text)
+        self.assertNotIn("compute_device_type", text)
 
     def test_mesh_blender_scripts_skip_cycles_device_enumeration(self) -> None:
         """Mesh I/O must not call refresh_devices — segfaults via Level Zero on zoto."""
@@ -173,12 +190,25 @@ class BlenderStudioTests(unittest.TestCase):
         vis = blender_argv("blender", headless=False, script=script, script_args=["a"])
         self.assertNotIn("--factory-startup", vis)
         self.assertNotIn("-b", vis)
+        self.assertIn("--python-exit-code", vis)
+        self.assertEqual(vis[vis.index("--python-exit-code") + 1], "1")
 
     def test_headless_mode_uses_factory_startup(self) -> None:
         script = Path("/tmp/post.py")
         head = blender_argv("blender", headless=True, script=script, script_args=["a"])
         self.assertIn("-b", head)
         self.assertIn("--factory-startup", head)
+        self.assertIn("--python-exit-code", head)
+        self.assertEqual(head[head.index("--python-exit-code") + 1], "1")
+
+    def test_docs_note_visible_active_object_and_wayland_quit(self) -> None:
+        pipeline = (SKILL / "references/local-gpu-pipeline.md").read_text(encoding="utf-8")
+        providers = (SKILL / "references/providers-and-blender.md").read_text(encoding="utf-8")
+        for text in (pipeline, providers):
+            self.assertIn("5.2.1", text)
+            self.assertIn("active_object", text)
+            self.assertIn("wl_egl_window_destroy", text)
+            self.assertIn("temp_override", text)
 
     def test_spawn_blender_visible_schedules_refocus_when_wmctrl_present(self) -> None:
         from local_gpu import studio
