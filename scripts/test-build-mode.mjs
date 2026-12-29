@@ -209,3 +209,86 @@ test("CLI supports --json classification, --table, and --switch persistence", ()
   const bad = runCli("--unknown-flag");
   assert.equal(bad.status, 2);
 });
+
+test("regression: open-world multiplayer shooter campaign scores Full Studio across all missed dimensions", () => {
+  const result = classifyBuildMode({
+    text: "open world multiplayer shooter campaign with vehicles, 20 NPC characters, voice, crafting, mobile and desktop",
+  });
+  assert.equal(result.build_mode, "full-studio");
+  assert.equal(result.breakdown.scope, 3);
+  assert.equal(result.breakdown.mechanics, 3);
+  assert.equal(result.breakdown.assets, 3);
+  assert.equal(result.breakdown.audio, 2);
+  assert.equal(result.breakdown.multiplayer, 3);
+  assert.ok(result.breakdown.campaign >= 1, `expected campaign >= 1, got ${result.breakdown.campaign}`);
+  assert.equal(result.breakdown.platforms, 2);
+  assert.equal(result.confidence, "high");
+  assert.equal(result.needsModeConfirmation, false);
+});
+
+test("regression: 3D single player cozy farming game with 4 mechanics and custom cow models scores low Staged", () => {
+  const result = classifyBuildMode({
+    text: "3D single player cozy farming game with 4 mechanics, custom cow models, adaptive music",
+  });
+  assert.equal(result.build_mode, "staged");
+  assert.equal(result.breakdown.mechanics, 1);
+  assert.equal(result.breakdown.assets, 3);
+  assert.equal(result.breakdown.audio, 1);
+  assert.ok(result.total >= 5 && result.total <= 7, `expected low Staged (5..7), got ${result.total}`);
+});
+
+test("regression: 2D roguelike deckbuilder with 6 card mechanics and procedural levels scores Staged", () => {
+  const result = classifyBuildMode({
+    text: "2D roguelike deckbuilder with 6 card mechanics and procedural levels",
+  });
+  assert.equal(result.build_mode, "staged");
+  assert.equal(result.breakdown.mechanics, 2);
+  assert.equal(result.breakdown.scope, 1);
+  assert.ok(result.breakdown.campaign >= 1, `expected campaign >= 1, got ${result.breakdown.campaign}`);
+});
+
+test("explicit dimension flags override extracted text signals (including overriding down to 0)", () => {
+  const result = classifyBuildMode({
+    text: "open world multiplayer shooter campaign with vehicles, 20 NPC characters, voice, crafting, mobile and desktop",
+    scope: 0,
+    mechanics: 0,
+    assets: 0,
+    audio: 0,
+    multiplayer: 0,
+    campaign: 0,
+    platforms: 0,
+  });
+  assert.equal(result.total, 0);
+  assert.equal(result.build_mode, "fast-track");
+  assert.equal(result.confidence, "high");
+  assert.equal(result.needsModeConfirmation, false);
+});
+
+test("browser-only responsive mobile web copy does not inflate platforms to multi-platform", () => {
+  const result = classifyBuildMode({
+    text: "tiny single-screen one-verb arcade loop, browser only (desktop + responsive mobile web), simple 2D shapes",
+  });
+  assert.equal(result.breakdown.platforms, 0);
+  assert.equal(result.build_mode, "fast-track");
+});
+
+test("low-confidence text flags needsModeConfirmation and shows multiple-choice question in mode note", () => {
+  const result = classifyBuildMode({ text: "maybe a fun game" });
+  assert.equal(result.build_mode, "fast-track");
+  assert.equal(result.confidence, "low");
+  assert.equal(result.needsModeConfirmation, true);
+  assert.match(result.mode_reason, /low confidence/i);
+
+  const note = formatModeNote(result);
+  assert.match(note, /Low confidence:/);
+  assert.match(note, /1\. Fast Track \(Recommended\)/);
+  assert.match(note, /2\. Staged/);
+  assert.match(note, /3\. Full Studio/);
+  assert.match(note, /4\. Other \(free text\)/);
+
+  // Explicit CLI test for low confidence output
+  const cliRes = runCli("--text", "maybe a fun game");
+  assert.equal(cliRes.status, 0, cliRes.stderr);
+  assert.match(cliRes.stdout, /Low confidence:/);
+  assert.match(cliRes.stdout, /Other \(free text\)/);
+});

@@ -193,6 +193,15 @@ function clampScore(dim, value) {
   return Math.max(0, Math.min(max, Math.round(n)));
 }
 
+function extractMaxCount(text, regex) {
+  let max = 0;
+  for (const match of text.matchAll(regex)) {
+    const n = Number(match[1]);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max;
+}
+
 /**
  * Extract heuristic dimension scores from a plain-text game pitch or brief.
  * Uses only neutral structural/scope signals — never assumes a canned concept.
@@ -210,71 +219,137 @@ export function extractSignalsFromText(text = "") {
   };
   const reasons = [];
 
+  // Explicit numeric signals (allow up to 2 modifier words, e.g. "6 card mechanics", "20 NPC characters")
+  const mechanicCount = extractMaxCount(
+    t,
+    /\b(\d+)\s+(?:[a-z0-9-]+\s+){0,2}(?:mechanics?|verbs?|systems?)\b/g,
+  );
+  const entityCount = extractMaxCount(
+    t,
+    /\b(\d+)\s+(?:[a-z0-9-]+\s+){0,2}(?:npcs?|characters?|models?|vehicles?|enemies|bosses|creatures?|units?)\b/g,
+  );
+  const charCount = extractMaxCount(
+    t,
+    /\b(\d+)\s+(?:[a-z0-9-]+\s+){0,2}(?:npcs?|characters?|models?)\b/g,
+  );
+  const stageCount = extractMaxCount(
+    t,
+    /\b(\d+)\s+(?:[a-z0-9-]+\s+){0,2}(?:levels?|chapters?|stages?|acts?|biomes?|zones?|regions?|worlds?)\b/g,
+  );
+
   // Scope
-  if (/\b(monorepo|open[- ]world|expansive|massive|mmorpg|multiple games|packages\/)\b/.test(t)) {
+  if (/\b(monorepo|open[- ]world|sandbox|expansive|massive|mmorpg|multiple games|packages\/)\b/.test(t) || stageCount >= 10) {
     scores.scope = 3;
-    reasons.push("expansive/monorepo scope");
-  } else if (/\b(multi[- ]?biome|multiple (?:zones|biomes|regions|worlds)|hub world|rich progression)\b/.test(t)) {
+    reasons.push(stageCount >= 10 ? `${stageCount} levels/zones scope` : "open-world/sandbox/expansive scope");
+  } else if (/\b(multi[- ]?biome|multiple (?:zones|biomes|regions|worlds)|hub world|rich progression)\b/.test(t) || stageCount >= 4) {
     scores.scope = 2;
-    reasons.push("multi-biome scope");
-  } else if (/\b(multi[- ]?level|several levels|few levels|single[- ]player 3d|compact arena|medium|standard)\b/.test(t)) {
+    reasons.push(stageCount >= 4 ? `${stageCount} biomes/chapters scope` : "multi-biome scope");
+  } else if (/\b(multi[- ]?level|several levels|few levels|procedural levels?|single[- ]player 3d|compact arena|medium|standard)\b/.test(t) || stageCount >= 2) {
     scores.scope = 1;
-    reasons.push("focused multi-level scope");
+    reasons.push(/\bprocedural levels?\b/.test(t) ? "procedural levels scope" : "focused multi-level scope");
   } else if (/\b(single[- ]screen|one[- ]screen|tiny|arcade|jam|weekend|spike|micro)\b/.test(t)) {
     scores.scope = 0;
     reasons.push("compact single-loop scope");
   }
 
-  // Mechanics & novelty
-  const explicitCount = t.match(/\b(\d+)\s*(?:mechanics|verbs|systems)\b/);
-  if (explicitCount) {
-    const count = Number(explicitCount[1]);
-    if (count >= 8) {
-      scores.mechanics = 3;
-      reasons.push(`${count} mechanics/systems`);
-    } else if (count >= 5) {
-      scores.mechanics = 2;
-      reasons.push(`${count} mechanics/systems`);
-    } else if (count >= 2) {
-      scores.mechanics = 1;
-      reasons.push(`${count} mechanics/systems`);
-    } else {
-      scores.mechanics = 0;
-      reasons.push("single core mechanic");
-    }
-  } else if (/\b(many systems|deep simulation|interconnected systems|hostile homage|economy\s+and\s+crafting|tech tree|ai squad|navmesh)\b/.test(t)) {
-    scores.mechanics = 3;
-    reasons.push("many interconnected systems");
-  } else if (/\b(complete break|crafting|inventory|dialogue|branching|physics|destruction|stealth|upgrade tree)\b/.test(t)) {
-    scores.mechanics = 2;
-    reasons.push("multiple interacting systems");
-  } else if (/\b(few mechanics|couple of mechanics|2[-–]4 mechanics|novel variant|unlocks?|environment (?:mg|manag)|weapons?|guns?|tools?)\b/.test(t)) {
-    scores.mechanics = 1;
-    reasons.push("a few mechanics");
-  } else if (/\b(one[- ]verb|single[- ]verb|1[- ]verb|simple arcade)\b/.test(t)) {
-    scores.mechanics = 0;
+  // Mechanics & novelty — combine explicit count, qualitative cues, and distinct system families
+  let mechCountScore = 0;
+  if (mechanicCount >= 8) {
+    mechCountScore = 3;
+    reasons.push(`${mechanicCount} mechanics/systems`);
+  } else if (mechanicCount >= 5) {
+    mechCountScore = 2;
+    reasons.push(`${mechanicCount} mechanics/systems`);
+  } else if (mechanicCount >= 2) {
+    mechCountScore = 1;
+    reasons.push(`${mechanicCount} mechanics/systems`);
+  } else if (mechanicCount === 1 || /\b(one[- ]verb|single[- ]verb|1[- ]verb|simple arcade)\b/.test(t)) {
+    mechCountScore = 0;
     reasons.push("one-verb loop");
   }
 
-  // Assets (2D/3D, characters, custom models)
-  if (/\b(custom (?:rigged )?characters?|rigged characters?|trellis\.?2?|lora|hy-?motion|kimodo|unirig|uhd|aaa|hero (?:pbr|models?|assets?)|sculpted hands|bespoke animation)\b/.test(t)) {
-    scores.assets = 3;
-    reasons.push("custom characters/hero 3D assets");
-  } else if (/\b(3d|three\.?js|viewmodel|first[- ]person|pbr|shader|ez-?tree|water|terrain|mesh2motion|vrm)\b/.test(t)) {
-    scores.assets = 2;
-    reasons.push("3D assets/world");
-  } else if (/\b(custom (?:2d )?sprites?|pixelorama|tiled|tilemap|spritesheet|rigby2d|hand[- ]drawn)\b/.test(t)) {
-    scores.assets = 1;
-    reasons.push("custom 2D art");
+  let mechCueScore = 0;
+  if (/\b(many systems|deep simulation|interconnected systems|hostile homage|tech tree|ai squad|navmesh)\b/.test(t)) {
+    mechCueScore = 3;
+  } else if (/\b(complete break|crafting|inventory|dialogue|branching|physics|destruction|stealth|upgrade tree|deckbuilder|roguelike|roguelite)\b/.test(t)) {
+    mechCueScore = 2;
+  } else if (/\b(few mechanics|couple of mechanics|2[-–]4 mechanics|novel variant|unlocks?|environment (?:mg|manag)|weapons?|guns?|tools?|shooter|vehicles?)\b/.test(t)) {
+    mechCueScore = 1;
   }
 
-  // Audio
-  if (/\b(voice acting|lip[- ]?sync|kokoro|4[- ]pillar|ace[- ]step|narration|full soundtrack|orchestral)\b/.test(t)) {
+  const systemFamilies = [
+    ["combat/shooter", /\b(shooter|shooting|combat|guns?|weapons?|fps|tps)\b/],
+    ["vehicles", /\b(vehicles?|driving|racing|flying|pilot(?:ing)?|mounted)\b/],
+    ["crafting/building/farming", /\b(crafting|base[- ]?build|building|farming|planting|harvest)\b/],
+    ["inventory/economy", /\b(inventory|economy|trading|shop|loot)\b/],
+    ["dialogue/npcs", /\b(dialogue|branching|quests?|npcs?)\b/],
+    ["stealth/ai", /\b(stealth|ai squad|navmesh|patrol)\b/],
+    ["deck/cards", /\b(deckbuilder|deck[- ]?build|cards?)\b/],
+    ["procedural", /\b(procedural)\b/],
+    ["open-world/sandbox", /\b(open[- ]world|sandbox)\b/],
+    ["physics/destruction", /\b(physics|destruction|ragdoll)\b/],
+    ["progression", /\b(upgrade tree|skill tree|tech tree|meta[- ]?progression|roguelike|roguelite)\b/],
+  ].filter(([, re]) => re.test(t)).map(([name]) => name);
+
+  let mechFamilyScore = 0;
+  if (systemFamilies.length >= 4) mechFamilyScore = 3;
+  else if (systemFamilies.length >= 2) mechFamilyScore = 2;
+  else if (systemFamilies.length >= 1) mechFamilyScore = 1;
+
+  scores.mechanics = Math.max(mechCountScore, mechCueScore, mechFamilyScore);
+  if (systemFamilies.length >= 2) {
+    reasons.push(`systems: ${systemFamilies.join(", ")}`);
+  } else if (scores.mechanics >= 1 && mechanicCount === 0) {
+    reasons.push(systemFamilies.length === 1 ? `system: ${systemFamilies[0]}` : "a few mechanics");
+  }
+
+  // Assets (2D/3D, characters, vehicles, custom models)
+  const hasCustomModels = /\bcustom\s+(?:[a-z0-9-]+\s+){0,2}(?:models?|characters?|rigs?|animations?|meshes?|creatures?|vehicles?|assets?)\b/.test(t);
+  const hasVehicles = /\bvehicles?\b/.test(t);
+  const hasCharacters = /\b(npcs?|characters?)\b/.test(t);
+  const isSimpleShapes = /\b(simple\s+2d\s+shapes?|primitives?|procedural\s+primitives?|minimal\s+kit|flat\s+boxes|grey\s?box)\b/.test(t);
+
+  if (
+    hasCustomModels
+    || charCount >= 5
+    || entityCount >= 10
+    || (hasVehicles && hasCharacters)
+    || /\b(rigged characters?|trellis\.?2?|lora|hy-?motion|kimodo|unirig|uhd|aaa|hero (?:pbr|models?|assets?)|sculpted hands|bespoke animation)\b/.test(t)
+  ) {
+    scores.assets = 3;
+    const parts = [];
+    if (hasCustomModels) parts.push("custom models/characters");
+    if (entityCount >= 5) parts.push(`${entityCount}+ characters/vehicles/models`);
+    else if (hasVehicles && hasCharacters) parts.push("vehicles + characters");
+    reasons.push(parts.length > 0 ? parts.join(", ") : "custom characters/hero 3D assets");
+  } else if (
+    hasVehicles
+    || hasCharacters
+    || /\b(3d|three\.?js|viewmodel|first[- ]person|pbr|shader|ez-?tree|water|terrain|mesh2motion|vrm)\b/.test(t)
+  ) {
+    scores.assets = 2;
+    reasons.push("3D/vehicle/character assets");
+  } else if (
+    !isSimpleShapes
+    && /\b(custom (?:2d )?sprites?|sprites?|pixelorama|tiled|tilemap|spritesheet|rigby2d|hand[- ]drawn|deckbuilder|cards?)\b/.test(t)
+  ) {
+    scores.assets = 1;
+    reasons.push("custom 2D art/UI");
+  } else if (isSimpleShapes) {
+    scores.assets = 0;
+    reasons.push("simple 2D/minimal shapes");
+  }
+
+  // Audio (voice / TTS / dialogue audio / adaptive score)
+  if (/\b(voice|voices|voiced|tts|text[- ]to[- ]speech|narration|narrated|dialogue\s+(?:audio|lines?)|lip[- ]?sync|kokoro|4[- ]pillar|ace[- ]step|orchestral|full\s+(?:soundtrack|score))\b/.test(t)) {
     scores.audio = 2;
-    reasons.push("full 4-pillar/voice audio");
-  } else if (/\b(adaptive (?:soundtrack|music)|musicseed|dynamic audio|tone\.?js|stems|actionphraselooper)\b/.test(t)) {
+    reasons.push("voice/TTS/full 4-pillar audio");
+  } else if (/\b(adaptive\s+(?:soundtrack|music|score|audio)|musicseed|dynamic\s+(?:audio|music|score)|tone\.?js|stems|actionphraselooper|soundtrack|original\s+score)\b/.test(t)) {
     scores.audio = 1;
-    reasons.push("adaptive soundtrack");
+    reasons.push("adaptive soundtrack/score");
+  } else if (/\b(jsfxr|minimal\s+(?:audio|sfx|synth)|chiptune|beeps?)\b/.test(t)) {
+    scores.audio = 0;
+    reasons.push("minimal synth/jsfxr audio");
   }
 
   // Multiplayer
@@ -289,22 +364,42 @@ export function extractSignalsFromText(text = "") {
     reasons.push("local multiplayer");
   }
 
-  // Campaign length
-  if (/\b(large campaign|long campaign|full campaign|multi[- ]?chapter|story campaign|meta[- ]progression|save system|quests?|hours? long)\b/.test(t)) {
+  // Campaign length (campaign/story/levels/chapters/stages)
+  const hasCampaignWord = /\b(campaign|story)\b/.test(t);
+  const hasLongCampaign = /\b((?:large|long|full|multi[- ]?chapter|story|open[- ]world)\s+campaign|multi[- ]?chapter|meta[- ]progression|save system|quests?|hours? long)\b/.test(t)
+    || (hasCampaignWord && /\b(open[- ]world|sandbox|multiplayer|chapters?)\b/.test(t))
+    || stageCount >= 8;
+  if (hasLongCampaign) {
     scores.campaign = 2;
-    reasons.push("long campaign");
-  } else if (/\b(short campaign|campaign|stages?|acts?|progression|boss)\b/.test(t)) {
+    reasons.push("full/multi-chapter campaign");
+  } else if (hasCampaignWord || /\b(levels?|chapters?|stages?|acts?|progression|boss(?:es)?)\b/.test(t) || stageCount >= 2) {
     scores.campaign = 1;
-    reasons.push("multi-stage campaign");
+    reasons.push("multi-level/stage campaign");
   }
 
-  // Platforms
-  if (/\b(multi[- ]?platform|cross[- ]?platform|steam|console|godot|bevy|unity|unreal|native)\b/.test(t)) {
+  // Platform targets — strip responsive browser qualifiers so "browser only (desktop + mobile web)" stays 0
+  const platText = t
+    .replace(/\b(?:desktop|mobile)\s+(?:and|&|\+)\s+(?:responsive\s+)?mobile\s+web\b/g, "browser web")
+    .replace(/\b(?:desktop|mobile)\s+web\b/g, "browser web")
+    .replace(/\bresponsive\s+mobile\b/g, "browser web");
+
+  const platformGroups = [
+    ["desktop", /\b(desktop|pc|windows|macos|mac|linux|steam|electron|tauri)\b/],
+    ["mobile", /\b(mobile|ios|android|phone|tablet|capacitor)\b/],
+    ["console", /\b(console|switch|xbox|playstation|ps5)\b/],
+    ["vr", /\b(vr|xr|quest|visionos)\b/],
+    ["native", /\b(godot|bevy|unity|unreal|native)\b/],
+  ].filter(([, re]) => re.test(platText)).map(([name]) => name);
+
+  if (/\b(multi[- ]?platform|cross[- ]?platform)\b/.test(t) || platformGroups.length >= 2) {
     scores.platforms = 2;
-    reasons.push("multi-platform/native targets");
-  } else if (/\b(tauri|capacitor|ios|android|desktop app|mobile app|itch\.?io package|electron|packaged)\b/.test(t)) {
+    reasons.push(platformGroups.length >= 2 ? `multi-platform (${platformGroups.join(" + ")})` : "multi-platform targets");
+  } else if (platformGroups.length === 1) {
     scores.platforms = 1;
-    reasons.push("packaged desktop/mobile target");
+    reasons.push(`packaged platform (${platformGroups[0]})`);
+  } else if (/\b(browser|web)\b/.test(t)) {
+    scores.platforms = 0;
+    reasons.push("browser-only target");
   }
 
   return { scores, detectedReasons: reasons };
@@ -323,15 +418,31 @@ export function classifyBuildMode(input = {}) {
   const explicit = typeof input === "string" ? {} : input;
   const breakdown = {};
   let total = 0;
+  let explicitCount = 0;
 
   for (const dim of SCORING_TABLE) {
-    const raw = Object.prototype.hasOwnProperty.call(explicit, dim.id) && explicit[dim.id] !== undefined
-      ? explicit[dim.id]
-      : fromText.scores[dim.id];
+    const hasExplicit = Object.prototype.hasOwnProperty.call(explicit, dim.id) && explicit[dim.id] !== undefined;
+    if (hasExplicit) explicitCount += 1;
+    const raw = hasExplicit ? explicit[dim.id] : fromText.scores[dim.id];
     const value = clampScore(dim.id, raw);
     breakdown[dim.id] = value;
     total += value;
   }
+
+  const textSignalCount = fromText.detectedReasons.length;
+  let confidence = "high";
+  if (explicitCount >= 4) {
+    confidence = "high";
+  } else if (explicitCount >= 2) {
+    confidence = "medium";
+  } else if (explicitCount === 1) {
+    confidence = textSignalCount >= 3 ? "high" : "medium";
+  } else if (textSignalCount <= 1) {
+    confidence = "low";
+  } else if (textSignalCount === 2) {
+    confidence = "medium";
+  }
+  const needsModeConfirmation = confidence === "low";
 
   let build_mode;
   if (total <= THRESHOLDS.fastTrackMax) {
@@ -350,7 +461,10 @@ export function classifyBuildMode(input = {}) {
 
   const meta = MODE_METADATA[build_mode];
   const driverText = drivers.length > 0 ? drivers.join(", ") : "minimal single-loop scope";
-  const mode_reason = `Complexity score ${total}/${THRESHOLDS.maxTotal} (${meta.scoreRange} → ${meta.label}; top drivers: ${driverText}).`;
+  const confidenceSuffix = needsModeConfirmation
+    ? " — low confidence (few signals detected); ask the user to confirm build mode via multiple-choice before defaulting"
+    : "";
+  const mode_reason = `Complexity score ${total}/${THRESHOLDS.maxTotal} (${meta.scoreRange} → ${meta.label}; top drivers: ${driverText})${confidenceSuffix}.`;
 
   const escalationHints = [];
   if (build_mode === "fast-track" && breakdown.multiplayer >= 2) {
@@ -373,6 +487,9 @@ export function classifyBuildMode(input = {}) {
     thresholds: { ...THRESHOLDS },
     breakdown,
     mode_reason,
+    confidence,
+    needsModeConfirmation,
+    signalCount: textSignalCount,
     detectedReasons: fromText.detectedReasons,
     escalationHints,
     releaseGates: [...SHARED_RELEASE_GATES],
@@ -444,6 +561,23 @@ export function formatModeNote(state, { step = null } = {}) {
     `Why: ${state.mode_reason}`,
     `Switch anytime: say ${others.join(" or ")}.`,
   ];
+  if (state.needsModeConfirmation || state.confidence === "low") {
+    const options = Array.isArray(state.modeOptions)
+      ? state.modeOptions
+      : [
+          { id: modeId, label: `${meta.label} (Recommended)`, recommended: true },
+          ...BUILD_MODES.filter((m) => m !== modeId).map((m) => ({
+            id: m,
+            label: MODE_METADATA[m].label,
+            recommended: false,
+          })),
+        ];
+    lines.push(
+      `Low confidence: few complexity signals detected (${state.signalCount ?? 0}). Confirm build mode with the user instead of silently defaulting:`,
+    );
+    options.forEach((opt, i) => lines.push(`  ${i + 1}. ${opt.label}`));
+    lines.push(`  ${options.length + 1}. Other (free text)`);
+  }
   if (Array.isArray(state.escalationHints) && state.escalationHints.length > 0) {
     lines.push(`Note: ${state.escalationHints[0]}`);
   }
