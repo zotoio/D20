@@ -4,7 +4,7 @@ description: Run browser QA, canvas pixel inspection, performance profiling, zot
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.4.0"
+  version: "1.5.0"
   repos: tauri-apps/tauri, ionic-team/capacitor, itchio/butler, genex-games/genex-desktop, majidmanzarpour/threejs-game-skills
 ---
 
@@ -54,7 +54,7 @@ python3 ../ai-asset-pipeline/scripts/visual_qa_jev.py \
 
 ### Playtest Rounds & Ultra 60 fps Fallbacks (Rung 7 / Legacy Stage 8b)
 
-Default to **Ultra 60 fps** on capable GPUs, with automatic graceful fallbacks (WebGL2 fallback when WebGPU is absent, capped mobile DPR, reduced particle/post-processing budget, and `?grey` toggle) so weaker devices stay playable.
+Default to **Ultra 60 fps** on capable GPUs, with **adaptive quality** (`@demos/quality` / starter `src/quality/`) so weaker devices stay playable: capability-based Auto preset, hysteresis governor, persisted settled level, and a manual Auto/Mobile/Low/Medium/High/Ultra override. Keep WebGL2 fallback when WebGPU is absent and the `?grey` toggle.
 
 ```bash
 node <this-skill-dir>/scripts/playtest_rounds.mjs --url http://127.0.0.1:5188 --out artifacts/playtest
@@ -76,7 +76,12 @@ It plays four rounds: a bot, a player who does nothing, random key mashing, and 
   - Capture evidence of both an active show-how prompt and the open Help Codex on desktop and mobile.
 - **Hero-quality first-person viewmodel checklist (required whenever hands/held objects exist):**
   - Sculpted articulated hands (no boxy/capsule mitts), hero PBR materials, separate viewmodel layer with its own near plane & FOV (verify zero clipping when hugging walls), polished idle/move/action animations, and aspect-aware mobile portrait placement.
-- **Build-mode parity:** Fast Track skips stages, not gates — confirm visual QA (Jev gate where present), tests, locked 60 fps / Ultra default w/ fallbacks, mobile/touch support, `zoto` intro video, adaptive soundtrack, and security scans all passed.
+  - Viewmodels stay at **LOD0** on every quality preset.
+- **Adaptive quality checklist (required on every web/3D game):**
+  - `@demos/quality` API wired (capability probe, `ResolutionGovernor` / `QualityGovernor`, persisted override + settled level).
+  - QA matrix recorded: low-end mobile (`390x844`, DPR 3, **6× throttle**), mid-range laptop (`1080p`, **4× throttle**), high-end **Ultra 60 fps locked**.
+  - Target fps held on each tier with no visible popping; manual override works and survives reload.
+- **Build-mode parity:** Fast Track skips stages, not gates — confirm visual QA (Jev gate where present), tests, locked 60 fps / Ultra default w/ fallbacks, adaptive quality, mobile/touch support, `zoto` intro video, adaptive soundtrack, and security scans all passed.
 
 ## 2. Standing Studio Rules: `zoto` Intro Videos & Adaptive Soundtracks
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- **Adaptive quality template default:** Every web/3D scaffold now ships capability-based adaptive quality mirroring **`@demos/quality`** (`zotoio/D20-games` `packages/quality`, PR #67). The Three.js starter vendors `src/quality/` (`probeQualityPreset`, `ResolutionGovernor`, `QualityGovernor`, `DEFAULT_BUDGETS`, Auto/Mobile/Low/Medium/High/Ultra). Auto uses GPU tier from WebGL/WebGPU renderer info, cores, `deviceMemory`, screen × DPR, touch, and battery/power-saving where available. A hysteresis governor steps resolution scale, DPR, post-FX, particles, shadows, draw distance, and LOD without visible popping. The settled Auto level is persisted per device; the manual override always wins; first-person hands and held objects stay at LOD0.
+- **Adaptive quality production gate:** Added a shared release gate in `production-gates.md`, `game-director`, `package-and-ship`, `engine-3d-threejs`, `engine-2d-phaser`, `AGENTS.md`, and `README.md`. Shipping is blocked unless adaptive quality is wired in, the QA matrix is recorded (low-end mobile `390x844` DPR 3 **6× throttle**, mid-range laptop `1080p` **4× throttle**, high-end **Ultra 60 fps locked**), target fps is held on each tier with no visible popping, and the manual override works. Existing Ultra 60 fps and mobile/touch requirements remain.
+- **Docs & validation:** Added `skills/game-director/references/adaptive-quality.md`, inception checkpoint `adaptive-quality-gate`, `SHARED_RELEASE_GATES` entry `adaptive_quality`, `scripts/test-quality.mjs`, and `validateV150Directives()` in `scripts/validate-plugin.mjs`.
+
 ## 1.4.0
 
 - **Build modes with Fast Track:** Added **`Fast Track`** (`0–4 / 18`, single agent straight to polished playable build), **`Staged`** (`5–10 / 18`, quick win + guided refinement ladder w/ checkpoints), and **`Full Studio`** (`11–18 / 18`, multi-agent parallel lanes for art, audio, systems, and QA) across `game-director`, `d20-inception`, `commands/D20-inception.md`, `d20-orchestrator`, `skill-chain-orchestrator`, `studio-roles.md`, `production-gates.md`, `AGENTS.md`, and `README.md`. Every mode passes the exact same release gates (Fast Track skips stages, not quality).
