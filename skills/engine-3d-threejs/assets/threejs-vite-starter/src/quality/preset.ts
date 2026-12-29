@@ -1,4 +1,5 @@
-import type { QualityBudget, QualityPresetId } from "./types.ts";
+import type { DeviceProfile, FpsPolicy, QualityBudget, QualityPresetId } from "./types.ts";
+import { FPS_LADDER } from "./types.ts";
 
 export const MOBILE_PRESET: QualityBudget = {
   id: "mobile",
@@ -21,6 +22,7 @@ export const MOBILE_PRESET: QualityBudget = {
   samples: 0,
   targetFps: 60,
   floorFps: 30,
+  fpsPolicy: "quality-first",
 };
 
 export const DEFAULT_BUDGETS: Readonly<Record<QualityPresetId, QualityBudget>> = {
@@ -46,6 +48,7 @@ export const DEFAULT_BUDGETS: Readonly<Record<QualityPresetId, QualityBudget>> =
     samples: 0,
     targetFps: 60,
     floorFps: 30,
+    fpsPolicy: "quality-first",
   },
   medium: {
     id: "medium",
@@ -68,6 +71,7 @@ export const DEFAULT_BUDGETS: Readonly<Record<QualityPresetId, QualityBudget>> =
     samples: 2,
     targetFps: 60,
     floorFps: 30,
+    fpsPolicy: "fps-first",
   },
   high: {
     id: "high",
@@ -90,6 +94,7 @@ export const DEFAULT_BUDGETS: Readonly<Record<QualityPresetId, QualityBudget>> =
     samples: 4,
     targetFps: 60,
     floorFps: 30,
+    fpsPolicy: "fps-first",
   },
   ultra: {
     id: "ultra",
@@ -112,8 +117,65 @@ export const DEFAULT_BUDGETS: Readonly<Record<QualityPresetId, QualityBudget>> =
     samples: 4,
     targetFps: 60,
     floorFps: 60,
+    fpsPolicy: "fps-first",
   },
 };
+
+/** Mobile and low-power devices default to quality-first; capable desktops stay fps-first. */
+export function resolveFpsPolicy(
+  preset: QualityPresetId,
+  profile?: Pick<DeviceProfile, "isMobile" | "isLowPower">,
+): FpsPolicy {
+  if (preset === "mobile" || preset === "low" || profile?.isMobile || profile?.isLowPower) return "quality-first";
+  return DEFAULT_BUDGETS[preset].fpsPolicy;
+}
+
+export function isRefreshDivisor(refreshHz: number, fps: number): boolean {
+  if (!(refreshHz > 0) || !(fps > 0)) return false;
+  const ratio = refreshHz / fps;
+  return Math.abs(ratio - Math.round(ratio)) <= 0.02 && Math.round(ratio) >= 1;
+}
+
+/** 60 / 40 / 30, keeping only rates that divide the measured refresh. */
+export function fpsLadderForRefresh(refreshHz: number, floorFps: number, ceilingFps: number): number[] {
+  const refresh = Number.isFinite(refreshHz) && refreshHz > 0 ? refreshHz : 60;
+  const ladder = FPS_LADDER.filter(
+    (fps) => fps <= ceilingFps && fps >= floorFps && isRefreshDivisor(refresh, fps),
+  );
+  if (ladder.length > 0) return [...ladder];
+  return FPS_LADDER.filter((fps) => fps <= ceilingFps && fps >= floorFps);
+}
+
+export function nextLowerFps(current: number, ladder: readonly number[]): number {
+  return ladder.find((fps) => fps < current - 0.1) ?? current;
+}
+
+export function nextHigherFps(current: number, ladder: readonly number[]): number {
+  const higher = ladder.filter((fps) => fps > current + 0.1);
+  return higher[higher.length - 1] ?? current;
+}
+
+/** Steady presenter: skip vsyncs so the locked rate stays evenly paced. */
+export class FramePacer {
+  targetFps = 60;
+  private acc = 0;
+
+  setTarget(fps: number): void {
+    this.targetFps = Math.max(1, fps);
+    this.acc = 0;
+  }
+
+  step(dtSec: number): { present: boolean; frameDt: number } {
+    const slot = 1 / this.targetFps;
+    if (!Number.isFinite(dtSec) || dtSec <= 0) return { present: true, frameDt: slot };
+    this.acc += dtSec;
+    if (this.acc + 0.0008 < slot) return { present: false, frameDt: slot };
+    const frames = Math.max(1, Math.floor((this.acc + 0.0008) / slot));
+    this.acc -= frames * slot;
+    if (this.acc < 0) this.acc = 0;
+    return { present: true, frameDt: slot };
+  }
+}
 
 export function effectivePixelRatio(
   deviceDpr: number,

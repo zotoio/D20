@@ -84,7 +84,7 @@ Read `references/tiled-pixelorama-pipeline.md` for CLI export commands, tileset 
 
 ## 4. Adaptive Quality (Mandatory Default)
 
-Every web game, including Phaser 4, ships adaptive quality by default. Copy `engine-3d-threejs/assets/threejs-vite-starter/src/quality/` into `src/quality/` (or import `@demos/quality` in a D20-games workspace) and keep that API. Drive `game.scale` / resolution, filters, particles, and camera bounds from `DEFAULT_BUDGETS` + `QualityGovernor`. Offer **Auto / Mobile / Low / Medium / High / Ultra**; the manual override always wins. See `game-director/references/adaptive-quality.md`.
+Every web game, including Phaser 4, ships adaptive quality by default. Copy `engine-3d-threejs/assets/threejs-vite-starter/src/quality/` into `src/quality/` (or import `@demos/quality` in a D20-games workspace) and keep that API, including `targetFps` and `fpsPolicy` (`quality-first` default on mobile). On mobile and low-power devices, lower the fps target first (60 → 40 → 30 on refresh divisors, steady pacing) and degrade visual quality only as a last resort. Desktop keeps Ultra 60. Drive `game.scale` / resolution, filters, particles, and camera bounds from `DEFAULT_BUDGETS` + `QualityGovernor`. Offer **Auto / Mobile / Low / Medium / High / Ultra**; the manual override always wins. See `game-director/references/adaptive-quality.md`.
 
 ## 5. Security & Licensing Guardrails
 

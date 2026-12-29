@@ -1,6 +1,8 @@
 import {
+  FPS_POLICIES,
   QUALITY_OVERRIDES,
   QUALITY_PRESETS,
+  type FpsPolicy,
   type QualityOverride,
   type QualityPresetId,
   type SettledQuality,
@@ -17,6 +19,10 @@ function isOverride(value: unknown): value is QualityOverride {
 
 function isPreset(value: unknown): value is QualityPresetId {
   return typeof value === "string" && (QUALITY_PRESETS as readonly string[]).includes(value);
+}
+
+function isFpsPolicy(value: unknown): value is FpsPolicy {
+  return typeof value === "string" && (FPS_POLICIES as readonly string[]).includes(value);
 }
 
 function defaultStorage(): StorageLike | null {
@@ -88,11 +94,23 @@ export function parseSettledQuality(raw: unknown): SettledQuality | null {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const keys = Object.keys(parsed);
-    if (keys.length !== 4 || parsed.version !== 1) return null;
+    const version = parsed.version;
+    if (version !== 1 && version !== 2) return null;
+    if (version === 1 && keys.length !== 4) return null;
+    if (version === 2 && (keys.length < 4 || keys.length > 6)) return null;
     if (!isPreset(parsed.preset)) return null;
     if (typeof parsed.pixelRatio !== "number" || !Number.isFinite(parsed.pixelRatio)) return null;
     if (typeof parsed.trim !== "number" || !Number.isInteger(parsed.trim) || parsed.trim < 0 || parsed.trim > 4) return null;
-    return { preset: parsed.preset, pixelRatio: parsed.pixelRatio, trim: parsed.trim };
+    const settled: SettledQuality = { preset: parsed.preset, pixelRatio: parsed.pixelRatio, trim: parsed.trim };
+    if (parsed.targetFps !== undefined) {
+      if (typeof parsed.targetFps !== "number" || ![30, 40, 60].includes(parsed.targetFps)) return null;
+      settled.targetFps = parsed.targetFps;
+    }
+    if (parsed.fpsPolicy !== undefined) {
+      if (!isFpsPolicy(parsed.fpsPolicy)) return null;
+      settled.fpsPolicy = parsed.fpsPolicy;
+    }
+    return settled;
   } catch {
     return null;
   }
@@ -119,10 +137,12 @@ export function saveSettledQuality(
     storage.setItem(
       storageKey,
       JSON.stringify({
-        version: 1,
+        version: 2,
         preset: settled.preset,
         pixelRatio: Math.round(settled.pixelRatio * 100) / 100,
         trim: settled.trim,
+        ...(settled.targetFps ? { targetFps: settled.targetFps } : {}),
+        ...(settled.fpsPolicy ? { fpsPolicy: settled.fpsPolicy } : {}),
       }),
     );
     return true;

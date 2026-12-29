@@ -134,6 +134,8 @@ const captureMode = params.get("capture") === "1";
       elapsed: Number(elapsed.toFixed(2)),
       quality: quality.preset,
       qualityOverride: quality.override,
+      targetFps: quality.targetFps,
+      fpsPolicy: quality.fpsPolicy,
       viewmodelLod: quality.viewmodelLod,
       pixelRatio: renderer.getPixelRatio(),
     };
@@ -155,6 +157,6 @@ if (captureMode) {
       stepFixed(FIXED_DT);
       accumulator -= FIXED_DT;
     }
-    renderFrame();
+    if (governed.present) renderFrame();
   });
 }

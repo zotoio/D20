@@ -13,7 +13,10 @@ const params = new URLSearchParams(window.location.search);
 const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
 const hud = document.getElementById("hud") as HTMLDivElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const quality = createAdaptiveQuality({ gameId: "greybox", canvas, mount: hud });
+const qualityMount = document.createElement("div");
+qualityMount.id = "quality-mount";
+document.body.append(qualityMount);
+const quality = createAdaptiveQuality({ gameId: "greybox", canvas, mount: qualityMount });
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(ROLE.sky);
@@ -132,6 +135,8 @@ const hooks = {
     textures: renderer.info.memory.textures,
     quality: quality.preset,
     qualityOverride: quality.override,
+    targetFps: quality.targetFps,
+    fpsPolicy: quality.fpsPolicy,
     viewmodelLod: quality.viewmodelLod,
     pixelRatio: renderer.getPixelRatio(),
   }),
@@ -159,6 +164,6 @@ if (params.get("capture") !== "1") {
       step();
       owed -= STEP;
     }
-    render();
+    if (governed.present) render();
   });
 }

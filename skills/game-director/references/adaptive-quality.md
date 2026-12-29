@@ -13,9 +13,11 @@ Browser performance is adaptive based on capability. Every web/3D game template 
 | `extractGpuRenderer` / `extractGpuAdapter` | WebGL `UNMASKED_RENDERER_WEBGL` and WebGPU adapter info |
 | `classifyDevice` / `classifyGpuTier` | GPU tier + recommended Auto preset |
 | `resolveQualityPreset` / `probeQualityPreset` | Manual override always wins over Auto |
-| `DEFAULT_BUDGETS` / `MOBILE_PRESET` / `effectivePixelRatio` | Per-preset DPR, post-FX, particles, shadows, draw distance, LOD |
+| `DEFAULT_BUDGETS` / `MOBILE_PRESET` / `effectivePixelRatio` | Per-preset DPR, post-FX, particles, shadows, draw distance, LOD, `targetFps`, `fpsPolicy` |
+| `targetFps` / `fpsPolicy` | Live fps target and policy. Mobile / low-power default is **`quality-first`**. Capable desktop default is **`fps-first`**. |
+| `resolveFpsPolicy` / `fpsLadderForRefresh` / `FramePacer` | Pick the policy, keep 60/40/30 only when they divide the display refresh, and pace frames evenly |
 | `ResolutionGovernor` | EMA + hysteresis DPR/resolution-scale governor |
-| `QualityGovernor` | Steps post-FX, particles, shadows, draw distance, and LOD after DPR hits the floor |
+| `QualityGovernor` | quality-first: lower `targetFps` first; fps-first: trim DPR then post-FX, particles, shadows, draw distance, and LOD |
 | `loadQualityOverride` / `saveQualityOverride` | Persist Auto/Mobile/Low/Medium/High/Ultra |
 | `loadSettledQuality` / `saveSettledQuality` | Persist the settled Auto level per device |
 | `VIEWMODEL_LOD` | Always `0` — first-person hands and held objects stay at LOD0 |
@@ -39,9 +41,9 @@ Desktop default is **Ultra**. Software renderers start at **Low**. Phones start 
 ## Runtime governor
 
 - Warmup grace, EMA frame time, dead-band hysteresis, hold timers, and cooldown so quality never oscillates or pops.
-- First trim resolution scale / DPR in small steps (`ResolutionGovernor`).
-- If still slow at the DPR floor, step one knob at a time: post-FX → particles → shadows → draw distance / LOD / foliage.
-- Recover in reverse after sustained headroom.
+- **Mobile and low-power (`fpsPolicy: "quality-first"`):** lower the fps target first — **60, then 40, then 30** — keeping only rates that divide the display refresh, with steady frame pacing. Degrade visual quality (DPR, post-FX, particles, shadows, draw distance, LOD) only as a last resort after the fps floor, and never below the starting tier unless that last resort is required to stay playable.
+- **Desktop and capable hardware (`fpsPolicy: "fps-first"`):** keep **Ultra 60**. Trim resolution scale / DPR first, then one knob at a time: post-FX → particles → shadows → draw distance / LOD / foliage.
+- Recover in reverse after sustained headroom: restore any last-resort visual cuts, then raise the fps target.
 - Ignore outlier frames (`dt > 0.25s`).
 - First-person hands and held objects ignore world LOD bias and stay at **LOD0**.
 
@@ -55,7 +57,7 @@ Record results in `artifacts/adaptive-quality-qa.md` (or the evidence manifest):
 
 | Tier | Profile | Target |
 | --- | --- | --- |
-| Low-end mobile | `390x844`, DPR 3, touch, **6× CPU throttle** | Hold the Mobile/Low floor fps with no visible popping |
+| Low-end mobile | `390x844`, DPR 3, touch, **6× CPU throttle** | Stable locked **30 / 40 / 60** with p90 frame time within **10%** of the locked target, and no quality drop below the starting tier |
 | Mid-range laptop | `1920x1080`, **4× CPU throttle** | Hold the active preset target fps with no visible popping |
 | High-end | Capable GPU, Ultra locked | **60 fps** locked |
 

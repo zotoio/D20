@@ -15,7 +15,7 @@ Every build runs in one of three modes classified via `node scripts/classify-bui
 **Shared Release Gates (mandatory in EVERY mode — Fast Track, Staged, and Full Studio):**
 1. **Visual QA:** Jev visual-QA gate (`d20-visual-qa` / `d20_visual_qa`) pass where present, plus non-blank varied desktop & mobile captures.
 2. **Tests & build:** clean production build, unit/bot tests passing, zero console/page/404 errors.
-3. **Locked 60 fps / Ultra default with fallbacks:** WebGL2 fallback when WebGPU is absent, capped mobile DPR, reduced particle/effect budgets, `?grey` toggle. Capable GPUs still target **Ultra 60 fps**.
+3. **Locked 60 fps / Ultra default with fallbacks:** WebGL2 fallback when WebGPU is absent, capped mobile DPR, reduced particle/effect budgets, `?grey` toggle. Desktop and capable hardware keep **Ultra 60 fps**. On mobile and low-power devices the governor may lock **30 / 40 / 60** to protect visual quality.
 4. **Mobile & touch support:** `viewport-fit=cover`, safe-area insets, `touch-action: none`, readable `390x844` layout, touch control parity.
 5. **Adaptive quality (capability-based browser performance):** every web/3D game ships the `@demos/quality` contract by default (see gate below).
 6. **`zoto` intro video & adaptive soundtrack:** GPU-rendered intro video with real mixed adaptive audio (`MusicSeed` + musical action SFX), poster fallback in `README.md` (for finished games).
@@ -38,12 +38,15 @@ Browser performance must adapt to the player's device. Shipping is blocked unles
 
 - **Adaptive quality is wired in** using the `@demos/quality` API (`packages/quality` in `zotoio/D20-games`; starter copy in `engine-3d-threejs/assets/threejs-vite-starter/src/quality/`). See `references/adaptive-quality.md`.
 - **Capability-based Auto preset:** GPU tier from WebGL/WebGPU renderer info, cores, `deviceMemory`, screen × DPR, touch, and battery/power-saving where available.
-- **Runtime frame-time governor with hysteresis** steps resolution scale, DPR, post-FX, particles, shadows, draw distance, and LOD without visible popping.
+- **Runtime frame-time governor with hysteresis** and the `targetFps` / `fpsPolicy` API (`quality-first` default on mobile and low-power devices).
+- **Mobile / low-power:** lower the fps target first (**60 → 40 → 30** on refresh divisors, steady frame pacing). Degrade visual quality only as a last resort.
+- **Desktop / capable hardware:** keep **Ultra 60**. Visual trims (resolution scale, DPR, post-FX, particles, shadows, draw distance, LOD) stay available without visible popping.
 - **Per-device persisted settled level**, plus a manual override (**Auto / Mobile / Low / Medium / High / Ultra**) that always wins.
 - **First-person hands and held objects stay at LOD0** on every preset.
 - **QA matrix recorded:** low-end mobile emulation (`390x844`, DPR 3, **6× throttle**), mid-range laptop (`1080p`, **4× throttle**), and high-end **Ultra at 60 fps locked** on capable GPUs.
+- **Mobile gate:** pass at a stable locked **30 / 40 / 60** with **p90 within 10% of the locked target** and **no quality drop below the starting tier**.
 - **Target fps held on each tier** with no visible popping, and the **manual override works**.
-- Existing **Ultra 60 fps** and **mobile/touch** requirements still apply.
+- Existing **Ultra 60 fps** (desktop / capable) and **mobile/touch** requirements still apply.
 
 ## Required Gate: Hero-Quality First-Person Viewmodels
 

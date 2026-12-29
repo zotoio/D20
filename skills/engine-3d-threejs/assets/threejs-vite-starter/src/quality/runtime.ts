@@ -7,11 +7,12 @@ import {
   saveQualityOverride,
   saveSettledQuality,
 } from "./persist.ts";
-import { DEFAULT_BUDGETS, effectivePixelRatio } from "./preset.ts";
+import { DEFAULT_BUDGETS, effectivePixelRatio, resolveFpsPolicy } from "./preset.ts";
 import {
   QUALITY_OVERRIDE_LABELS,
   QUALITY_OVERRIDES,
   VIEWMODEL_LOD,
+  type FpsPolicy,
   type QualityOverride,
   type QualityPresetId,
 } from "./types.ts";
@@ -19,6 +20,8 @@ import {
 export interface AdaptiveQualityHandle {
   override: QualityOverride;
   preset: QualityPresetId;
+  targetFps: number;
+  fpsPolicy: FpsPolicy;
   viewmodelLod: typeof VIEWMODEL_LOD;
   step(dtSec: number): QualityGovernorStep;
   current(): QualityGovernorStep;
@@ -34,6 +37,14 @@ export interface CreateAdaptiveQualityOptions {
 
 function currentDpr(): number {
   return typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+}
+
+function currentRefreshHz(): number {
+  if (typeof screen !== "undefined" && "refreshRate" in screen) {
+    const rate = Number((screen as Screen & { refreshRate?: number }).refreshRate);
+    if (Number.isFinite(rate) && rate > 0) return rate;
+  }
+  return 60;
 }
 
 function mountOverrideControl(
@@ -71,16 +82,21 @@ export function createAdaptiveQuality(options: CreateAdaptiveQualityOptions): Ad
   const probed = probeQualityPreset(override, gpuRenderer);
   const settled = override === "auto" ? loadSettledQuality(keys.settled) : null;
   let preset: QualityPresetId = override === "auto" && settled ? settled.preset : probed.preset;
+  let fpsPolicy: FpsPolicy = settled?.fpsPolicy ?? resolveFpsPolicy(preset, probed.profile);
   const governor = new QualityGovernor({
     preset,
     devicePixelRatio: currentDpr(),
     startPixelRatio: settled?.pixelRatio,
     startTrim: settled?.trim,
+    startTargetFps: settled?.targetFps,
+    fpsPolicy,
+    refreshHz: currentRefreshHz(),
   });
 
   const applyResolved = (nextPreset: QualityPresetId) => {
     preset = nextPreset;
-    governor.setPreset(preset, currentDpr());
+    fpsPolicy = resolveFpsPolicy(preset, probed.profile);
+    governor.setPreset(preset, currentDpr(), fpsPolicy);
   };
 
   const handle: AdaptiveQualityHandle = {
@@ -90,6 +106,12 @@ export function createAdaptiveQuality(options: CreateAdaptiveQualityOptions): Ad
     get preset() {
       return preset;
     },
+    get targetFps() {
+      return governor.snapshot().targetFps;
+    },
+    get fpsPolicy() {
+      return fpsPolicy;
+    },
     viewmodelLod: VIEWMODEL_LOD,
     current() {
       return governor.snapshot();
@@ -97,7 +119,13 @@ export function createAdaptiveQuality(options: CreateAdaptiveQualityOptions): Ad
     step(dtSec: number) {
       const result = governor.step(dtSec);
       if (override === "auto" && result.settled) {
-        saveSettledQuality(keys.settled, { preset, pixelRatio: result.pixelRatio, trim: result.trim });
+        saveSettledQuality(keys.settled, {
+          preset,
+          pixelRatio: result.pixelRatio,
+          trim: result.trim,
+          targetFps: result.targetFps,
+          fpsPolicy: result.fpsPolicy,
+        });
       }
       return result;
     },
@@ -129,6 +157,10 @@ export function createAdaptiveQuality(options: CreateAdaptiveQualityOptions): Ad
     if (override !== "auto") return;
     if (settled) return;
     if (asyncProbe.preset !== preset) applyResolved(asyncProbe.preset);
+    else {
+      const nextPolicy = resolveFpsPolicy(preset, asyncProbe.profile);
+      if (nextPolicy !== fpsPolicy) applyResolved(preset);
+    }
   });
 
   return handle;

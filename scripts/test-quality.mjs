@@ -114,5 +114,61 @@ test("QualityGovernor keeps viewmodels at LOD0 and exposes Auto/Mobile/Low/Mediu
   assert.deepEqual(quality.QUALITY_OVERRIDES, ["auto", "mobile", "low", "medium", "high", "ultra"]);
   assert.equal(quality.QUALITY_OVERRIDE_LABELS.auto, "Auto");
   assert.equal(quality.MOBILE_PRESET.maxPixelRatio, 1.5);
+  assert.equal(quality.MOBILE_PRESET.fpsPolicy, "quality-first");
+  assert.equal(quality.DEFAULT_BUDGETS.ultra.fpsPolicy, "fps-first");
+  assert.equal(quality.resolveFpsPolicy("mobile"), "quality-first");
+  assert.equal(quality.resolveFpsPolicy("ultra"), "fps-first");
   assert.equal(quality.effectivePixelRatio(3, quality.MOBILE_PRESET), 1.5);
+});
+
+test("fps ladder keeps 60/40/30 only when they divide the refresh", () => {
+  assert.deepEqual(quality.fpsLadderForRefresh(60, 30, 60), [60, 30]);
+  assert.deepEqual(quality.fpsLadderForRefresh(120, 30, 60), [60, 40, 30]);
+  assert.equal(quality.nextLowerFps(60, [60, 40, 30]), 40);
+  assert.equal(quality.nextLowerFps(40, [60, 40, 30]), 30);
+});
+
+test("quality-first mobile lowers fps before visual quality and paces frames", () => {
+  const gov = new quality.QualityGovernor({
+    preset: "mobile",
+    devicePixelRatio: 3,
+    fpsPolicy: "quality-first",
+    refreshHz: 120,
+  });
+  const startRatio = gov.resolution.pixelRatio;
+  assert.equal(gov.snapshot().targetFps, 60);
+  assert.equal(gov.snapshot().fpsPolicy, "quality-first");
+  for (let i = 0; i < 220; i++) gov.step(0.028);
+  const after = gov.snapshot();
+  assert.ok(after.targetFps === 40 || after.targetFps === 30);
+  assert.equal(gov.resolution.pixelRatio, startRatio);
+  assert.equal(after.trim, 0);
+  const pacer = new quality.FramePacer();
+  pacer.setTarget(30);
+  let presented = 0;
+  for (let i = 0; i < 60; i++) {
+    if (pacer.step(1 / 60).present) presented++;
+  }
+  assert.ok(presented >= 28 && presented <= 32);
+});
+
+test("fps-first Ultra keeps 60 fps and may trim pixel ratio when slow", () => {
+  const gov = new quality.QualityGovernor({
+    preset: "ultra",
+    devicePixelRatio: 2,
+    fpsPolicy: "fps-first",
+    refreshHz: 60,
+  });
+  const startRatio = gov.resolution.pixelRatio;
+  for (let i = 0; i < 220; i++) gov.step(0.033);
+  const after = gov.snapshot();
+  assert.equal(after.targetFps, 60);
+  assert.equal(after.fpsPolicy, "fps-first");
+  assert.ok(gov.resolution.pixelRatio < startRatio);
+});
+
+test("preset changes report on the next governor step", () => {
+  const gov = new quality.QualityGovernor({ preset: "ultra", devicePixelRatio: 1 });
+  gov.setPreset("low", 1);
+  assert.equal(gov.step(0.016).changed, true);
 });

@@ -15,7 +15,7 @@ Every game built with Open Game Studio follows standing studio rules — **seque
 2. **Quick win first, then a guided refinement ladder.**
    Define the smallest playable core loop (**one verb, one goal, one feedback moment**) and ship a playable browser vertical slice fast with a clear **"try it now"** moment. Then iterate through the refinement ladder while keeping the game playable after every step.
 3. **Ultra 60 fps default with adaptive quality based on capability (Polish & Perf rung).**
-   Target Ultra 60 fps on capable GPUs by default. Browser performance adapts to the device (`@demos/quality`): capability-based Auto preset, hysteresis governor, persisted settled level, and a manual Auto/Mobile/Low/Medium/High/Ultra override. Keep WebGL2 fallback and `?grey` so players on modest hardware can still play cleanly.
+   Target Ultra 60 fps on capable GPUs by default. Browser performance adapts to the device (`@demos/quality`): capability-based Auto preset, `targetFps` / `fpsPolicy` (`quality-first` on mobile and low-power so fps drops to 60/40/30 before visual quality), hysteresis governor, persisted settled level, and a manual Auto/Mobile/Low/Medium/High/Ultra override. Keep WebGL2 fallback and `?grey` so players on modest hardware can still play cleanly.
 4. **All finished games must have creative and engaging intro videos, rendered on `zoto` (Intro Video & Release rung).**
    Rendered on real GPU hardware (`zoto` RTX 4090) with real mixed audio (never a silent software-rendered clip), embedded in the game's `README.md` with a clickable poster fallback image for GitHub, and optionally playable as a skippable in-game title/attract sequence (`skills/package-and-ship/SKILL.md`).
 5. **All intros and finished games must have an adaptive soundtrack (Art Direction & Audio / Release rungs).**
@@ -31,7 +31,7 @@ Every game built with Open Game Studio follows standing studio rules — **seque
 10. **Hero-quality first-person viewmodels (every mode when hands/held objects exist, release gate).**
     All hands or objects held by users must be super high quality: sculpted articulated hands, hero PBR materials, a separate viewmodel layer with its own near plane and FOV, polished idle/move/action animations, and aspect-aware placement on mobile. Viewmodels stay at LOD0 on every quality preset.
 11. **Adaptive quality production gate (every mode, release gate).**
-    Block shipping unless adaptive quality is wired in, the QA matrix was recorded (low-end mobile `390x844` DPR 3 6× throttle, mid-range laptop 1080p 4× throttle, high-end Ultra 60 fps locked), target fps is held on each tier with no visible popping, and the manual override works.
+    Block shipping unless adaptive quality is wired in, the QA matrix was recorded (low-end mobile `390x844` DPR 3 6× throttle, mid-range laptop 1080p 4× throttle, high-end Ultra 60 fps locked), mobile holds a stable locked 30/40/60 with p90 within 10% of target and no quality drop below the starting tier, desktop holds Ultra 60, there is no visible popping, and the manual override works.
 
 ---
 

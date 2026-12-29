@@ -17,6 +17,14 @@ export const QUALITY_OVERRIDE_LABELS: Readonly<Record<QualityOverride, string>> 
 /** First-person hands and held objects stay at LOD0 on every preset. */
 export const VIEWMODEL_LOD = 0;
 
+/** Mobile / low-power default: keep the starting visual tier and lock a lower fps first. */
+export const FPS_POLICIES = ["quality-first", "fps-first"] as const;
+export type FpsPolicy = (typeof FPS_POLICIES)[number];
+
+/** Named fps targets. The governor only locks rates that divide the display refresh. */
+export const FPS_LADDER = [60, 40, 30] as const;
+export type FpsTarget = (typeof FPS_LADDER)[number];
+
 export type GpuTier = "software" | "mobile" | "integrated" | "discrete" | "unknown";
 
 export interface DeviceSignals {
@@ -74,10 +82,14 @@ export interface QualityBudget {
   samples: number;
   targetFps: number;
   floorFps: number;
+  /** `quality-first` on mobile/low-power; `fps-first` on capable desktop hardware. */
+  fpsPolicy: FpsPolicy;
 }
 
 export interface SettledQuality {
   preset: QualityPresetId;
   pixelRatio: number;
   trim: number;
+  targetFps?: number;
+  fpsPolicy?: FpsPolicy;
 }

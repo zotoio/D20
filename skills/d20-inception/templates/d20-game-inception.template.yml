@@ -517,9 +517,10 @@ execution:
       - id: adaptive-quality-gate
         label: Adaptive quality (capability-based browser performance)
         verification: >-
-          Adaptive quality wired via @demos/quality; QA matrix recorded (390x844 DPR 3 6x throttle,
-          1080p 4x throttle, Ultra 60 fps locked); target fps held with no visible popping; manual
-          override works; viewmodels stay at LOD0
+          Adaptive quality wired via @demos/quality (targetFps / fpsPolicy, quality-first on mobile);
+          QA matrix recorded (390x844 DPR 3 6x throttle, 1080p 4x throttle, Ultra 60 fps locked);
+          mobile stable locked 30/40/60 with p90 within 10% of target and no quality drop below the
+          starting tier; desktop Ultra 60; no visible popping; manual override works; viewmodels stay at LOD0
         skillRef: package-and-ship
 plan:
   handoffCommand: /z-spec-create

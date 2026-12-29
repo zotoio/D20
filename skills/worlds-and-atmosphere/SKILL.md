@@ -69,4 +69,4 @@ Volumetric clouds, dense grass and Ultra Water need a real GPU. Measure on the u
 
 On an RTX 4090 at 1920×1080, small test scenes drew about 2,700 frames per second with grass, 600 with clouds, and 360 to 400 with `procedural-terrains`. Use these to compare costs. A full game on an ordinary computer will be far slower.
 
-If it is too slow, let the adaptive-quality governor cut in this order: pixel ratio, shadow size, grass distance, effects. Never cut what the player needs to see. First-person hands and held objects stay at LOD0. See `game-director/references/adaptive-quality.md`.
+If it is too slow on mobile or low-power hardware, let the adaptive-quality governor lower the fps target first (60 → 40 → 30 on refresh divisors) and cut pixel ratio, shadow size, grass distance, or effects only as a last resort. Desktop and capable hardware keep Ultra 60. Never cut what the player needs to see. First-person hands and held objects stay at LOD0. See `game-director/references/adaptive-quality.md`.
