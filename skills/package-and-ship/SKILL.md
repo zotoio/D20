@@ -4,7 +4,7 @@ description: "QA, film, package and release web games: canvas QA, playtest round
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: tauri-apps/tauri, ionic-team/capacitor, itchio/butler, genex-games/genex-desktop, majidmanzarpour/threejs-game-skills
 ---
 
@@ -21,6 +21,8 @@ Sequence along the refinement ladder. Do not front-load late-stage work.
 - **Rung 7 (Polish & Perf):** Ultra 60 fps default with graceful fallbacks, Jev visual-QA, playtest rounds.
 - **Rung 8 (Intro Video, Security & Release):** `zoto` intro video, security scans, packaging and dry-runs.
 
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
+
 ## Always-on rules
 
 - Strict CSP: never `csp: null`. Set an explicit one. Serve builds on `127.0.0.1`.
@@ -30,24 +32,24 @@ Sequence along the refinement ladder. Do not front-load late-stage work.
 - **NO Docker Hub publish**, ever.
 - Secrets come from environment variables only. Never `VITE_`-prefix a key.
 - Fast Track skips stages, not gates.
-- Release gates for every mode: onboarding and Help Codex (`@demos/guidance`), hero viewmodels, Adaptive quality checklist, `zoto` intro video, adaptive soundtrack, security scans. Contracts: `../game-director/references/production-gates.md`.
+- Release gates for every mode: onboarding and Help Codex (`@demos/guidance`), hero viewmodels, Adaptive quality checklist, `zoto` intro video, adaptive soundtrack, security scans. Contracts: `../game-director/references/production-gates.crux.md`.
 
 ## Intent decision table
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Browser QA, canvas inspection, "does it work on mobile" | Build, preview on loopback, capture desktop and mobile, run the release checklists | `references/browser-qa.md`; run `node scripts/inspect_canvas.mjs --help` |
-| Deterministic 60 fps WebGL capture, visual checkpoint, Jev gate | Capture keyframes on a real GPU, run Jev, fix until `pass: true` | `references/webgl-capture-and-jev.md`; run `node scripts/capture_webgl_60fps.mjs --help` |
-| Playtest rounds, frame drops, restart or leak bugs, Ultra 60 fps fallbacks | Run at least three rounds, read the contact sheet, add a user round | `references/playtest-rounds.md`; run `scripts/playtest_rounds.mjs` |
-| `zoto` intro video or trailer | Capture on `zoto`, direct 10-25 s, verify audible audio, make the poster | `references/intro-video.md`; run `node scripts/intro_video.mjs --help` |
-| Adaptive soundtrack mastering for the intro | Mix stems to the video beats, duck narration, master to -14 LUFS | `references/intro-video.md`; `node scripts/intro_video.mjs master` |
-| README poster embed, attract mode | Print the snippet with a clickable poster fallback; make attract skippable | `references/intro-video.md`; `node scripts/intro_video.mjs readme-embed` |
-| Genex Desktop companion | Keep `cua-driver` off; ask before native plugins or paid tools | `references/genex-desktop.md` |
-| Desktop PC/Mac/Linux app | Tauri 2: explicit CSP, least-privilege capabilities | `references/tauri-capacitor-butler.md` |
-| iOS / Android app | Capacitor 9: strip `server.url`, safe areas and touch | `references/tauri-capacitor-butler.md` |
-| itch.io release | Validate, dry-run, show summary, wait for approval, then push | `references/release-and-butler.md`; run `bash scripts/butler_release.sh --help` |
-| Web deploy, stale files, Cloudflare cache purge | Get approval, deploy, plan the purge, then `--apply` | `references/deploy-and-cache.md`; run `node scripts/purge_cloudflare_cache.mjs --help` |
-| Shipping security scan | Run secret, agent-surface, dependency and config checks; fix every FAIL | `references/shipping-security.md`; run `node scripts/check_shipping_security.mjs <project-dir>` |
+| Browser QA, canvas inspection, "does it work on mobile" | Build, preview on loopback, capture desktop and mobile, run the release checklists | `references/browser-qa.crux.md`; run `node scripts/inspect_canvas.mjs --help` |
+| Deterministic 60 fps WebGL capture, visual checkpoint, Jev gate | Capture keyframes on a real GPU, run Jev, fix until `pass: true` | `references/webgl-capture-and-jev.crux.md`; run `node scripts/capture_webgl_60fps.mjs --help` |
+| Playtest rounds, frame drops, restart or leak bugs, Ultra 60 fps fallbacks | Run at least three rounds, read the contact sheet, add a user round | `references/playtest-rounds.crux.md`; run `scripts/playtest_rounds.mjs` |
+| `zoto` intro video or trailer | Capture on `zoto`, direct 10-25 s, verify audible audio, make the poster | `references/intro-video.crux.md`; run `node scripts/intro_video.mjs --help` |
+| Adaptive soundtrack mastering for the intro | Mix stems to the video beats, duck narration, master to -14 LUFS | `references/intro-video.crux.md`; `node scripts/intro_video.mjs master` |
+| README poster embed, attract mode | Print the snippet with a clickable poster fallback; make attract skippable | `references/intro-video.crux.md`; `node scripts/intro_video.mjs readme-embed` |
+| Genex Desktop companion | Keep `cua-driver` off; ask before native plugins or paid tools | `references/genex-desktop.crux.md` |
+| Desktop PC/Mac/Linux app | Tauri 2: explicit CSP, least-privilege capabilities | `references/tauri-capacitor-butler.crux.md` |
+| iOS / Android app | Capacitor 9: strip `server.url`, safe areas and touch | `references/tauri-capacitor-butler.crux.md` |
+| itch.io release | Validate, dry-run, show summary, wait for approval, then push | `references/release-and-butler.crux.md`; run `bash scripts/butler_release.sh --help` |
+| Web deploy, stale files, Cloudflare cache purge | Get approval, deploy, plan the purge, then `--apply` | `references/deploy-and-cache.crux.md`; run `node scripts/purge_cloudflare_cache.mjs --help` |
+| Shipping security scan | Run secret, agent-surface, dependency and config checks; fix every FAIL | `references/shipping-security.crux.md`; run `node scripts/check_shipping_security.mjs <project-dir>` |
 
 ## Done when
 

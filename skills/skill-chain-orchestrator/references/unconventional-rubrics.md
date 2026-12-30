@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Unconventional Metric & Rubric Reuse
 
 Use when: reusing scores, boxes, or entropy to steer routing and budgets.

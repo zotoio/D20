@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # ComfyUI LoRA Pipeline & Custom Art-Bible Training
 
 First-class LoRA support for **consistent game art direction**, **character/prop sheets**, and **3D-ready studio turntables** ahead of `TRELLIS.2` — with strict **`.safetensors`-only**, **base-checkpoint compatibility**, and **license/provenance** guardrails.

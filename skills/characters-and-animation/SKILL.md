@@ -4,13 +4,15 @@ description: "Rig, animate and integrate 2D and 3D heroes, enemies and VRM anime
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: Mesh2Motion/mesh2motion-app, pixiv/three-vrm, jaisurya-dev-art/rigby2d, VAST-AI-Research/UniRig, nv-tlabs/kimodo, Tencent-Hunyuan/HY-Motion-1.0, htdt/godogen
 ---
 
 # Characters & Animation
 
 Pick the rigging and motion route for 2D and 3D characters, then wire it into gameplay without silent bugs. Done means the character moves, turns and acts correctly in a running capture, and every model and asset licence has been checked.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -27,16 +29,16 @@ Pick the rigging and motion route for 2D and 3D characters, then wire it into ga
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| 2D hero, enemy or skeletal animation (Phaser 4, PixiJS 8, Godot 4, Unity and others) | Use Rigby2D. Scope its MCP server with `--root` to the game's rig folder. | `references/rigby2d-and-hymotion.md` |
-| 3D anime or stylized VRM avatar | Use `@pixiv/three-vrm` (`^3.7.0`). Call `vrm.update(delta)` every frame; check `vrm.meta` rights. | `references/vrm-and-mesh2motion.md` |
-| Rig or retarget a 3D hero or creature GLB, or pick CC0 clips | Use Mesh2Motion: fit a skeleton preset, pick clips, export one GLB, record its height. | `references/vrm-and-mesh2motion.md` |
-| Play animations in gameplay: clones, crossfades, root motion, held props | One mixer per instance, crossfade states, attach props to the right-hand bone. | `references/animation-runtime.md` |
-| A body no Mesh2Motion preset fits | Auto-rig with UniRig (NVIDIA GPU, Linux). Trusted files with plain names only. | `references/unirig-and-kimodo.md` |
-| A movement not in the clip library | Text-to-motion with Kimodo (global release). Show NVIDIA's model licence first. | `references/unirig-and-kimodo.md` |
-| High-detail humanoid text-to-motion | HY-Motion-1.0, only after the licence gate above; never for EU, UK or South Korea players. | `references/rigby2d-and-hymotion.md` |
-| Lip-sync for spoken dialogue (2D or VRM) | Generate Kokoro-82M WAVs, then drive Rigby2D visemes or VRM mouth expressions. | `references/lip-sync.md` |
-| First-person hands, weapons, tools or other held objects | Build articulated rigs, hero PBR, idle/move/action clips and exact grip sockets. | `references/viewmodel-rigging.md`; shared gate `../game-director/references/production-gates.md` |
-| Licence, credential, loopback or editor-tool question | Apply the shared security and cost rules plus the per-tool guardrails in the rows above. | `../game-director/references/security-and-cost.md` |
+| 2D hero, enemy or skeletal animation (Phaser 4, PixiJS 8, Godot 4, Unity and others) | Use Rigby2D. Scope its MCP server with `--root` to the game's rig folder. | `references/rigby2d-and-hymotion.crux.md` |
+| 3D anime or stylized VRM avatar | Use `@pixiv/three-vrm` (`^3.7.0`). Call `vrm.update(delta)` every frame; check `vrm.meta` rights. | `references/vrm-and-mesh2motion.crux.md` |
+| Rig or retarget a 3D hero or creature GLB, or pick CC0 clips | Use Mesh2Motion: fit a skeleton preset, pick clips, export one GLB, record its height. | `references/vrm-and-mesh2motion.crux.md` |
+| Play animations in gameplay: clones, crossfades, root motion, held props | One mixer per instance, crossfade states, attach props to the right-hand bone. | `references/animation-runtime.crux.md` |
+| A body no Mesh2Motion preset fits | Auto-rig with UniRig (NVIDIA GPU, Linux). Trusted files with plain names only. | `references/unirig-and-kimodo.crux.md` |
+| A movement not in the clip library | Text-to-motion with Kimodo (global release). Show NVIDIA's model licence first. | `references/unirig-and-kimodo.crux.md` |
+| High-detail humanoid text-to-motion | HY-Motion-1.0, only after the licence gate above; never for EU, UK or South Korea players. | `references/rigby2d-and-hymotion.crux.md` |
+| Lip-sync for spoken dialogue (2D or VRM) | Generate Kokoro-82M WAVs, then drive Rigby2D visemes or VRM mouth expressions. | `references/lip-sync.crux.md` |
+| First-person hands, weapons, tools or other held objects | Build articulated rigs, hero PBR, idle/move/action clips and exact grip sockets. | `references/viewmodel-rigging.crux.md`; shared gate `../game-director/references/production-gates.crux.md` |
+| Licence, credential, loopback or editor-tool question | Apply the shared security and cost rules plus the per-tool guardrails in the rows above. | `../game-director/references/security-and-cost.crux.md` |
 
 ## Start here
 

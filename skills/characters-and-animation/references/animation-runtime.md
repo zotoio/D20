@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Skeletal Animation Runtime Rules
 
 Use when: playing clips in gameplay (cloning enemies, crossfades, root motion vs in-place, held prop sockets).

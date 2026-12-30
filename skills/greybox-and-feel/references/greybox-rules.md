@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Grey-Box Rules: The Quick-Win Vertical Slice
 
 Use when: starting a new game, or shipping the smallest playable loop from the user's own idea (`Rung 1: Quick-Win Vertical Slice` / legacy stage 2 in `game-director`).

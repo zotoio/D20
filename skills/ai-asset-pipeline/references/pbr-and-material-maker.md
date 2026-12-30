@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # PBR Textures and Material Maker
 
 Use when: authoring seamless PBR textures, batch-exporting `.ptex` graphs, or painting 3D models.
@@ -11,4 +15,4 @@ material_maker --export -t "Godot 4" -o public/assets/textures/stone/ assets/mat
 - **Open trusted `.ptex` graphs only.** Stick to local authored files in automated runs.
 - Colour spaces: albedo is `SRGBColorSpace`; normal, roughness, metallic and AO are `NoColorSpace`.
 
-Export targets and the security audit (expression nodes, URL fetches, Windows CLI quirk): section 2 of `trellis-and-material-maker.md`.
+Export targets and the security audit (expression nodes, URL fetches, Windows CLI quirk): section 2 of `trellis-and-material-maker.crux.md`.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Spec System setup
 
 Use when: ensuring the Zoto Spec System is installed or upgraded before an inception.

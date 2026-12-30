@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Deterministic 60 fps WebGL Capture and Jev Visual-QA Gate
 
 Use when: capturing deterministic gameplay video or keyframes, or gating a visual checkpoint with Jev.
@@ -19,7 +23,7 @@ Run the cheap Jev visual-QA gate (`d20-visual-qa --mode gameplay` or MCP `d20_vi
 
 Feed any returned `findings` and `fix_instructions` straight back into the build loop until `pass: true`: contact shadows, lighting contrast, foliage density, tilt-shift on wide shots and sweeps, zero UI/title edge clipping, 60 fps errors.
 
-Details: `../../ai-asset-pipeline/references/visual-qa-and-workflows.md`.
+Details: `../../ai-asset-pipeline/references/visual-qa-and-workflows.crux.md`.
 
 ## Script
 

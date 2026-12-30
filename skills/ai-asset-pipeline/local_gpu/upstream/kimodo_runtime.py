@@ -119,7 +119,7 @@ def kimodo_preflight_errors() -> list[str]:
             "Accept the Meta Llama 3 license on Hugging Face for the account tied to your login token, "
             f"then re-run the installer: skills/ai-asset-pipeline/scripts/setup_local_gpu.py --install kimodo",
             "Alternatively run Kimodo's text encoder as an API service and set TEXT_ENCODER_MODE=api "
-            "(see skills/characters-and-animation/references/unirig-and-kimodo.md).",
+            "(see skills/characters-and-animation/references/unirig-and-kimodo.crux.md).",
         ]
         accept = next(url for repo, url in KIMODO_TEXT_ENCODER_REPOS if repo == META_LLAMA_REPO)
         lines.insert(2, f"Meta Llama gate (human action required): {accept}")

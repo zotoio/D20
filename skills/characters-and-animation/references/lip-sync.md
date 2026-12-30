@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Lip-Sync Handoff
 
 Use when: spoken dialogue must move a 2D Rigby2D mouth or a 3D VRM avatar's mouth.
 
-Voice generation and the runtime code belong to the `audio-and-music` skill: `../audio-and-music/references/sfx-and-voice-pipeline.md` (Kokoro-82M, Rigby2D tool steps, `updateVrmLipSync`).
+Voice generation and the runtime code belong to the `audio-and-music` skill: `../audio-and-music/references/sfx-and-voice-pipeline.crux.md` (Kokoro-82M, Rigby2D tool steps, `updateVrmLipSync`).
 
 ## 2D (Rigby2D)
 

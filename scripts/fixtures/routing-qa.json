@@ -6,7 +6,7 @@
       "prompt": "I want a one-screen browser game where a ball bounces off paddles and I try to keep it up. Let's make the first playable version.",
       "skill": "game-director",
       "row": "Idea is clear; need the quick-win contract",
-      "reference": "references/elicitation.md",
+      "reference": "references/elicitation.crux.md",
       "reviewed": "correct"
     },
     {
@@ -14,7 +14,7 @@
       "prompt": "Is this small arcade shooter a Fast Track or a Staged build? It has one level and three enemy types.",
       "skill": "game-director",
       "row": "Choose, confirm, or switch the build mode",
-      "reference": "references/build-modes.md",
+      "reference": "references/build-modes.crux.md",
       "reviewed": "correct"
     },
     {
@@ -22,7 +22,7 @@
       "prompt": "My guards should patrol a route, chase the player when they see them and stop at the walls.",
       "skill": "game-ai-yuka",
       "row": "Chase, flee, wander, patrol, avoid walls, flocking, boids, companion follow",
-      "reference": "references/steering.md",
+      "reference": "references/steering.crux.md",
       "reviewed": "correct"
     },
     {
@@ -30,7 +30,7 @@
       "prompt": "The player character falls through slopes and gets stuck on steps in my Three.js level. Make it walk properly.",
       "skill": "physics-and-destruction",
       "row": "Walking character on floors, slopes and steps",
-      "reference": "references/rapier-and-jolt-recipes.md",
+      "reference": "references/rapier-and-jolt-recipes.crux.md",
       "reviewed": "correct"
     },
     {
@@ -38,7 +38,7 @@
       "prompt": "I want four friends to join a lobby in my co-op game over the internet, with the server deciding the game state.",
       "skill": "multiplayer-colyseus",
       "row": "Lobby, rooms, matchmaking, turn-based, state sync",
-      "reference": "references/rooms-and-matchmaking.md",
+      "reference": "references/rooms-and-matchmaking.crux.md",
       "reviewed": "correct"
     },
     {
@@ -46,7 +46,7 @@
       "prompt": "Can the player steer the ship by moving their hand in front of the webcam and pinch to fire?",
       "skill": "gesture-controls",
       "row": "Steer by hand position, pinch to act",
-      "reference": "references/hand-input.md",
+      "reference": "references/hand-input.crux.md",
       "reviewed": "correct"
     },
     {
@@ -54,7 +54,7 @@
       "prompt": "Publish the Windows and web builds of my game to itch.io with butler.",
       "skill": "package-and-ship",
       "row": "itch.io release",
-      "reference": "references/release-and-butler.md",
+      "reference": "references/release-and-butler.crux.md",
       "reviewed": "correct"
     },
     {
@@ -62,7 +62,7 @@
       "prompt": "Record a 20-second intro video for the game with the music, on the GPU box, and make a poster image for the README.",
       "skill": "package-and-ship",
       "row": "`zoto` intro video or trailer",
-      "reference": "references/intro-video.md",
+      "reference": "references/intro-video.crux.md",
       "reviewed": "correct"
     }
   ]

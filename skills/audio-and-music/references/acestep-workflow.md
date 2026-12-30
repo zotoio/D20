@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # ACE-Step 1.5 Local & API Music Workflow
 
 Use when: composing full instrumentals, boss themes, biome loops, stems, or intro scores, and cutting seamless loops.

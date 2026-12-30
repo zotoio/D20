@@ -4,13 +4,15 @@ description: "Prove a game is fun with flat boxes before spending effort on art,
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: seeconever/game-studio (workflow ideas), Donchitos/Claude-Code-Game-Studios
 ---
 
 # Quick Win First, Then Core Feel & Clarity
 
 This skill covers the **quick-win vertical slice** and the early refinement rungs (`Rung 1: Quick-Win Vertical Slice`, `Rung 2: Core Loop Feel`, and `Rung 3: Objectives & Clarity` — legacy stages 2–4 in `game-director`). Done means the user has played their own core loop in grey shapes and confirmed it is worth refining.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 - The grey box is for the user's own idea. Never default to or pitch a canned starter concept.
@@ -26,11 +28,11 @@ This skill covers the **quick-win vertical slice** and the early refinement rung
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Start a new game, grey box, quick win (Rung 1) | Strip to one verb, one goal, one feedback moment. Build in flat shapes at real scale. Give URL, controls and objective to try now | `references/greybox-rules.md`; 3D scaffold in `../engine-3d-threejs/references/scaffolding.md` |
-| Controls stiff or floaty, hits weak, camera or shake (Rung 2) | Add feedback to the most frequent action first. Tune from the starting numbers. Use `jsfxr` for first sounds (`audio-and-music`) | `references/feel-numbers.md` |
-| Level unfair, too easy or too hard | Run `idle`, `careful` and `greedy` bots over 40 seeds and fix each failed gate | `references/fun-check-and-bots.md`; run `node scripts/run_bots.mjs --help` |
-| Game boring, goal unclear, fun check (Rung 3) | User plays three rounds. Ask 'did you want a fourth?' with multi-select options plus `other` | `references/fun-check-and-bots.md` |
-| Mechanic introduced or unlocked, tutorial or help | Interactive show-how (real input, skippable, re-offers on struggle) plus a persistent Help Codex | `references/mechanic-onboarding.md`; gate in `../game-director/references/production-gates.md` |
+| Start a new game, grey box, quick win (Rung 1) | Strip to one verb, one goal, one feedback moment. Build in flat shapes at real scale. Give URL, controls and objective to try now | `references/greybox-rules.crux.md`; 3D scaffold in `../engine-3d-threejs/references/scaffolding.crux.md` |
+| Controls stiff or floaty, hits weak, camera or shake (Rung 2) | Add feedback to the most frequent action first. Tune from the starting numbers. Use `jsfxr` for first sounds (`audio-and-music`) | `references/feel-numbers.crux.md` |
+| Level unfair, too easy or too hard | Run `idle`, `careful` and `greedy` bots over 40 seeds and fix each failed gate | `references/fun-check-and-bots.crux.md`; run `node scripts/run_bots.mjs --help` |
+| Game boring, goal unclear, fun check (Rung 3) | User plays three rounds. Ask 'did you want a fourth?' with multi-select options plus `other` | `references/fun-check-and-bots.crux.md` |
+| Mechanic introduced or unlocked, tutorial or help | Interactive show-how (real input, skippable, re-offers on struggle) plus a persistent Help Codex | `references/mechanic-onboarding.crux.md`; gate in `../game-director/references/production-gates.crux.md` |
 
 ## Done when
 - The slice is playable end-to-end in the browser, restarts on one key in `< 1 s`, shows zero console errors, and the user has seen the 'try it now' moment.

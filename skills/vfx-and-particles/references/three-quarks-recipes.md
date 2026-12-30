@@ -1,6 +1,10 @@
+---
+crux: true
+---
+
 # `three.quarks` Procedural Textures, Presets & Budgets
 
-Use when: you need a procedural soft particle texture, a visual-editor JSON preset, or particle budgets. For fire, sparks, explosions and trails, see `batched-renderer.md` and `impact-layering.md`.
+Use when: you need a procedural soft particle texture, a visual-editor JSON preset, or particle budgets. For fire, sparks, explosions and trails, see `batched-renderer.crux.md` and `impact-layering.crux.md`.
 
 Verified against `three.quarks@0.18.0`.
 

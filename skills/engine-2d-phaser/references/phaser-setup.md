@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Phaser 4 Project Setup & Adaptive Quality Wiring
 
 Use when: starting a new 2D web or mobile game, or wiring adaptive quality into a Phaser game.
@@ -21,7 +25,7 @@ Bind Vite dev servers to `127.0.0.1` (`vite --host 127.0.0.1`) rather than `0.0.
 
 ## Adaptive Quality (Mandatory Default)
 
-Every web game, including Phaser 4, ships adaptive quality by default. The full contract is `../game-director/references/adaptive-quality.md`.
+Every web game, including Phaser 4, ships adaptive quality by default. The full contract is `../game-director/references/adaptive-quality.crux.md`.
 
 1. Copy `engine-3d-threejs/assets/threejs-vite-starter/src/quality/` into `src/quality/` (or import `@demos/quality` in a D20-games workspace) and keep that API, including `targetFps` and `fpsPolicy` (`quality-first` default on mobile).
 2. On mobile and low-power devices, lower the fps target first (60 → 40 → 30 on refresh divisors, steady pacing) and degrade visual quality only as a last resort. Desktop keeps Ultra 60.

@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # TRELLIS, TRELLIS.2 and GLB Budgets
 
 Use when: generating 3D GLBs from images on a local NVIDIA GPU, or checking a GLB against its triangle budget.
 
-Read `trellis-and-material-maker.md` before installing (it includes the **Installer strategies** from zoto).
+Read `trellis-and-material-maker.crux.md` before installing (it includes the **Installer strategies** from zoto).
 
 | Model | Needs | Output |
 | --- | --- | --- |

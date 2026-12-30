@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Studio Roles for Split Work
 
 Use this when a job is large enough to share between agents, or as a checklist of viewpoints when one agent does everything. Role ideas adapted from [Donchitos/Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) and [seeconever/game-studio](https://github.com/seeconever/game-studio), both MIT.

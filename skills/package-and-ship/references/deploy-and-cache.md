@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Web Deploy and Cloudflare Cache Purge
 
 Use when: deploying a web build to a host behind Cloudflare, or players still get stale files after a deploy.

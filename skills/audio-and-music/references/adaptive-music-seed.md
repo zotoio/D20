@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Track-Seeded Adaptive Music: MusicSeed and System Wiring
 
 Use when: giving each track, level, or biome its own musical identity and wiring action sounds into the soundtrack.

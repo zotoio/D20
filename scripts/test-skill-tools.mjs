@@ -101,6 +101,9 @@ test("every reference file is linked from a SKILL.md or another reference", () =
     if (!existsSync(refDir)) continue;
     for (const f of readdirSync(refDir)) {
       if (!f.endsWith(".md")) continue;
+      // Original *.md files are editable sources kept in git. The published
+      // plugin ships only the *.crux.md siblings, which must stay linked.
+      if (!f.endsWith(".crux.md")) continue;
       const target = path.join(refDir, f);
       const linked = markdown.some((m) => m.full !== target && m.text.includes(`references/${f}`));
       if (!linked) orphans.push(`${name}/references/${f}`);

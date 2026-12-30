@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Bundled Tile Solver
 
 Use when: generating rooms, corridors, caves or streets from a seed, or checking that the exit can be reached.

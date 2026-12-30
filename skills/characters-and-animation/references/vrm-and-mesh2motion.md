@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Mesh2Motion & `three-vrm` Pipelines
 
 Use when: rigging or retargeting a 3D GLB with Mesh2Motion, or loading a VRM anime/stylized avatar.

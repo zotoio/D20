@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # API Contract — TypeSafe Jev (verified)
 
 Use when: calling Jev (Noul, Choice, Score, Box, images) live or in fixtures.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks an adaptive-quality QA matrix against the Open Game Studio release gate
-// (references/production-gates.md, "Required Gate: Adaptive Quality").
+// (references/production-gates.crux.md, "Required Gate: Adaptive Quality").
 import { readFileSync } from "node:fs";
 
 const USAGE = `Usage: node check_adaptive_gate.mjs <qa-matrix.json> [--json]

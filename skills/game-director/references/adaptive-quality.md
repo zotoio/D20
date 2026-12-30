@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Adaptive Quality (Capability-Based Browser Performance)
 
 Browser performance is adaptive based on capability. Every web/3D game template or scaffold ships this by default. Mirror the **`@demos/quality`** API in `zotoio/D20-games` (`packages/quality`, PR #67) rather than inventing a different one. The Three.js starter vendors that API under `src/quality/`.

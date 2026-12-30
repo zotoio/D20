@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Layered Impact VFX
 
 Use when: a combat hit, ability, explosion or destruction needs to feel strong and stay readable.

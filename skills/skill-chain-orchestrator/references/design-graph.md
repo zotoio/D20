@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # 1024-node design graph and human steering
 
 Use when: exploring the design graph, or a human wants to steer design space.
 
-> **Internal routing space only:** never present `dimensions.json` labels to the user as a fixed genre or starter-idea option list. Always elicit the user's own idea first (`../game-director/references/elicitation.md`) before orienting on the graph.
+> **Internal routing space only:** never present `dimensions.json` labels to the user as a fixed genre or starter-idea option list. Always elicit the user's own idea first (`../game-director/references/elicitation.crux.md`) before orienting on the graph.
 
 ## Matrix
 

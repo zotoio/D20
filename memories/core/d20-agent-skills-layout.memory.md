@@ -1,25 +1,27 @@
 ---
 id: "d20sk16"
-title: "D20 v1.6.0 Agent Skills layout: intent tables, references and scripts"
-description: "Each skill is a folder with a SKILL.md under 300 lines (intent decision table plus always-on rules), focused references/ loaded per intent, and deterministic steps in scripts/ with --help. Validate with skills-ref and pnpm run test:skill-tools; measure cost with skill-token-report."
+title: "D20 Agent Skills layout: intent tables, CRUX references and scripts"
+description: "Each skill is a folder with a SKILL.md under 300 lines (intent decision table plus always-on rules), focused references/ loaded per intent, and deterministic steps in scripts/ with --help. Git keeps editable references/*.md sources; the published plugin ships only sibling *.crux.md files plus CRUX.md. Validate with skills-ref, pnpm run test:skill-tools and pnpm run test:crux; measure cost with skill-token-report."
 type: "core"
 strength: 2
 created: 2026-12-30
 modified: 2026-12-30
 source: "d20-v1.6.0-agent-skills-refactor"
-tags: [agent-skills, skill-layout, intent-table, token-budget, v1-6-0, validation]
+tags: [agent-skills, skill-layout, intent-table, token-budget, v1-6-0, v1-7-0, crux, validation]
 ---
 
 ## Layout decision
 
 - `SKILL.md` holds frontmatter, always-on rules, an intent decision table (`Intent or trigger` | `What to do` | `Load reference / run script`), and a `Done when` list. Hard limit 300 lines; the validator warns above 150.
-- One focused `references/<capability>.md` per table row, loaded only when that intent comes up. Shared guidance (build modes, production gates, adaptive quality, security and cost) lives once in `game-director/references/` and is linked from other skills.
+- One focused reference per table row, loaded only when that intent comes up. Shared guidance (build modes, production gates, adaptive quality, security and cost) lives once in `game-director/references/` and is linked from other skills.
+- v1.7.0: git keeps editable `references/<capability>.md` sources. Decision tables and inter-reference links point at `references/<capability>.crux.md`. The published plugin (`plugin-package.json`, `scripts/pack-plugin.mjs`) ships only those `.crux.md` files plus `CRUX.md` once. No runtime loader and no plain `.md` fallback.
 - Deterministic work (scaffolds, configs, gate checks, asset and video conversion, deploy and purge) lives in `scripts/` with `--help`, an exit-code contract and env-var-only secrets.
 
 ## Checks
 
 - `skills-ref validate skills/<name>` for all 19 skills (Agent Skills reference validator).
-- `pnpm run test:skill-tools` checks intent tables and links, the line limit, orphan references, the adaptive gate, the routing fixture (`scripts/fixtures/routing-qa.json`), and package-and-ship safety guards.
+- `pnpm run test:skill-tools` checks intent tables and links, the line limit, orphan `.crux.md` references, the adaptive gate, the routing fixture (`scripts/fixtures/routing-qa.json`), and package-and-ship safety guards.
+- `pnpm run test:crux` runs `scripts/crux-check.mjs` (missing/stale `.crux.md` vs source `cksum`), `scripts/pack-plugin.mjs --check` (packed plugin has no original reference `.md`), and routing QA plus Fast Track smoke against the packed tree.
 - `node scripts/skill-token-report.mjs --before origin/main --scenario scripts/fixtures/token-scenario-fast-track.json` estimates the tokens a typical run loads. Tokens are chars / 4.
 
 ## Decisions and limits

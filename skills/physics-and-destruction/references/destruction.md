@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Destructible Props & Crash Pattern
 
 Use when: props, vehicles or structures must break, fracture or throw debris.

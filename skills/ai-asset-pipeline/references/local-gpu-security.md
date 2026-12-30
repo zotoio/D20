@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Local GPU dependency security (OSV)
 
 ## Daily agent-surface scan (prompt injection, env vars, tokens)

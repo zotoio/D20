@@ -22,5 +22,5 @@ tags: [adaptive-quality, demos-quality, quality-gate, v1-5-0, ultra-60fps, mobil
 
 - Block shipping unless adaptive quality is wired in, the QA matrix is recorded (`390x844` DPR 3 6× throttle; 1080p 4× throttle; Ultra 60 fps locked), mobile holds a stable locked 30/40/60 with p90 within 10% of target and no quality drop below the starting tier, desktop holds Ultra 60, there is no visible popping, and the manual override works.
 - Keep the existing Ultra 60 fps bar and mobile/touch requirements.
-- Contract: `skills/game-director/references/adaptive-quality.md`.
+- Contract: `skills/game-director/references/adaptive-quality.crux.md`.
 - Gate script: `skills/game-director/scripts/check_adaptive_gate.mjs`. `startingTier` and `minTierReached` must be one of `mobile`, `low`, `medium`, `high`, `ultra`. A missing or unrecognised tier fails the gate and the error lists those valid tiers.

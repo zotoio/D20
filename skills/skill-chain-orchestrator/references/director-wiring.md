@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Wiring into Game Director
 
 Use when: running a chain inside a `game-director` build, including its visual checkpoints.

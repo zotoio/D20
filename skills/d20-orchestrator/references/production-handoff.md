@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # UHD AAA production handoff
 
 Use when: moving from prototype scaffolds to UHD AAA production.
@@ -16,8 +20,8 @@ No local GPU work until the user approves `design/game-brief.md` and a `producti
 
 ## Art direction and LoRAs
 
-For consistent art-direction LoRAs, stacked style + turntable workflows before `TRELLIS.2`, and `.safetensors`-only provenance rules in `production-handoff.json` (`art_direction.lora_preset`, `art_direction.loras`), read `../ai-asset-pipeline/references/lora-pipeline.md`.
+For consistent art-direction LoRAs, stacked style + turntable workflows before `TRELLIS.2`, and `.safetensors`-only provenance rules in `production-handoff.json` (`art_direction.lora_preset`, `art_direction.loras`), read `../ai-asset-pipeline/references/lora-pipeline.crux.md`.
 
 ## Next
 
-Compile and run the handoff: `references/d20-mcp-batches.md`.
+Compile and run the handoff: `references/d20-mcp-batches.crux.md`.

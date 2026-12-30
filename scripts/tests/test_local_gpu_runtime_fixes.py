@@ -210,8 +210,8 @@ class BlenderStudioTests(unittest.TestCase):
         self.assertEqual(head[head.index("--python-exit-code") + 1], "1")
 
     def test_docs_note_visible_active_object_and_wayland_quit(self) -> None:
-        pipeline = (SKILL / "references/local-gpu-pipeline.md").read_text(encoding="utf-8")
-        providers = (SKILL / "references/providers-and-blender.md").read_text(encoding="utf-8")
+        pipeline = (SKILL / "references/local-gpu-pipeline.crux.md").read_text(encoding="utf-8")
+        providers = (SKILL / "references/providers-and-blender.crux.md").read_text(encoding="utf-8")
         for text in (pipeline, providers):
             self.assertIn("5.2.1", text)
             self.assertIn("active_object", text)

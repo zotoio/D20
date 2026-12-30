@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Groove-to-Boost Tension Build and Ultra-Bass Drop (`GrooveDropController`)
 
 Use when: a boost or overdrive meter should charge from groove quality, build tension, and drop on activation.

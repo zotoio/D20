@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Sky, Haze, Reflections and Post-Processing
 
 Use when: adding bloom, tone mapping, a physical sky, haze or scene reflections.

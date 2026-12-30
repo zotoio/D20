@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Novelty gate
 
 Use when: checking novelty or clone risk before a design branch or art spend.
 
-**Standing rule:** always bias walks and Jev feeds toward **novel variants or complete breaks** from existing games and pop culture (`../game-director/references/novelty-and-tropes.md`; runtime `<plugin-root>/scripts/skill-chains/novelty-steer.mjs`). Saturated default cells are demoted.
+**Standing rule:** always bias walks and Jev feeds toward **novel variants or complete breaks** from existing games and pop culture (`../game-director/references/novelty-and-tropes.crux.md`; runtime `<plugin-root>/scripts/skill-chains/novelty-steer.mjs`). Saturated default cells are demoted.
 
 ## Gate
 

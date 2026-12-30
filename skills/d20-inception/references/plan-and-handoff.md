@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Plan approval and handoff
 
 Use when: getting plan approval, then handing off to `/z-spec-create` and `/z-spec-execute`.

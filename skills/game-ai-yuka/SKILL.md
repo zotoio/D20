@@ -4,7 +4,7 @@ description: "Build enemy AI, NPC behaviour and companion AI with Yuka in Three.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: Mugen87/yuka, Donchitos/Claude-Code-Game-Studios
 ---
 
@@ -15,6 +15,8 @@ Use **`yuka`** (`@^0.7.8`, MIT, zero runtime dependencies) to give enemies, guar
 ```bash
 pnpm add yuka
 ```
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -30,13 +32,13 @@ pnpm add yuka
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Add AI to a Three.js or Phaser game | Keep it in `src/systems/AiSystem.ts`; sync meshes or sprites with a render component callback | `references/entity-sync.md` |
-| Chase, flee, wander, patrol, avoid walls, flocking, boids, companion follow | Stack weighted steering behaviours; turn on neighbourhood updates for group behaviours | `references/steering.md` |
-| Stealth, line of sight, guards that see and remember | `Vision` with blocking obstacles plus `MemorySystem`; investigate the last sensed position | `references/perception.md` |
-| Pathfinding around level geometry | Load a low-poly walkable GLB or build polygons; follow the returned path | `references/navmesh.md` |
-| State machine or goal-driven decisions | `StateMachine` for patrol, investigate, chase, attack; `Think` with goal evaluators when choices compete | `references/yuka-patterns.md` |
-| TypeScript errors, missing types | Copy the declaration shim | `references/typescript.md` |
-| Is Yuka maintained, safe or worth adding? | State the status plainly before adding it | `references/maintenance.md` |
+| Add AI to a Three.js or Phaser game | Keep it in `src/systems/AiSystem.ts`; sync meshes or sprites with a render component callback | `references/entity-sync.crux.md` |
+| Chase, flee, wander, patrol, avoid walls, flocking, boids, companion follow | Stack weighted steering behaviours; turn on neighbourhood updates for group behaviours | `references/steering.crux.md` |
+| Stealth, line of sight, guards that see and remember | `Vision` with blocking obstacles plus `MemorySystem`; investigate the last sensed position | `references/perception.crux.md` |
+| Pathfinding around level geometry | Load a low-poly walkable GLB or build polygons; follow the returned path | `references/navmesh.crux.md` |
+| State machine or goal-driven decisions | `StateMachine` for patrol, investigate, chase, attack; `Think` with goal evaluators when choices compete | `references/yuka-patterns.crux.md` |
+| TypeScript errors, missing types | Copy the declaration shim | `references/typescript.crux.md` |
+| Is Yuka maintained, safe or worth adding? | State the status plainly before adding it | `references/maintenance.crux.md` |
 
 ## Done when
 

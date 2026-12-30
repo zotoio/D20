@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # UniRig and Kimodo
 
 Use when: a body no preset fits needs auto-rigging, or a movement must be generated from text.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Decision Logic: State Machine and Goal Evaluators
 
 Use when: enemies switch between patrol, investigate, chase and attack, or pick between competing goals.

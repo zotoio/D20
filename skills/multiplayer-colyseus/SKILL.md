@@ -4,7 +4,7 @@ description: "Add server-authoritative online multiplayer to a game with Colyseu
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: colyseus/colyseus, Donchitos/Claude-Code-Game-Studios
 ---
 
@@ -17,10 +17,12 @@ pnpm add colyseus @colyseus/core @colyseus/schema zod   # server
 pnpm add @colyseus/sdk                                  # client; replaces legacy colyseus.js
 ```
 
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
+
 ## Always-on rules
 
 - **Server is authoritative.** Clients send input intents (`{ seq, dx, dy, action }`), never final coordinates, health or score. Validate and rate-limit every message.
-- **Listen on `127.0.0.1`** until every rule in `references/security-hardening.md` is applied.
+- **Listen on `127.0.0.1`** until every rule in `references/security-hardening.crux.md` is applied.
 - **Fail closed on `JWT_SECRET`:** refuse to boot unless it is at least 32 bytes. The default `onAuth` accepts any token when it is unset, and accepts tokenless clients even when it is set.
 - **Monitor (`/colyseus`) and playground are never public:** monitor behind strong auth or an admin network; playground only when `NODE_ENV !== "production"`.
 - **Override `uuid >=11.1.1` and `semver >=7.8.6`** in `pnpm-workspace.yaml` when auth or monitor is installed.
@@ -30,11 +32,11 @@ pnpm add @colyseus/sdk                                  # client; replaces legac
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Online multiplayer or co-op from scratch | Shared schema, authoritative 20 Hz room, SDK client | `references/colyseus-018-recipes.md` |
-| Lobby, rooms, matchmaking, turn-based, state sync | Define rooms, filter and list them, replicate gameplay state only | `references/rooms-and-matchmaking.md` |
-| Lag, jitter, client prediction, interpolation | 100 ms interpolation buffer; reconcile by acknowledged `seq` | `references/netcode.md` |
-| Reconnection after drops | `allowReconnection(client, 15)` on the server; drop and reconnect handlers on the client | `references/netcode.md` |
-| Sign-in, deploy, monitor, playground, tunnel, dependency audit | Apply all the hardening before leaving loopback | `references/security-hardening.md` |
+| Online multiplayer or co-op from scratch | Shared schema, authoritative 20 Hz room, SDK client | `references/colyseus-018-recipes.crux.md` |
+| Lobby, rooms, matchmaking, turn-based, state sync | Define rooms, filter and list them, replicate gameplay state only | `references/rooms-and-matchmaking.crux.md` |
+| Lag, jitter, client prediction, interpolation | 100 ms interpolation buffer; reconcile by acknowledged `seq` | `references/netcode.crux.md` |
+| Reconnection after drops | `allowReconnection(client, 15)` on the server; drop and reconnect handlers on the client | `references/netcode.crux.md` |
+| Sign-in, deploy, monitor, playground, tunnel, dependency audit | Apply all the hardening before leaving loopback | `references/security-hardening.crux.md` |
 
 ## Done when
 

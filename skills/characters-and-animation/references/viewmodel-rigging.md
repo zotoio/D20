@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Hero-Quality First-Person Viewmodel Rigging & Animation (Mandatory Gate)
 
 Use when: rigging or animating first-person hands, weapons, tools or any held object.

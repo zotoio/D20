@@ -4,7 +4,7 @@ description: "Spec-backed game planning entry point (/D20-inception). Elicits th
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
 ---
 
 # D20 inception
@@ -12,6 +12,8 @@ metadata:
 Bridge Open Game Studio user-first discovery and quick-win framing (legacy stages 1–4, refinement rungs 0–3) with the Zoto Spec System: template-guided interview → brief → approved plan → `/z-spec-create` → `/z-spec-execute`.
 
 Done means the user approved the plan and the new spec is bound to this inception. For immediate quick-win building without specs, use `game-director`.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -28,13 +30,13 @@ Done means the user approved the plan and the new spec is bound to this inceptio
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Start an inception (`/D20-inception`, plan a game with specs) | Take a detailed brief (fill gaps only), a rough idea, or no idea yet. Run `zoto-spec-inception` with the D20 template. | `references/interview.md`; `templates/d20-game-inception.template.yml` |
-| Ensure the Zoto Spec System is installed or upgraded | Run the ensure script before any interview question. Say which version installs and from which URL. Pause if `reloadRequired`. | `references/spec-system-setup.md`; run `node scripts/ensure-spec-system.mjs --help` |
-| Elicit the idea | Ask in the user's own words first; skip what they already answered. Discover from their words if blank. | `../game-director/references/elicitation.md` |
-| Classify and confirm build mode | Run `node <plugin-root>/scripts/classify-build-mode.mjs --text "<brief>"`. Offer the recommended mode first, the other two, and free-text **other**. Record `build_mode`, `mode_reason`, `mode_switch_history`. | `../game-director/references/build-modes.md` |
-| Set the quick-win contract | Capture one verb, one goal, one feedback moment for the first browser slice. | `../game-director/references/elicitation.md`, `../game-director/references/refinement-ladder.md` |
-| Get plan approval | Show `artifacts/d20-inception-plan.md` and wait for an explicit yes. | `references/plan-and-handoff.md` |
-| Hand off to `/z-spec-create` and `/z-spec-execute` | Write the handoff JSON, create the spec, bind it, then execute after it is Ready for Review. | `references/plan-and-handoff.md` |
+| Start an inception (`/D20-inception`, plan a game with specs) | Take a detailed brief (fill gaps only), a rough idea, or no idea yet. Run `zoto-spec-inception` with the D20 template. | `references/interview.crux.md`; `templates/d20-game-inception.template.yml` |
+| Ensure the Zoto Spec System is installed or upgraded | Run the ensure script before any interview question. Say which version installs and from which URL. Pause if `reloadRequired`. | `references/spec-system-setup.crux.md`; run `node scripts/ensure-spec-system.mjs --help` |
+| Elicit the idea | Ask in the user's own words first; skip what they already answered. Discover from their words if blank. | `../game-director/references/elicitation.crux.md` |
+| Classify and confirm build mode | Run `node <plugin-root>/scripts/classify-build-mode.mjs --text "<brief>"`. Offer the recommended mode first, the other two, and free-text **other**. Record `build_mode`, `mode_reason`, `mode_switch_history`. | `../game-director/references/build-modes.crux.md` |
+| Set the quick-win contract | Capture one verb, one goal, one feedback moment for the first browser slice. | `../game-director/references/elicitation.crux.md`, `../game-director/references/refinement-ladder.crux.md` |
+| Get plan approval | Show `artifacts/d20-inception-plan.md` and wait for an explicit yes. | `references/plan-and-handoff.crux.md` |
+| Hand off to `/z-spec-create` and `/z-spec-execute` | Write the handoff JSON, create the spec, bind it, then execute after it is Ready for Review. | `references/plan-and-handoff.crux.md` |
 
 ## Order of work
 

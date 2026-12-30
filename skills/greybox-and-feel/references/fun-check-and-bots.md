@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Fairness Bots and the Fun Check
 
 Use when: a level may be unfair, too easy or too hard, or the game is boring and the user must decide whether the loop is fun (`Rung 3: Objectives & Clarity` / legacy stage 3).

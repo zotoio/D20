@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Local GPU Batch and Hero Asset Build
 
 Use when: running an approved handoff end to end on a local GPU, building one hero asset, or installing the local tools.
 
-Read as needed: `local-gpu-pipeline.md` (install, resume, symptom table, model pins), `local-gpu-security.md` (OSV notes, smoke commands), `mcp-local-setup.md` (D20 MCP), `quality-presets.json`, `upstream-pins.json`.
+Read as needed: `local-gpu-pipeline.crux.md` (install, resume, symptom table, model pins), `local-gpu-security.crux.md` (OSV notes, smoke commands), `mcp-local-setup.crux.md` (D20 MCP), `quality-presets.json`, `upstream-pins.json`.
 
 ## Install
 
@@ -24,7 +28,7 @@ Or use **D20 MCP** (`mcp/d20_mcp_server.py`): `d20_handoff_compile` → `d20_bat
 
 ## One-command hero asset build
 
-`scripts/hero_asset_build.py` (`d20-hero-asset`, MCP `d20_hero_asset_build`) chains ComfyUI (+ optional `.safetensors` LoRA) → TRELLIS.2 → Blender 5.2.1 visible postprocess (`<25k`-tri GLB export with no-splash, no-Cycles-enumeration, and Wayland quit SIGSEGV salvage) → multi-angle turntable contact sheet (`<id>_turntable_sheet.png`) → optional Jev asset visual-QA gate. Full flags: `visual-qa-and-workflows.md`.
+`scripts/hero_asset_build.py` (`d20-hero-asset`, MCP `d20_hero_asset_build`) chains ComfyUI (+ optional `.safetensors` LoRA) → TRELLIS.2 → Blender 5.2.1 visible postprocess (`<25k`-tri GLB export with no-splash, no-Cycles-enumeration, and Wayland quit SIGSEGV salvage) → multi-angle turntable contact sheet (`<id>_turntable_sheet.png`) → optional Jev asset visual-QA gate. Full flags: `visual-qa-and-workflows.crux.md`.
 
 ```bash
 python3 <this-skill-dir>/scripts/hero_asset_build.py \

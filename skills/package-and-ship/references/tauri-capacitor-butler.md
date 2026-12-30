@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Tauri 2 and Capacitor 9 Packaging
 
 Use when: packaging a web game for desktop (PC, Mac, Linux) with Tauri 2, or for iOS and Android with Capacitor 9.
 
-itch.io uploads with `butler` are in `release-and-butler.md`. Before packaging, run the shipping security scan in `shipping-security.md`.
+itch.io uploads with `butler` are in `release-and-butler.crux.md`. Before packaging, run the shipping security scan in `shipping-security.crux.md`.
 
 ## Tauri 2 setup
 

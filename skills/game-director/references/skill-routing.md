@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Skill Routing: Match the Need to a Specialist Skill
 
 Use when: the brief is clear and you need the right specialist skill for a phase.

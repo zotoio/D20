@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Architecture — Skill Chains + Design Graph
 
 Use when: running or inspecting the skill chain, generating or replaying the LLM feed, choosing model tiers, or tuning token use.
@@ -39,7 +43,7 @@ node skills/game-director/scripts/probe_credentials.mjs   # includes TYPESAFE_AP
 
 - No new npm dependencies for the runtime (Node built-ins only).
 - Secrets only in env; the memory store refuses `api_key` / `sk-` shaped payloads.
-- Image / Box requests send `TypeSafe-Danger-Zone-Images: true` only when needed (dreamer-ready upstream feature — see `references/gaps.md`).
+- Image / Box requests send `TypeSafe-Danger-Zone-Images: true` only when needed (dreamer-ready upstream feature — see `references/gaps.crux.md`).
 - Confirm before paid live Jev spend.
 
 ## Goals
@@ -84,7 +88,7 @@ node skills/game-director/scripts/probe_credentials.mjs   # includes TYPESAFE_AP
 
 ## 1024-node matrix
 
-Axes, edges, walks, and human steering: `references/design-graph.md`.
+Axes, edges, walks, and human steering: `references/design-graph.crux.md`.
 
 ## Evolution
 

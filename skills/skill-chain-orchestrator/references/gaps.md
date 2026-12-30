@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Gaps & Naming Notes
 
 Use when: asked about "Bok", or another surface the runtime may not support.

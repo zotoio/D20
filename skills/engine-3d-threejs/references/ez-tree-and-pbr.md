@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # EZ-Tree Foliage, PBR Lighting & Shader Recipes
 
 Use when: adding procedural trees or forests, or setting up PBR lighting and HDR post-processing.

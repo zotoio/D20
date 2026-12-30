@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- **CRUX skill references:** All 120 `skills/*/references/*.md` files stay in git as editable sources (`crux: true`). Each has a sibling `<name>.crux.md` compressed with CRUX-Compress v2.11.8. `SKILL.md` keeps its Agent Skills name; frontmatter `name` / `description` and the decision-table intent column stay in plain English. Decision-table links and inter-reference links point at `.crux.md`. `SKILL.md` bodies stay plain.
+- **Published package:** `plugin-package.json` and `scripts/pack-plugin.mjs` omit original reference `.md` files so installed plugins ship only the `.crux.md` files plus `CRUX.md` once as the decoding spec. There is no runtime loader and no plain `.md` fallback. zoto-agents sync should exclude original `skills/*/references/*.md` (keep `*.crux.md`) to match this package.
+- **Checks:** `scripts/crux-check.mjs` fails if any `.crux.md` is missing or stale against the POSIX `cksum` of its source. `scripts/pack-plugin.mjs --check` fails if the packed tree still contains original reference `.md` files. `pnpm run test:crux` also runs routing QA (8/8) and the Fast Track smoke test against the packed tree.
+- **Tokens:** Estimates use ceil(chars / 4), matching v1.6.0. Reference sources total 99,737 tokens; compressed files total 98,433 (1%). Fast Track references drop from 9,295 to 8,409 tokens, but loading `CRUX.md` once (6,904) makes the Fast Track run 21,876 tokens versus the v1.6.0 baseline of 15,604. Quality was kept ahead of the CRUX ≤25% ratio, so many already-compact references grew after the wrapper. `SKILL.md` files were left plain.
+
 ## 1.6.1
 
 - **Adaptive quality gate:** `skills/game-director/scripts/check_adaptive_gate.mjs` now rejects a QA run whose `startingTier` is missing or unrecognised. Previously `tierRank()` returned `-1` for those values, so the "no quality drop below starting tier" check could pass without a valid starting tier. The failure message lists the valid tiers (`mobile`, `low`, `medium`, `high`, `ultra`). `minTierReached` is checked the same way. Tests cover a missing tier, a misspelled tier, and a valid tier.

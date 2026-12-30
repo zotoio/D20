@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Local GPU pipeline (zoto / RTX 4090)
 
 ## Install (dry-run first)
@@ -74,7 +78,7 @@ This applies the `ogs_trellis2_path.pth` import hook, `flash-attn==2.8.3.post2` 
 | Segfault on exit in `wl_egl_window_destroy` (Wayland, signal 11) | Upstream Blender/GHOST Wayland teardown — even a probe that only opens/quits | **Not fixable in D20 Python.** Script writes `{out}.glb.ogs_done.json` with per-run id after exports; visible adapter salvages SIGSEGV (`-11`/`139`) only when that marker + fresh valid LODs match the run, then continues compression. Other nonzero exits / missing / stale / bad GLBs still fail. Track upstream fixes beyond **5.2.1 LTS**. |
 | GLB >30k tris after TRELLIS.2 | decimation default + postprocess quad math | Batch budget / `OGS_TRELLIS2_DECIMATION`; Blender decimates triangle soups correctly |
 
-Full CUDA/extension notes: `trellis-and-material-maker.md` § Installer strategies.
+Full CUDA/extension notes: `trellis-and-material-maker.crux.md` § Installer strategies.
 
 ComfyUI must listen on `127.0.0.1:8188` only. One GPU job at a time (file lock in `.ogs-cache/local-gpu/gpu.lock`).
 
@@ -100,7 +104,7 @@ Set in batch manifest `studio.visible_blender: true` (required for Andrew’s st
 
 ## ComfyUI LoRAs (`.safetensors` only)
 
-Place verified `.safetensors` LoRAs under `<install_root>/src/comfyui/models/loras/` (`setup_local_gpu.py --diagnose` flags any legacy `.ckpt`/`.pt`/`.bin` pickle files). Use `scripts/lora_workflow.py` and see `references/lora-pipeline.md` for single/stacked `LoraLoader` / `LoraLoaderModelOnly` templates (`flux_lora_concept.api.json`, `sdxl_lora_concept.api.json`, `turntable_lora_sheet.api.json`), curated presets (`references/lora-presets.json`), provenance requirements, and bespoke 10–20 frame art-bible training.
+Place verified `.safetensors` LoRAs under `<install_root>/src/comfyui/models/loras/` (`setup_local_gpu.py --diagnose` flags any legacy `.ckpt`/`.pt`/`.bin` pickle files). Use `scripts/lora_workflow.py` and see `references/lora-pipeline.crux.md` for single/stacked `LoraLoader` / `LoraLoaderModelOnly` templates (`flux_lora_concept.api.json`, `sdxl_lora_concept.api.json`, `turntable_lora_sheet.api.json`), curated presets (`references/lora-presets.json`), provenance requirements, and bespoke 10–20 frame art-bible training.
 
 ## Evolution
 

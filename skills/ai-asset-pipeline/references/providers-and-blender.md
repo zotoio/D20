@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Asset Providers & Headless Blender Reference
 
 ## Provider Matrix (Confirm Spend Before First Paid Call)

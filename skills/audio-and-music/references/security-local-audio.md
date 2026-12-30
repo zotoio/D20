@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Local Audio Security and Privacy Guardrails
 
 Use when: installing or running a local audio server or model, handling keys, or loading checkpoints.
 
-Audio-specific rules from the audit. Shared credential, spend, licence, loopback, and package-manager rules: `../game-director/references/security-and-cost.md`.
+Audio-specific rules from the audit. Shared credential, spend, licence, loopback, and package-manager rules: `../game-director/references/security-and-cost.crux.md`.
 
 - **Loopback only:** Bind ACE-Step 1.5 to `--host 127.0.0.1` unless `ACESTEP_API_KEY` is explicitly set. Never run ACE-Step v1 `infer-api.py` / `trainer-api.py` (hardcoded unauthenticated `0.0.0.0:8000` + arbitrary `output_path` write) or `kokoro/demo/app.py` (hardcoded unauthenticated `0.0.0.0:40001`). Never pass `--share` to Gradio UIs.
 - **Secrets in env vars only:** Set `ACESTEP_API_KEY` and `HF_TOKEN` via environment variables; never write plaintext keys to `.claude/skills/acestep/scripts/config.json` or CLI `--api-key`.

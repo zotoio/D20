@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Phaser 4 Traps & v3 → v4 Migration Quick Reference
 
 Use when: writing Phaser code, porting from Phaser 3, or debugging filters, sizing, pixel art, listeners, physics or touch.

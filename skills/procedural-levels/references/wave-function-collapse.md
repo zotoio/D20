@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # WaveFunctionCollapse
 
 Use when: the layout or texture should imitate an example picture you drew.

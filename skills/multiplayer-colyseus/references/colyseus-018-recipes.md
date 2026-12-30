@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Colyseus 0.18 Server & Client Copy-Ready Recipes
 
 Use when: writing the shared schema, the authoritative room, or the client connection.
@@ -116,4 +120,4 @@ export async function connectArena(endpoint = "ws://127.0.0.1:2567") {
 
 ## Security Overrides (When Using `@colyseus/auth` or `@colyseus/monitor`)
 
-Set the `uuid` and `semver` overrides, and apply the rest of the hardening, as described in [security-hardening.md](security-hardening.md).
+Set the `uuid` and `semver` overrides, and apply the rest of the hardening, as described in [security-hardening.crux.md](security-hardening.crux.md).

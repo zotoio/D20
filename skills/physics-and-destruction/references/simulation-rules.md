@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Core Simulation Rules
 
 Use when: wiring the physics loop, fixing tunneling or jitter, adding sensors, or cleaning up on restart.

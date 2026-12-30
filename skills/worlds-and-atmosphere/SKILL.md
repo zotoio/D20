@@ -4,13 +4,15 @@ description: "Light a finished grey-box Three.js game and turn it into a place w
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: IanCadle/Ultra-Water, maxliebscher/WeedsJS, ZyFou/ProceduralTerrains, takram-design-engineering/three-geospatial, pmndrs/postprocessing
 ---
 
 # Worlds & Atmosphere
 
 Light first, then build the world: stages 5 and 6 of the eight stages in `game-director`. Done means the mood is approved by the user, the player, danger and way forward still read at a glance, and the frame budget holds on the target hardware.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -27,15 +29,15 @@ Light first, then build the world: stages 5 and 6 of the eight stages in `game-d
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Light a grey-box level, set the mood or colour plan | One low sun, sky-coloured horizon fog, squint test, bloom only on glowing things. | `references/lighting.md` |
-| Pick libraries, three.js version or renderer (`postprocessing`, three-geospatial, WeedsJS, ProceduralTerrains, Ultra Water) | Check the matrix and do-not-combine list, run the stack check, scaffold with the version it prints. | `references/compatibility-and-budgets.md`; run `node ../game-director/scripts/check_stack.mjs weedsjs postprocessing` |
-| Bloom, anti-aliasing, vignette or tone mapping | Use `postprocessing` (WebGL) with tone mapping once, in the last effect. | `references/sky-and-post.md` |
-| Realistic sky, haze, clouds or time of day | Use `@takram/three-atmosphere`; self-host its files. Skip it for stylised looks. | `references/sky-and-post.md` |
-| Metal, wet ground or mirrors look flat or black | Bake the scene into an environment map once per level; true mirrors on one flat surface only. | `references/sky-and-post.md` |
-| Dense grass, crops or plants | Use WeedsJS from the reviewed commit; keep paths bare. | `references/water-grass-terrain.md` |
-| Huge or endless land, islands, small planets | Use ProceduralTerrains (`three@0.185` only). Skip it for flat arenas. | `references/water-grass-terrain.md` |
-| A sea the game is about, or just a pond | Sea: Ultra Water, alone, with its own image step. Pond: one flat plane with baked reflections. | `references/water-grass-terrain.md` |
-| Too slow, or setting desktop and phone targets | Apply the frame budgets; let adaptive quality lower the fps target before visuals. | `references/compatibility-and-budgets.md`; `../game-director/references/adaptive-quality.md` |
+| Light a grey-box level, set the mood or colour plan | One low sun, sky-coloured horizon fog, squint test, bloom only on glowing things. | `references/lighting.crux.md` |
+| Pick libraries, three.js version or renderer (`postprocessing`, three-geospatial, WeedsJS, ProceduralTerrains, Ultra Water) | Check the matrix and do-not-combine list, run the stack check, scaffold with the version it prints. | `references/compatibility-and-budgets.crux.md`; run `node ../game-director/scripts/check_stack.mjs weedsjs postprocessing` |
+| Bloom, anti-aliasing, vignette or tone mapping | Use `postprocessing` (WebGL) with tone mapping once, in the last effect. | `references/sky-and-post.crux.md` |
+| Realistic sky, haze, clouds or time of day | Use `@takram/three-atmosphere`; self-host its files. Skip it for stylised looks. | `references/sky-and-post.crux.md` |
+| Metal, wet ground or mirrors look flat or black | Bake the scene into an environment map once per level; true mirrors on one flat surface only. | `references/sky-and-post.crux.md` |
+| Dense grass, crops or plants | Use WeedsJS from the reviewed commit; keep paths bare. | `references/water-grass-terrain.crux.md` |
+| Huge or endless land, islands, small planets | Use ProceduralTerrains (`three@0.185` only). Skip it for flat arenas. | `references/water-grass-terrain.crux.md` |
+| A sea the game is about, or just a pond | Sea: Ultra Water, alone, with its own image step. Pond: one flat plane with baked reflections. | `references/water-grass-terrain.crux.md` |
+| Too slow, or setting desktop and phone targets | Apply the frame budgets; let adaptive quality lower the fps target before visuals. | `references/compatibility-and-budgets.crux.md`; `../game-director/references/adaptive-quality.crux.md` |
 
 ## Start here
 

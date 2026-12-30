@@ -21,7 +21,7 @@ Every game built with Open Game Studio follows standing studio rules — **seque
 5. **All intros and finished games must have an adaptive soundtrack (Art Direction & Audio / Release rungs).**
    Start with zero-asset `jsfxr` SFX in Core Loop Feel, then wire an adaptive soundtrack that dynamically responds to gameplay state, intensity, speed, transitions, and beats — never silent and never a flat static loop — built on our 4-pillar local audio stack (**Tone.js + ACE-Step + jsfxr + Kokoro-82M** in `skills/audio-and-music/SKILL.md`).
 6. **Engine sounds, shooting, and other action sounds must become part of the music during play, and the music must adapt to player actions while still owning its overall track-specific music seed (Art Direction & Audio rung).**
-   Each track/level/biome owns a deterministic `MusicSeed`; engines are multi-layered bassy synths locked to the active chord, action/weapon SFX are scale-tuned and micro-quantized, sequences of player actions (accelerate/brake/shoot) feed a rolling 1–2 bar `ActionPhraseLooper` whose groove score charges the boost bar and cranks a tension build into an Ultra-Bass Drop on boost/overdrive, and player telemetry feeds back into fills, ducking, and filter sweeps (`skills/audio-and-music/references/sfx-and-voice-pipeline.md`).
+   Each track/level/biome owns a deterministic `MusicSeed`; engines are multi-layered bassy synths locked to the active chord, action/weapon SFX are scale-tuned and micro-quantized, sequences of player actions (accelerate/brake/shoot) feed a rolling 1–2 bar `ActionPhraseLooper` whose groove score charges the boost bar and cranks a tension build into an Ultra-Bass Drop on boost/overdrive, and player telemetry feeds back into fills, ducking, and filter sweeps (`skills/audio-and-music/references/sfx-and-voice-pipeline.crux.md`).
 7. **Promote reusable subsystems into shared workspace packages (`packages/*`).**
    Across multi-game/demo workspaces, extract shared subsystems (`@demos/audio`, `@demos/guidance` for mechanic onboarding & Help Codex, `@demos/quality` for capability-based adaptive quality, `@demos/render` for NaN-safe HDR/PBR/terrain/water shaders, `@demos/film` for `zoto` GPU capture) into `packages/*` instead of duplicating them inside individual `games/*` folders.
 8. **Security scanning and no Docker Hub publish (Intro Video & Release rung).**
@@ -122,7 +122,7 @@ D20 packages three composable local-GPU / WebGL workflows as one-command CLIs (e
 | **60 fps WebGL Capture** | `d20-capture-webgl` (`skills/package-and-ship/scripts/capture_webgl_60fps.mjs`) | `d20_capture_webgl` | Loopback Playwright real-GPU (`--enable-gpu`) fixed-step frame capture → `ffmpeg` 1080p60 MP4 (optional `--nvenc`, `--tilt-shift`, `--subtitles`, `--audio --loudnorm`) → 4 keyframes (`hero_closeup`, `wide_shot`, `action_frame`, `hud_frame`) + `poster.png` → optional Jev visual-QA |
 | **Jev Visual-QA Gate** | `d20-visual-qa` (`skills/ai-asset-pipeline/scripts/visual_qa_jev.py`) | `d20_visual_qa` | Cheap deterministic TypeSafe Jev vision gate (`--mode asset` & `--mode gameplay`, `JEV_API_KEY` env-only, `--dry-run` / `--mock` CI-safe) returning structured `pass`, `score`, `findings`, and `fix_instructions` |
 
-See [`skills/ai-asset-pipeline/references/visual-qa-and-workflows.md`](./skills/ai-asset-pipeline/references/visual-qa-and-workflows.md) for full CLI flags, JSON schema, and rubric details.
+See [`skills/ai-asset-pipeline/references/visual-qa-and-workflows.crux.md`](./skills/ai-asset-pipeline/references/visual-qa-and-workflows.crux.md) for full CLI flags, JSON schema, and rubric details.
 
 ---
 
@@ -189,6 +189,8 @@ The agent loads **`game-director`** (or **`d20-inception`** when invoked), turns
 
 Each skill is a folder under `skills/<name>/` with a `SKILL.md` (frontmatter, an intent decision table, always-on rules, and a `Done when` list) and optional `references/`, `scripts/` and `assets/`. The table tells the agent which reference or script to load for each intent, so only what a run needs enters context. Deterministic steps live in `scripts/` with `--help`; secrets are read only from environment variables.
 
+Readable `skills/*/references/*.md` files stay in git as the editable sources. The published plugin ships only the sibling `*.crux.md` files plus `CRUX.md` once as the decoding spec. Build that tree with `pnpm run pack-plugin -- --out <dir>`. `SKILL.md` keeps its name; frontmatter `name` / `description` and the decision-table intent column stay in plain English.
+
 Check the layout with the Agent Skills reference validator, which is installed separately:
 
 ```bash
@@ -219,7 +221,8 @@ This runs:
 - `pnpm run test:build-mode` — unit-tests `scripts/classify-build-mode.mjs` (Fast Track / Staged / Full Studio classification, exact threshold boundaries, escalation & de-escalation logging, CLI persistence).
 - `pnpm run test:quality` — unit-tests the starter `@demos/quality` mirror (capability classification, persistence, governor hysteresis, LOD0 viewmodels).
 - `pnpm run test:skill-chains` — fixture-first skill-chain runtime, model router, Jev Box/image headers, and the seeded **1024-node** design graph (entropy fractal + human steering).
-- `pnpm run test:skill-tools` — checks the Agent Skills layout: every `SKILL.md` stays under 300 lines with an intent decision table whose references and scripts resolve, no orphan reference files, the adaptive-quality gate script (template pass and seeded failures), the eight-intent routing fixture (`scripts/fixtures/routing-qa.json`), and the package-and-ship safety guards (butler live-push refusal, Cloudflare purge dry run, shipping security checks).
+- `pnpm run test:skill-tools` — checks the Agent Skills layout: every `SKILL.md` stays under 300 lines with an intent decision table whose references and scripts resolve, no orphan `.crux.md` reference files, the adaptive-quality gate script (template pass and seeded failures), the eight-intent routing fixture (`scripts/fixtures/routing-qa.json`), and the package-and-ship safety guards (butler live-push refusal, Cloudflare purge dry run, shipping security checks).
+- `pnpm run test:crux` — fails if any `.crux.md` is missing or stale against its source `.md` (`scripts/crux-check.mjs`), packs the plugin without original reference `.md` files (`scripts/pack-plugin.mjs --check`), and runs routing QA plus the Fast Track smoke test against that packed tree.
 
 ---
 

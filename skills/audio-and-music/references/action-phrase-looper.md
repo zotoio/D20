@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Live Player-Action Phrase Looper (`ActionPhraseLooper`)
 
 Use when: player accelerate, brake, and shoot sequences should become a loop the track adapts around, with a groove score.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Hand Input Module
 
 Use when: steering by hand position, pinching to act, or falling back to the keyboard when the camera is unavailable.

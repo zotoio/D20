@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Head, Face and Body Control
 
 Use when: the player steers with their head, face or body instead of a hand.

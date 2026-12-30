@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Local 3D & PBR Texture Generation: TRELLIS, TRELLIS.2 & Material Maker
 
 Verified against `microsoft/TRELLIS` (`193e0502`, MIT), `microsoft/TRELLIS.2` (`75fbf018`, MIT), and `RodZill4/material-maker` (`bc8ed144`, MIT).
@@ -31,7 +35,7 @@ Use `scripts/setup_local_gpu.py` with pins in `references/upstream-pins.json`. S
 6. **Companion sparse decoder path.** `pipeline.json` names `microsoft/TRELLIS-image-large/ckpts/ss_dec_conv3d_16l8_fp16`. `Trellis2ImageTo3DPipeline.from_pretrained` first probes `<model_dir>/<that path>.{json,safetensors}` and only then hits Hugging Face. Installer must place files under `models/trellis2/TRELLIS.2-4B/microsoft/TRELLIS-image-large/ckpts/…`. `--diagnose` must check that runtime path (not only a flat `ckpts/` drop).
 7. **Resume without destruction.** Reuse existing venvs when Python **X.Y** matches (do not compare absolute interpreter paths — uv vs system both report 3.11). Never delete user venvs/models. `OGS_INSTALL_FORCE=1` means "reuse anyway", not "wipe and recreate".
 8. **Isolate independent tools.** A TRELLIS.2 / SkinTokens / Kimodo failure must not abort the others; JSON result lists `failed` and the process exits non-zero. Gated HF models (DINOv3, RMBG-2.0, Stable Audio 3 small-sfx) without `HF_TOKEN` are **warnings**, not hard stops — do not accept licences on the user's behalf.
-9. **Sibling CUDA CLIs need torch first.** Kimodo's pyproject omits torch (NVIDIA container base supplies it); Qwen3-TTS / Stable Audio 3 expect CUDA wheels before editable install. TRELLIS.2 pins `transformers==5.27.1` (DINOv3), installs `flash-attn==2.8.3.post2` from Dao-AILab `cu12torch…` release wheels, and writes `ogs_trellis2_path.pth` (upstream has no packaging metadata). SkinTokens uses the same flash-attn wheel matcher (`2.8.3.post2`). See `references/local-gpu-security.md` for OSV notes and zoto smoke commands.
+9. **Sibling CUDA CLIs need torch first.** Kimodo's pyproject omits torch (NVIDIA container base supplies it); Qwen3-TTS / Stable Audio 3 expect CUDA wheels before editable install. TRELLIS.2 pins `transformers==5.27.1` (DINOv3), installs `flash-attn==2.8.3.post2` from Dao-AILab `cu12torch…` release wheels, and writes `ogs_trellis2_path.pth` (upstream has no packaging metadata). SkinTokens uses the same flash-attn wheel matcher (`2.8.3.post2`). See `references/local-gpu-security.crux.md` for OSV notes and zoto smoke commands.
 
 Resume a partial install on an existing tree:
 

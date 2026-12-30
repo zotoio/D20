@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Scale-Tuned Action SFX and Bidirectional Music Adaptation
 
 Use when: weapons, drifts, pickups, or impacts must play in key, or the music must react to player actions.

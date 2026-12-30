@@ -4,13 +4,15 @@ description: "Build native games and engine-rendered video with Godot 4 (built-i
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics, CoplayDev/unity-mcp, ChiR24/Unreal_mcp
 ---
 
 # Native Engines: Godot 4, Bevy, Unity MCP and Unreal MCP
 
 For games built in a native engine rather than the browser. Done means the project builds cleanly on the installed toolchain, plays, and any capture or editor automation was done safely.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -19,20 +21,20 @@ For games built in a native engine rather than the browser. Done means the proje
 - Godot exits `0` even after a runtime script error: grep output for `SCRIPT ERROR`, and wrap `godot` in `timeout`.
 - Never use `str_to_var()`, `ConfigFile` or `get_var(true)` on untrusted data; it executes code. Use JSON plus validation.
 - Unity and Unreal MCP run code inside the user's live editor: **ask first** and save open scenes.
-- Editor bridges stay on loopback or `stdio`. Shared rules: [security-and-cost.md](../game-director/references/security-and-cost.md).
+- Editor bridges stay on loopback or `stdio`. Shared rules: [security-and-cost.crux.md](../game-director/references/security-and-cost.crux.md).
 
 ## Intent decision table
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Which engine; build gate for a stack | Choose by the user's project and toolchain | `references/stack-choice.md` |
-| Godot 4 scene generation (SceneTree at build time) | Build leaf scenes first, check node counts, then save | `references/godot4-guide.md` |
-| Godot serialization and physics traps | Jolt setting, owner rules, primitive colliders, silent failures | `references/godot-traps.md` |
-| Godot deserialization security: saves, mods, network strings | Ban `str_to_var`, `ConfigFile` and `get_var(true)` on untrusted data | `references/godot-traps.md` |
-| Deterministic movie capture | `--write-movie` with fixed fps, scripted input, then ffmpeg | `references/godot4-guide.md`; release videos: `../package-and-ship/references/intro-video.md` |
-| Bevy game, or offscreen `RenderTarget::Image` capture | Pin versions; dedicated capture binary with manual time steps | `references/bevy-guide.md` |
-| Unity via Unity MCP | Ask first; loopback or `stdio`; `DISABLE_TELEMETRY=true`; never `--no-safety-checks` | `references/unity-and-unreal-mcp.md` |
-| Unreal via EngineWire MCP | Ask first; loopback `127.0.0.1:3000`; OpenTunnel off; keep the capability token out of git and transcripts | `references/unity-and-unreal-mcp.md` |
+| Which engine; build gate for a stack | Choose by the user's project and toolchain | `references/stack-choice.crux.md` |
+| Godot 4 scene generation (SceneTree at build time) | Build leaf scenes first, check node counts, then save | `references/godot4-guide.crux.md` |
+| Godot serialization and physics traps | Jolt setting, owner rules, primitive colliders, silent failures | `references/godot-traps.crux.md` |
+| Godot deserialization security: saves, mods, network strings | Ban `str_to_var`, `ConfigFile` and `get_var(true)` on untrusted data | `references/godot-traps.crux.md` |
+| Deterministic movie capture | `--write-movie` with fixed fps, scripted input, then ffmpeg | `references/godot4-guide.crux.md`; release videos: `../package-and-ship/references/intro-video.crux.md` |
+| Bevy game, or offscreen `RenderTarget::Image` capture | Pin versions; dedicated capture binary with manual time steps | `references/bevy-guide.crux.md` |
+| Unity via Unity MCP | Ask first; loopback or `stdio`; `DISABLE_TELEMETRY=true`; never `--no-safety-checks` | `references/unity-and-unreal-mcp.crux.md` |
+| Unreal via EngineWire MCP | Ask first; loopback `127.0.0.1:3000`; OpenTunnel off; keep the capability token out of git and transcripts | `references/unity-and-unreal-mcp.crux.md` |
 
 ## Done when
 

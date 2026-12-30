@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Client Prediction, Interpolation and Reconnection
 
 Use when: remote players jitter, the local player feels laggy, or brief network drops end matches.

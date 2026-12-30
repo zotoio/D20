@@ -37,4 +37,4 @@ tags: [dependency-security, pytorch, comfyui, ace-step, trellis, gpu, snyk, loca
 
 ## Hardware validation
 
-- Re-validate on **Linux + RTX 4090** after installer/runtime changes: `setup_local_gpu.py --install` for affected tools, then `ogs_tool.py` smoke commands documented in `references/local-gpu-security.md`.
+- Re-validate on **Linux + RTX 4090** after installer/runtime changes: `setup_local_gpu.py --install` for affected tools, then `ogs_tool.py` smoke commands documented in `references/local-gpu-security.crux.md`.

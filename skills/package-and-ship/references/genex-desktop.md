@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Genex Desktop Studio Companion
 
 Use when: the user wants one desktop studio to orchestrate several engines with a visual playtest loop.
@@ -10,4 +14,4 @@ Use when: the user wants one desktop studio to orchestrate several engines with 
 - Get user approval before enabling unsandboxed native editor plugins (`runs-code`). The Blender plugin calls `exec()`.
 - Confirm before enabling paid cloud Genex Tools (`mcp.genex.games/mcp`).
 
-General MCP and spend rules: `../../game-director/references/security-and-cost.md`.
+General MCP and spend rules: `../../game-director/references/security-and-cost.crux.md`.

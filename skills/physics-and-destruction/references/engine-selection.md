@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Physics Engine Selection
 
 Use when: choosing between custom arcade math, Rapier and Jolt, or installing one.

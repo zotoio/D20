@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Game Architecture & Update Order
 
 Use when: structuring a Three.js game loop, adding a system, or making captures and replays reproducible.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Rapier & Jolt Physics Copy-Ready Recipes
 
 Use when: you need copy-ready Rapier 3D, sensor/event queue, character controller or Jolt WASM code.

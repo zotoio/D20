@@ -4,13 +4,15 @@ description: "Add webcam control to a browser game with MediaPipe Tasks Vision. 
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: google-ai-edge/mediapipe
 ---
 
 # Webcam Controls With MediaPipe
 
 Use `@mediapipe/tasks-vision` (`@^1.5.0`, Apache-2.0). Camera input feeds the same `input` object as the keyboard, so the rules never know which one is in use. Done means the game is comfortable with a camera and fully playable without one.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -25,13 +27,13 @@ Use `@mediapipe/tasks-vision` (`@^1.5.0`, Apache-2.0). Camera input feeds the sa
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Camera permission and consent; block usage reporting to Google | Button first, plain explanation, strict CSP, stop tracks on exit | `references/privacy-and-consent.md` |
-| Set up MediaPipe, self-hosted model files | Install, copy wasm, download and verify the model; load only when gestures are turned on | `references/model-setup.md`; run `node scripts/setup_mediapipe.mjs --help` |
-| Steer by hand position, pinch to act | Use the tested module; mirror, measure against hand size | `references/hand-input.md` |
-| Jittery, drifting or flickering control | Smooth, add a dead zone, use two pinch limits, handle a lost hand | `references/feel-and-testing.md` |
-| No camera, access refused, or hand unavailable | Fall back to keyboard or touch with a short message | `references/hand-input.md` |
-| Head, face or body pose control | Swap the landmarker and model; same consent and feel rules | `references/face-and-body.md` |
-| Which actions suit gestures; test without a camera | Pick forgiving actions; test four cases and have the user play a round | `references/feel-and-testing.md` |
+| Camera permission and consent; block usage reporting to Google | Button first, plain explanation, strict CSP, stop tracks on exit | `references/privacy-and-consent.crux.md` |
+| Set up MediaPipe, self-hosted model files | Install, copy wasm, download and verify the model; load only when gestures are turned on | `references/model-setup.crux.md`; run `node scripts/setup_mediapipe.mjs --help` |
+| Steer by hand position, pinch to act | Use the tested module; mirror, measure against hand size | `references/hand-input.crux.md` |
+| Jittery, drifting or flickering control | Smooth, add a dead zone, use two pinch limits, handle a lost hand | `references/feel-and-testing.crux.md` |
+| No camera, access refused, or hand unavailable | Fall back to keyboard or touch with a short message | `references/hand-input.crux.md` |
+| Head, face or body pose control | Swap the landmarker and model; same consent and feel rules | `references/face-and-body.crux.md` |
+| Which actions suit gestures; test without a camera | Pick forgiving actions; test four cases and have the user play a round | `references/feel-and-testing.crux.md` |
 
 ## Done when
 

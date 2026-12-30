@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # 10-Category 3D Visual Scorecard
 
 Score each category `0`–`3` from actual desktop and mobile active-play captures plus canvas-inspector metrics (`drawCalls`, `triangles`, luminance/variance, zero console/page errors):

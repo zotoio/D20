@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Tiled & Pixelorama Headless Asset Pipeline
 
 Use when: building tile maps or pixel-art spritesheets, loading them in Phaser 4, or opening third-party map and sprite files.

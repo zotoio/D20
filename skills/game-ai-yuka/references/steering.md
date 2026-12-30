@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Steering Behaviours
 
 Use when: enemies or companions must chase, flee, wander, patrol, avoid walls, flock or follow.

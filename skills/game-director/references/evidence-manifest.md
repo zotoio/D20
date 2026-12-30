@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Evidence Manifest Contract
 
 Declare the viewport and gameplay states required for a verification pass in `artifacts/evidence.json` before running `package-and-ship/scripts/inspect_canvas.mjs` and `game-director/scripts/check_evidence.py`.

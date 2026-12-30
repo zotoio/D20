@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Stack Selection
 
 Use when: the user's idea is settled and you must choose the engine and libraries, or check whether a library can run on this machine.
@@ -22,7 +26,7 @@ node <this-skill-dir>/scripts/check_stack.mjs rapier three.quarks weedsjs --comm
 - Remote or shareable browser 3D → `engine-3d-threejs` (Three.js + Rapier/Jolt + three.quarks + Tone.js)
 - Desktop native, or deterministic video and cutscene rendering → `engine-native-godot-bevy` (Godot 4 with Jolt Physics, or Bevy for Rust ECS)
 
-Find the specialist skill for each need in `skill-routing.md`.
+Find the specialist skill for each need in `skill-routing.crux.md`.
 
 ## Discipline references (optional)
 

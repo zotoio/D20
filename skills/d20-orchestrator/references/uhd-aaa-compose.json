@@ -90,7 +90,7 @@
       "uhd_additions": [
         {
           "id": "engine-3d-threejs",
-          "path": "skills/engine-3d-threejs/references/visual-scorecard.md",
+          "path": "skills/engine-3d-threejs/references/visual-scorecard.crux.md",
           "load": "reference",
           "why": "UHD evidence pass"
         }
@@ -100,7 +100,7 @@
       "ai_scope": "human_signoff",
       "skills": [
         { "id": "package-and-ship", "path": "skills/package-and-ship/SKILL.md", "load": "skill" },
-        { "id": "game-director", "path": "skills/game-director/references/production-gates.md", "load": "reference" }
+        { "id": "game-director", "path": "skills/game-director/references/production-gates.crux.md", "load": "reference" }
       ]
     }
   }

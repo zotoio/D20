@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Sprite Kits and Animation Loops
 
 Use when: slicing a generated sprite or icon sheet, finding a seamless loop frame, or making small sprites read well.

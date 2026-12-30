@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Evidence Verification & Jev Visual-QA Checkpoints
 
 Use when: a visual checkpoint needs review (lighting lock, hero GLB swap, 60 fps gameplay, intro video), or before you claim a browser game is complete.
@@ -23,7 +27,7 @@ Fix every item in `fix_instructions` and re-run until `pass: true` before escala
 
 ## Evidence manifest for browser games
 
-Before claiming a browser game is complete, declare the expected viewport and state captures in `artifacts/evidence.json` (see `references/evidence-manifest.md`). Capture them with `../package-and-ship/scripts/inspect_canvas.mjs`, then verify coverage:
+Before claiming a browser game is complete, declare the expected viewport and state captures in `artifacts/evidence.json` (see `references/evidence-manifest.crux.md`). Capture them with `../package-and-ship/scripts/inspect_canvas.mjs`, then verify coverage:
 
 ```bash
 python3 <this-skill-dir>/scripts/check_evidence.py ./my-game --manifest artifacts/evidence.json

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Feel: Tuning Order and Starting Values
 
 Use when: controls feel stiff or floaty, hits feel weak, or the camera and screen shake need tuning (`Rung 2: Core Loop Feel` / legacy stage 4).

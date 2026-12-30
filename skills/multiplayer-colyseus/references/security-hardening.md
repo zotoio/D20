@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Colyseus Security Hardening
 
 Use when: exposing a server beyond `127.0.0.1`, adding sign-in, enabling the monitor or playground, or opening a tunnel.
 
-From an audit of `colyseus@0.18.12`. Apply every rule. Shared credential, spend and loopback rules: [security-and-cost.md](../../game-director/references/security-and-cost.md).
+From an audit of `colyseus@0.18.12`. Apply every rule. Shared credential, spend and loopback rules: [security-and-cost.md](../../game-director/references/security-and-cost.crux.md).
 
 ## 1. Fail closed on `JWT_SECRET` (CRITICAL)
 

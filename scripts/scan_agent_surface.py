@@ -97,6 +97,7 @@ ALLOW_ENV_DUMP_PREFIXES = (
     "scripts/scan_agent_surface.py",
     "scripts/tests/",
     "skills/ai-asset-pipeline/references/local-gpu-security.md",
+    "skills/ai-asset-pipeline/references/local-gpu-security.crux.md",
 )
 
 

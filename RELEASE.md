@@ -42,6 +42,17 @@ pnpm run release -- --version 1.2.0 --apply --push --zoto-agents-dir ../zoto-age
 
 6. Creates an **annotated local tag** `v<version>` at the committed release `HEAD` (does not push unless `--push`)
 
+## Published plugin contents
+
+Git keeps editable `skills/*/references/*.md` sources. Installed plugins and the zoto-agents copy must ship only the matching `*.crux.md` files plus `CRUX.md`.
+
+```bash
+pnpm run pack-plugin -- --out /tmp/d20-plugin-pack
+node scripts/pack-plugin.mjs --check --dir /tmp/d20-plugin-pack
+```
+
+When syncing zoto-agents, exclude original `skills/*/references/*.md` files (keep `*.crux.md`) so the marketplace tree matches `plugin-package.json`.
+
 ## Marketplace layout
 
 | Client | Install source |

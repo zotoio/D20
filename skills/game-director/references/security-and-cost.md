@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Credentials, Cost, Licences, and Security Contract
 
 Use when: a task needs an API key, a paid asset or model call, a model download, a local server, an editor MCP, or a publish step.

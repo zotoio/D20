@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Vision and Memory
 
 Use when: enemies must see, lose and remember the player (stealth, guards, kiting).

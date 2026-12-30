@@ -4,7 +4,7 @@ description: "Build real-time fire, smoke, explosions, muzzle flashes, magic tra
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: Alchemist0823/three.quarks, patch-gg/pixelfx, majidmanzarpour/threejs-game-skills
 ---
 
@@ -12,9 +12,11 @@ metadata:
 
 Add readable, cheap particle and impact effects driven by typed gameplay events (`cast`, `impact`, `destroy`). Done means each effect reads in motion, stays inside the particle budget and is disposed with its level. `three.quarks` (`^0.18.0`, MIT) covers realistic batched particles; pixelfx covers pixel and retro games.
 
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
+
 ## Always-on rules
 
-- **Never install `pixelfx` by name.** It is not on npm, so anyone could claim the name. Install only the reviewed commit in `references/pixelfx.md`.
+- **Never install `pixelfx` by name.** It is not on npm, so anyone could claim the name. Install only the reviewed commit in `references/pixelfx.crux.md`.
 - One `BatchedRenderer` per scene; update it once per frame before rendering.
 - Never allocate textures or a `new PointLight()` per burst or hit. Reuse and pool them.
 - Player VFX stay calmer than enemy threats and never hide an incoming telegraph.
@@ -25,13 +27,13 @@ Add readable, cheap particle and impact effects driven by typed gameplay events 
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Fire, smoke, sparks, explosions, ribbons or mesh debris in Three.js | `pnpm add three.quarks`; attach every `ParticleSystem` to the scene's one `BatchedRenderer`. | `references/batched-renderer.md` |
-| The game uses `WebGPURenderer` | Import from `three.quarks/webgpu`; use `QuarksCompositor` if blending must match WebGL. | `references/webgpu.md` |
-| A combat hit, ability or destruction needs to feel strong | Layer anticipation, impact (flash, sparks, hitstop, camera trauma) and aftermath. | `references/impact-layering.md` |
-| Need a soft sprite texture, or load an effect from the visual editor | Generate a few canvas textures at startup; load editor JSON with `QuarksLoader`. | `references/three-quarks-recipes.md` |
-| Too many particles, draw calls or lights, or a mobile target | Check the desktop and mobile budgets and trim to fit. | `references/three-quarks-recipes.md`; `../game-director/references/adaptive-quality.md` |
-| Pixel-art or retro game effects (slashes, explosions, magic, weather) | Use pixelfx on a sprite in Three.js, installed by commit. Skip it for realistic looks. | `references/pixelfx.md` |
-| Effects as spritesheets for Phaser, Godot or Bevy | Render sheets from a checkout of the reviewed commit, outside the game folder. | `references/pixelfx.md` |
+| Fire, smoke, sparks, explosions, ribbons or mesh debris in Three.js | `pnpm add three.quarks`; attach every `ParticleSystem` to the scene's one `BatchedRenderer`. | `references/batched-renderer.crux.md` |
+| The game uses `WebGPURenderer` | Import from `three.quarks/webgpu`; use `QuarksCompositor` if blending must match WebGL. | `references/webgpu.crux.md` |
+| A combat hit, ability or destruction needs to feel strong | Layer anticipation, impact (flash, sparks, hitstop, camera trauma) and aftermath. | `references/impact-layering.crux.md` |
+| Need a soft sprite texture, or load an effect from the visual editor | Generate a few canvas textures at startup; load editor JSON with `QuarksLoader`. | `references/three-quarks-recipes.crux.md` |
+| Too many particles, draw calls or lights, or a mobile target | Check the desktop and mobile budgets and trim to fit. | `references/three-quarks-recipes.crux.md`; `../game-director/references/adaptive-quality.crux.md` |
+| Pixel-art or retro game effects (slashes, explosions, magic, weather) | Use pixelfx on a sprite in Three.js, installed by commit. Skip it for realistic looks. | `references/pixelfx.crux.md` |
+| Effects as spritesheets for Phaser, Godot or Bevy | Render sheets from a checkout of the reviewed commit, outside the game folder. | `references/pixelfx.crux.md` |
 
 ## Start here
 

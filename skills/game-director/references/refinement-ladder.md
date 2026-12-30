@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Quick Win First, Then the Guided Refinement Ladder
 
 Use when: moving a game from the first playable slice toward a finished build, or running a playtest checkpoint.
@@ -8,7 +12,7 @@ The game stays **playable after every single step**. Sequence every standing qua
 
 | Rung (Legacy Stage) | Build Focus | Playtest Checkpoint & Multi-Select Refinement | Done Definition | Skills |
 | --- | --- | --- | --- | --- |
-| **0. Idea Elicitation** (Stage 1: Pitch) | Capture **the user's own idea**; never offer canned game concepts or fixed genre menus. If blank, discover from their words via multi-select questions + free-text `other`. | Reflect back the user's own sentence and check intent (`multi-select` tweaks + `other` grounded in what they said). | One-sentence pitch in the user's words + **one verb, one goal, one feedback moment** recorded in `design/game-brief.md`. | this skill, `elicitation.md` |
+| **0. Idea Elicitation** (Stage 1: Pitch) | Capture **the user's own idea**; never offer canned game concepts or fixed genre menus. If blank, discover from their words via multi-select questions + free-text `other`. | Reflect back the user's own sentence and check intent (`multi-select` tweaks + `other` grounded in what they said). | One-sentence pitch in the user's words + **one verb, one goal, one feedback moment** recorded in `design/game-brief.md`. | this skill, `elicitation.crux.md` |
 | **1. Quick-Win Vertical Slice** (Stage 2: Grey box) | Ship the smallest playable browser core loop in flat grey shapes (real scale, seeded rules separate from visuals, one-key restart). Replace any structural template rules immediately. | **Try it now:** share local URL, controls, and one-line objective. **Stop: let the user play.** | Loads cleanly in browser, playable start→goal/fail→restart in `< 1 s`, zero console errors, user saw the **"try it now"** moment. | `greybox-and-feel` |
 | **2. Core Loop Feel** (Stage 4: Feel) | Tune the primary verb first: input latency, squash/anticipation, hitstop, flash, camera response, starter zero-asset `jsfxr` SFX (`action`, `hit`, `hurt`, `reward`, `end`). | Short playtest: ask **multi-select** refinement questions (+ free-text `other`) derived from what felt snappy vs stiff in their run. | Core verb feels crisp, shake toggle & reduced-motion respected, game still playable after every tweak. | `greybox-and-feel`, `audio-and-music` |
 | **3. Objectives & Clarity** (Stage 3: Fun check) | First-30s readability, telegraphs, risk/reward choices, win/loss feedback, and optional fairness bots over 40 seeds (`run_bots.mjs`). | Playtest & fun check (play three quick rounds): ask **did you want a fourth?** + **multi-select** clarity tweaks (+ `other`). **Only the user passes fun check.** | Goal/danger legible on sight, fast retry, bots pass fairness (if applicable), user confirms fun check (or marked `not confirmed`). | `greybox-and-feel` |
@@ -31,4 +35,4 @@ The game stays **playable after every single step**. Sequence every standing qua
 
 Packaging (Tauri, Capacitor) and publishing (`butler --dry-run` first; **never Docker Hub**) come at Rung 8, and only when requested. Start with `../package-and-ship/SKILL.md`.
 
-For larger jobs, `studio-roles.md` says who owns what when work is split between agents.
+For larger jobs, `studio-roles.crux.md` says who owns what when work is split between agents.

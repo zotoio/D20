@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Godot 4 Scene Builders, Jolt Physics & Capture Guide
 
 Use when: generating Godot scenes, capturing deterministic movies, or writing a safe save loader.

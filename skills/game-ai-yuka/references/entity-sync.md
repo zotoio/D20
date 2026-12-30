@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Entity Manager and Renderer Sync
 
 Use when: adding Yuka AI to a Three.js or Phaser game.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Jev Automated Visual-QA Gate (Mandatory)
 
 Use when: a GLB and turntable have been exported, or gameplay frames need checking.
@@ -10,7 +14,7 @@ If `pass` is `false`, apply `fix_instructions` and re-run until green before esc
 
 It reads `JEV_API_KEY` from the environment only. Use `--dry-run` or `--mock` in CI.
 
-Modes, rubric ids, exit codes and the gameplay gate: `visual-qa-and-workflows.md`. Evidence manifest and Jev checkpoints across the studio: `../../game-director/references/evidence-and-qa.md`.
+Modes, rubric ids, exit codes and the gameplay gate: `visual-qa-and-workflows.crux.md`. Evidence manifest and Jev checkpoints across the studio: `../../game-director/references/evidence-and-qa.crux.md`.
 
 ## Script
 

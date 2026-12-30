@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # D20 One-Command Workflows & Jev Automated Visual-QA Gate
 
 Three composable, deterministic CLIs (also exposed as D20 MCP tools in `mcp/d20_mcp_server.py`) that take a game from hero asset generation through 1080p60 WebGL capture with a cheap **TypeSafe Jev vision visual-QA gate** at every visual checkpoint before burning frontier tokens or waiting on manual review.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Unity MCP (`CoplayDev/unity-mcp`) & Unreal EngineWire MCP (`ChiR24/Unreal_mcp`)
 
 Use when: connecting to an existing Unity or Unreal editor project over MCP.

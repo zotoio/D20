@@ -4,7 +4,7 @@ description: "Deterministic, evolving skill chains routed by TypeSafe Jev (Noul,
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
 ---
 
 # Skill Chain Orchestrator (Jev + Design Graph)
@@ -12,6 +12,8 @@ metadata:
 Owns **decision routing** for Open Game Studio: reproducible skill chains, build-mode routing, a **1024-node** design graph, and TypeSafe **Jev** as the bulk decision engine. Done means the chain ran with a reproducible fingerprint, novelty was cleared before art spend, and the next specialist skill is chosen.
 
 The runtime lives at `<plugin-root>/scripts/skill-chains/` (shared across skills, not under this skill folder). Import surface: `<plugin-root>/scripts/skill-chains/index.mjs`.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -28,17 +30,17 @@ The runtime lives at `<plugin-root>/scripts/skill-chains/` (shared across skills
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Run or inspect the skill chain | Run the `game-production` chain (fixture Jev by default). Read only what you need. | `references/architecture.md`; run `node <plugin-root>/scripts/skill-chains/cli.mjs --help` |
-| Wire chains into `game-director` | After the user's idea and quick-win loop are recorded, orient on the graph, run the chain, persist memory, then continue phase skills. | `references/director-wiring.md`, `../game-director/references/elicitation.md` |
-| Set or change build mode | Classify with `<plugin-root>/scripts/classify-build-mode.mjs`; record switches. | `../game-director/references/build-modes.md` |
-| Check novelty or clone risk | Step `S02b_novelty_gate` decides clone risk, novelty path, and break strength before the branch Choice. | `references/novelty-gate.md`, `../game-director/references/novelty-and-tropes.md` |
-| Explore the 1024-node design graph | `graph` for a summary, `walk` for a seeded entropy walk. | `references/design-graph.md` |
-| Human steering of design space | `steer --memory <path>` to pin or reshape; never store secrets. | `references/design-graph.md` |
-| Call Jev (Noul, Choice, Score, Box, images) | Use only verified fields. Live mode needs `TYPESAFE_API_KEY` or `JEV_API_KEY`; check with `node ../game-director/scripts/probe_credentials.mjs`. | `references/api-contract.md` |
-| Generate or replay the LLM feed, choose model tiers, tune tokens | `--feed deterministic` offline; `--feed ollama` or `openai` live with `--feed-cache` for replay. | `references/architecture.md` |
-| Reuse scores, boxes, or entropy for routing | Apply the reuse rule with its safeguard; quality safeguards always win. | `references/unconventional-rubrics.md` |
-| Visual checkpoint (hero GLB turntable, 60 fps WebGL capture) | Run the Jev visual-QA gate (`d20-visual-qa` / MCP `d20_visual_qa`) before frontier qualitative review. | `references/director-wiring.md`; `../ai-asset-pipeline/scripts/visual_qa_jev.py` |
-| "Bok", multipart upload, or another unsupported surface | Check documented gaps; do not invent APIs. | `references/gaps.md` |
+| Run or inspect the skill chain | Run the `game-production` chain (fixture Jev by default). Read only what you need. | `references/architecture.crux.md`; run `node <plugin-root>/scripts/skill-chains/cli.mjs --help` |
+| Wire chains into `game-director` | After the user's idea and quick-win loop are recorded, orient on the graph, run the chain, persist memory, then continue phase skills. | `references/director-wiring.crux.md`, `../game-director/references/elicitation.crux.md` |
+| Set or change build mode | Classify with `<plugin-root>/scripts/classify-build-mode.mjs`; record switches. | `../game-director/references/build-modes.crux.md` |
+| Check novelty or clone risk | Step `S02b_novelty_gate` decides clone risk, novelty path, and break strength before the branch Choice. | `references/novelty-gate.crux.md`, `../game-director/references/novelty-and-tropes.crux.md` |
+| Explore the 1024-node design graph | `graph` for a summary, `walk` for a seeded entropy walk. | `references/design-graph.crux.md` |
+| Human steering of design space | `steer --memory <path>` to pin or reshape; never store secrets. | `references/design-graph.crux.md` |
+| Call Jev (Noul, Choice, Score, Box, images) | Use only verified fields. Live mode needs `TYPESAFE_API_KEY` or `JEV_API_KEY`; check with `node ../game-director/scripts/probe_credentials.mjs`. | `references/api-contract.crux.md` |
+| Generate or replay the LLM feed, choose model tiers, tune tokens | `--feed deterministic` offline; `--feed ollama` or `openai` live with `--feed-cache` for replay. | `references/architecture.crux.md` |
+| Reuse scores, boxes, or entropy for routing | Apply the reuse rule with its safeguard; quality safeguards always win. | `references/unconventional-rubrics.crux.md` |
+| Visual checkpoint (hero GLB turntable, 60 fps WebGL capture) | Run the Jev visual-QA gate (`d20-visual-qa` / MCP `d20_visual_qa`) before frontier qualitative review. | `references/director-wiring.crux.md`; `../ai-asset-pipeline/scripts/visual_qa_jev.py` |
+| "Bok", multipart upload, or another unsupported surface | Check documented gaps; do not invent APIs. | `references/gaps.crux.md` |
 
 ## Novelty gate
 

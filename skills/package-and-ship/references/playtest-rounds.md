@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Playtest Rounds and Ultra 60 fps Fallbacks
 
 Use when: stress-playing the build, checking restarts, leaks and frame times (Rung 7, legacy Stage 8b).
@@ -6,7 +10,7 @@ Script paths are relative to the `package-and-ship` skill folder. Run commands f
 
 ## Performance target
 
-Default to **Ultra 60 fps** on capable GPUs, with adaptive quality (`@demos/quality` or the starter `src/quality/`) so weaker devices stay playable: capability-based Auto preset, `targetFps` / `fpsPolicy` (`quality-first` on mobile and low-power: lock 60/40/30 before visual cuts), hysteresis governor, persisted settled level, and a manual Auto/Mobile/Low/Medium/High/Ultra override. Keep the WebGL2 fallback when WebGPU is absent, and the `?grey` toggle. Full contract: `../../game-director/references/adaptive-quality.md`.
+Default to **Ultra 60 fps** on capable GPUs, with adaptive quality (`@demos/quality` or the starter `src/quality/`) so weaker devices stay playable: capability-based Auto preset, `targetFps` / `fpsPolicy` (`quality-first` on mobile and low-power: lock 60/40/30 before visual cuts), hysteresis governor, persisted settled level, and a manual Auto/Mobile/Low/Medium/High/Ultra override. Keep the WebGL2 fallback when WebGPU is absent, and the `?grey` toggle. Full contract: `../../game-director/references/adaptive-quality.crux.md`.
 
 ## The four rounds
 

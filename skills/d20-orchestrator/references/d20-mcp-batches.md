@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # D20 MCP deterministic batches
 
 Use when: running GPU batches, a hero asset build, a WebGL capture, or visual QA after an approved production handoff.
@@ -18,4 +22,4 @@ Escalate to an AI agent only for creative direction or failures listed in `escal
 
 ## Setup
 
-Stdio MCP wiring: `references/mcp-local-setup.md`.
+Stdio MCP wiring: `references/mcp-local-setup.crux.md`.

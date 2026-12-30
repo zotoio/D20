@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Browser QA and Canvas Inspection
 
 Use when: verifying a web build as a real player sees it (captures, errors, blank canvas, mobile layout, release gates).
@@ -15,7 +19,7 @@ Script paths are relative to the `package-and-ship` skill folder. Run commands f
 python3 ../game-director/scripts/check_evidence.py . --manifest artifacts/evidence.json
 ```
 
-Manifest format and evidence rules: `../../game-director/references/evidence-and-qa.md`.
+Manifest format and evidence rules: `../../game-director/references/evidence-and-qa.crux.md`.
 
 ## Before shipping web builds (every build mode)
 
@@ -25,7 +29,7 @@ Manifest format and evidence rules: `../../game-director/references/evidence-and
 - [ ] Non-blank, varied pixels.
 - [ ] HUD fits on desktop (`1280x720`) and mobile (`390x844`).
 
-The full gate contracts are in `../../game-director/references/production-gates.md`. The checklists below are what to verify.
+The full gate contracts are in `../../game-director/references/production-gates.crux.md`. The checklists below are what to verify.
 
 ## Mechanic onboarding and help checklist (required)
 
@@ -46,7 +50,7 @@ Reference implementation: `@demos/guidance` in `zotoio/D20-games` (`packages/gui
 
 ## Adaptive quality checklist (required on every web/3D game)
 
-API and fps policy: `../../game-director/references/adaptive-quality.md`.
+API and fps policy: `../../game-director/references/adaptive-quality.crux.md`.
 
 - [ ] `@demos/quality` wired: capability probe, `targetFps` / `fpsPolicy`, `ResolutionGovernor` / `QualityGovernor`, persisted override and settled level. Mobile and low-power default to `quality-first`.
 - [ ] QA matrix recorded: low-end mobile (`390x844`, DPR 3, **6× throttle**), mid-range laptop (`1080p`, **4× throttle**), high-end **Ultra 60 fps locked**.

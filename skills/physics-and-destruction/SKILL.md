@@ -4,13 +4,15 @@ description: "Add 2D and 3D game physics with Rapier or Jolt Physics: rigid bodi
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: dimforge/rapier, jrouwe/JoltPhysics, majidmanzarpour/threejs-game-skills
 ---
 
 # Physics & Destruction
 
 Add rigid-body simulation with Rapier or Jolt. Three.js is a renderer, not a physics engine: run physics in its own system (`src/systems/PhysicsWorld.ts`). Done means the simulation is stable at any frame rate, restarts cleanly and costs stay flat.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -25,14 +27,14 @@ Add rigid-body simulation with Rapier or Jolt. Three.js is a renderer, not a phy
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Choose a physics engine, or decide whether one is needed | Authored arcade feel: custom math. Browser 2D/3D: Rapier (default). Large worlds, vehicles, ragdolls or Godot 4: Jolt. | `references/engine-selection.md` |
-| Rigid bodies, collisions, falling or stacked objects | Step a fixed-timestep world and sync meshes once. | `references/rapier-and-jolt-recipes.md`; `references/simulation-rules.md` |
-| Walking character on floors, slopes and steps | Kinematic position-based body, capsule and `createCharacterController`, not a rolling dynamic capsule. | `references/rapier-and-jolt-recipes.md` |
-| Vehicles, ragdolls or large worlds | Use Jolt; destroy every temporary WASM wrapper. | `references/engine-selection.md`; `references/rapier-and-jolt-recipes.md` |
-| Fast bullets, pinballs or cars pass through walls (CCD) | Enable CCD only on those bodies. | `references/simulation-rules.md` |
-| Sensors and triggers: goals, pickups, zones | Make a sensor collider and enable collision events. | `references/rapier-and-jolt-recipes.md` |
-| Destruction, fracture, debris or crashes | Swap one intact body for 4–12 pre-authored chunks with proxy colliders and emit `impact` for VFX and audio. | `references/destruction.md` |
-| Multithreaded Jolt WASM, or `SharedArrayBuffer` is missing | Serve `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. | `references/rapier-and-jolt-recipes.md` |
+| Choose a physics engine, or decide whether one is needed | Authored arcade feel: custom math. Browser 2D/3D: Rapier (default). Large worlds, vehicles, ragdolls or Godot 4: Jolt. | `references/engine-selection.crux.md` |
+| Rigid bodies, collisions, falling or stacked objects | Step a fixed-timestep world and sync meshes once. | `references/rapier-and-jolt-recipes.crux.md`; `references/simulation-rules.crux.md` |
+| Walking character on floors, slopes and steps | Kinematic position-based body, capsule and `createCharacterController`, not a rolling dynamic capsule. | `references/rapier-and-jolt-recipes.crux.md` |
+| Vehicles, ragdolls or large worlds | Use Jolt; destroy every temporary WASM wrapper. | `references/engine-selection.crux.md`; `references/rapier-and-jolt-recipes.crux.md` |
+| Fast bullets, pinballs or cars pass through walls (CCD) | Enable CCD only on those bodies. | `references/simulation-rules.crux.md` |
+| Sensors and triggers: goals, pickups, zones | Make a sensor collider and enable collision events. | `references/rapier-and-jolt-recipes.crux.md` |
+| Destruction, fracture, debris or crashes | Swap one intact body for 4–12 pre-authored chunks with proxy colliders and emit `impact` for VFX and audio. | `references/destruction.crux.md` |
+| Multithreaded Jolt WASM, or `SharedArrayBuffer` is missing | Serve `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. | `references/rapier-and-jolt-recipes.crux.md` |
 
 ## Start here
 

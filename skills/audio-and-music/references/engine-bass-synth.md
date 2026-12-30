@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Multi-Layered Bassy Synth Engines (`HarmonicEngine`)
 
 Use when: building continuous vehicle engine, hover turbine, thruster, or charge-beam sound.

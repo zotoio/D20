@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Rooms, Lobby, Matchmaking and State Sync
 
 Use when: setting up the server entry, a lobby or co-op room, matchmaking, or deciding what to replicate.

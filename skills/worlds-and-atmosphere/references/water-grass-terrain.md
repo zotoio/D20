@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Water, Grass and Terrain
 
 Use when: adding dense grass (WeedsJS), large terrain (procedural-terrains) or a sea (Ultra Water).

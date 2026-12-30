@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Scaffolding a Three.js Project
 
 Use when: starting a new 3D browser game or world, or a chosen library needs an older Three.js.

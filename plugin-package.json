@@ -1,0 +1,27 @@
+{
+  "$comment": "Published plugin contents. Git keeps editable skills/*/references/*.md sources; pack-plugin.mjs omits those originals so installed plugins and zoto-agents ship only the matching *.crux.md files plus CRUX.md.",
+  "includeRoots": [
+    "plugin.json",
+    "package.json",
+    "plugin-package.json",
+    "README.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "RELEASE.md",
+    "SECURITY-REVIEW.md",
+    "THIRD_PARTY_NOTICES.md",
+    "CRUX.md",
+    "hooks.json",
+    "mcp.json",
+    "assets",
+    "commands",
+    "hooks",
+    "scripts",
+    "skills",
+    ".crux",
+    "memories"
+  ],
+  "excludeOriginalReferenceMarkdown": true,
+  "cruxSpec": "CRUX.md"
+}

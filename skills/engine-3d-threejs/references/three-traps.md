@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Silent-Failure Three.js Traps
 
 Use when: writing or debugging Three.js code — washed-out or black materials, missing shadows, broken clones, WebGPU features that do nothing, leaks on restart, or stuttering captures.

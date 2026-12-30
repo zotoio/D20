@@ -1,10 +1,14 @@
+---
+crux: true
+---
+
 # Production Stages & Rigor Tiers
 
 Scale ceremony to the user's request. Never force enterprise documentation onto a weekend prototype, and never skip verification on a release-ready build.
 
 ## Build Modes & Shared Release Gates
 
-Every build runs in one of three modes classified via `node <plugin-root>/scripts/classify-build-mode.mjs` (see `references/build-modes.md`):
+Every build runs in one of three modes classified via `node <plugin-root>/scripts/classify-build-mode.mjs` (see `references/build-modes.crux.md`):
 
 | Mode | Agents | Stage Flow | Release Gates |
 | --- | --- | --- | --- |
@@ -36,7 +40,7 @@ Every mechanic (environment management, guns/weapons, tools, movement, and any m
 
 Browser performance must adapt to the player's device. Shipping is blocked unless:
 
-- **Adaptive quality is wired in** using the `@demos/quality` API (`packages/quality` in `zotoio/D20-games`; starter copy in `engine-3d-threejs/assets/threejs-vite-starter/src/quality/`). See `references/adaptive-quality.md`.
+- **Adaptive quality is wired in** using the `@demos/quality` API (`packages/quality` in `zotoio/D20-games`; starter copy in `engine-3d-threejs/assets/threejs-vite-starter/src/quality/`). See `references/adaptive-quality.crux.md`.
 - **Capability-based Auto preset:** GPU tier from WebGL/WebGPU renderer info, cores, `deviceMemory`, screen × DPR, touch, and battery/power-saving where available.
 - **Runtime frame-time governor with hysteresis** and the `targetFps` / `fpsPolicy` API (`quality-first` default on mobile and low-power devices).
 - **Mobile / low-power:** lower the fps target first (**60 → 40 → 30** on refresh divisors, steady frame pacing). Degrade visual quality only as a last resort.
@@ -70,7 +74,7 @@ Whenever a game renders first-person hands, arms, tools, weapons, or any object 
 
 ## Tiers and the Refinement Ladder
 
-`refinement-ladder.md` lists the **Quick Win First → Guided Refinement Ladder** (Rungs 0–8, mapped to the legacy 8 stages). Each tier uses it differently — **never front-load later rungs ahead of the user's first playable quick win**:
+`refinement-ladder.crux.md` lists the **Quick Win First → Guided Refinement Ladder** (Rungs 0–8, mapped to the legacy 8 stages). Each tier uses it differently — **never front-load later rungs ahead of the user's first playable quick win**:
 
 | Tier | Rungs | Playtest Checkpoints & Stops |
 | --- | --- | --- |

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Procedural SFX with jsfxr
 
 Use when: you need instant arcade, sci-fi, UI, or impact sound effects with no audio assets.

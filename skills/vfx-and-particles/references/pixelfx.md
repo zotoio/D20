@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # pixelfx: Ready-Made Pixel-Art Effects
 
 Use when: a pixel-art or retro game needs finished effects in Three.js, or spritesheets for Phaser, Godot or Bevy.

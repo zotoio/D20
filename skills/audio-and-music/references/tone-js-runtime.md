@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Tone.js Runtime: Mix Buses, FFT Reactivity and Adaptive Layers
 
 Use when: setting up browser audio, mix buses, ducking, beat-reactive visuals, or an adaptive layered soundtrack.

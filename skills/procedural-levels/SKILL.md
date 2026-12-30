@@ -4,13 +4,15 @@ description: "Generates seeded tile levels, dungeons, mazes, caves and city layo
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: mxgmn/WaveFunctionCollapse
 ---
 
 # Generated Levels That Can Be Finished
 
 Picks the simplest way to build a game's levels and proves each one can be completed. It is done when the same seed gives the same playable level and many seeds pass.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -34,11 +36,11 @@ Picks the simplest way to build a game's levels and proves each one can be compl
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Seeded dungeon, maze, cave or city from tiles | Write tiles with edge labels; preview a seed; copy the solver into the game | `references/tile-solver.md`; run `node scripts/generate_level.mjs --help` |
-| Check the exit can be reached; levels sometimes impossible | Flood fill from start; check keys before doors and every jump; never catch the failure and use the level | `references/tile-solver.md`, `references/level-pacing.md` |
-| Imitate an example picture (WFC) | Draw samples; run in an empty folder; ship the output; check reachability yourself | `references/wave-function-collapse.md` |
-| Levels feel like noise | Place by distance from start; safe area first, rest after hard parts; hand-make level one | `references/level-pacing.md` |
-| Prove it across seeds | Run the `greybox-and-feel` bots over at least 40 seeds | `references/level-pacing.md` |
+| Seeded dungeon, maze, cave or city from tiles | Write tiles with edge labels; preview a seed; copy the solver into the game | `references/tile-solver.crux.md`; run `node scripts/generate_level.mjs --help` |
+| Check the exit can be reached; levels sometimes impossible | Flood fill from start; check keys before doors and every jump; never catch the failure and use the level | `references/tile-solver.crux.md`, `references/level-pacing.crux.md` |
+| Imitate an example picture (WFC) | Draw samples; run in an empty folder; ship the output; check reachability yourself | `references/wave-function-collapse.crux.md` |
+| Levels feel like noise | Place by distance from start; safe area first, rest after hard parts; hand-make level one | `references/level-pacing.crux.md` |
+| Prove it across seeds | Run the `greybox-and-feel` bots over at least 40 seeds | `references/level-pacing.crux.md` |
 
 ## Quick start
 

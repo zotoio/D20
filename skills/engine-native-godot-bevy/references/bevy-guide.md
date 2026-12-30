@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Bevy (Rust ECS) Setup & Offscreen Capture Guide
 
 Use when: building a Bevy game or capturing Bevy frames offscreen.

@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Build Modes (Fast Track, Staged, Full Studio)
 
 Use when: choosing or changing the build mode, classifying complexity, or logging a mode switch.
 
-Every mode passes the same release gates (`production-gates.md`). **Fast Track skips stages, not quality.**
+Every mode passes the same release gates (`production-gates.crux.md`). **Fast Track skips stages, not quality.**
 
 ## Mode table
 
@@ -57,4 +61,4 @@ node <plugin-root>/scripts/classify-build-mode.mjs --switch --from <old> --to <n
 
 ## Per-mode roles
 
-`studio-roles.md` says who owns what in each mode. Fast Track: one agent end to end. Staged: one agent through Rung 4, then optional specialist splits. Full Studio: parallel lanes with file ownership.
+`studio-roles.crux.md` says who owns what in each mode. Fast Track: one agent end to end. Staged: one agent through Rung 4, then optional specialist splits. Full Studio: parallel lanes with file ownership.

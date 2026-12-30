@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Kokoro Voice Acting, Narration and Lip-Sync
 
 Use when: the game or intro needs NPC barks, narration, voice lines, or mouth animation.

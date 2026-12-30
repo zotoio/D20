@@ -4,13 +4,15 @@ description: "Sources, generates, slices and validates game art: sprite kits and
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: htdt/godogen, majidmanzarpour/threejs-game-skills, ahujasid/mcp-for-blender, img2threejs/img2threejs, microsoft/TRELLIS, microsoft/TRELLIS.2, RodZill4/material-maker
 ---
 
 # AI & Procedural Asset Pipeline
 
 Gets 2D sprites, PBR textures, 3D models and other generated assets into a game, from local and zero-cost tools first and paid APIs only with consent. It is done when each asset is in the project, tracked with its source, cost and scale, and has passed its quality gate.
+
+References ship as CRUX (`references/<name>.crux.md`). Decode them with `<plugin-root>/CRUX.md`.
 
 ## Always-on rules
 
@@ -34,17 +36,17 @@ Gets 2D sprites, PBR textures, 3D models and other generated assets into a game,
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Choose a source; free or local only; record assets | Pick by constraint; use Blender `bpy` or procedural kits when free; add the README row | `references/asset-sourcing-and-tracking.md` |
-| Slice a sprite/icon sheet; loop an animation | Slice 2x2 or 3x3 kits; pick the loop frame; flip for facing | `references/sprite-kits-and-slicing.md`; run `scripts/grid_slice.py --help`, `scripts/find_loop_frame.py --help` |
-| Seamless PBR textures, `.ptex`, 3D painting | Author in Material Maker and export headlessly; trusted graphs only | `references/pbr-and-material-maker.md` |
-| Image to 3D GLB on a local NVIDIA GPU | Check licences and VRAM; install; decimate to budget | `references/trellis-and-glb-budgets.md`, `references/trellis-and-material-maker.md`; run `scripts/check_glb_budget.py --help` |
-| Run an approved handoff or one hero asset on the GPU | Dry-run or mock first; batch the manifest, or build with QA | `references/local-gpu-batch.md`, `references/local-gpu-pipeline.md`; run `scripts/ogs_asset_batch.py --help`, `scripts/hero_asset_build.py --help` |
-| Install, repair or diagnose local GPU tools | Dry-run, install at pins, resume in place, diagnose | `references/local-gpu-pipeline.md`, `references/local-gpu-security.md`, `references/mcp-local-setup.md`; run `scripts/setup_local_gpu.py --help` |
-| Consistent art direction, LoRAs, sheets, turntables, style training | Match base model family; record provenance; train from 10-20 approved frames | `references/lora-pipeline.md`; run `scripts/lora_workflow.py --help` |
-| Work in an open Blender, or rebuild a picture as Three.js | Get a yes first; dry-run img2threejs; budget the result | `references/blender-mcp-and-img2threejs.md` |
-| Paid images, voice, music or 3D | State cost, get a yes, keep keys in env, checkpoint 3D jobs | `references/paid-asset-apis.md`, `references/providers-and-blender.md` |
-| First-person hands, tools, weapons, held objects | Sculpted hands, hero PBR maps, contact-point QA | `references/hero-viewmodel-assets.md` |
-| Check a GLB turntable or gameplay frames | Gate against the locked style reference; fix and re-run until green | `references/visual-qa-gate.md`, `references/visual-qa-and-workflows.md`; run `scripts/visual_qa_jev.py --help` |
+| Choose a source; free or local only; record assets | Pick by constraint; use Blender `bpy` or procedural kits when free; add the README row | `references/asset-sourcing-and-tracking.crux.md` |
+| Slice a sprite/icon sheet; loop an animation | Slice 2x2 or 3x3 kits; pick the loop frame; flip for facing | `references/sprite-kits-and-slicing.crux.md`; run `scripts/grid_slice.py --help`, `scripts/find_loop_frame.py --help` |
+| Seamless PBR textures, `.ptex`, 3D painting | Author in Material Maker and export headlessly; trusted graphs only | `references/pbr-and-material-maker.crux.md` |
+| Image to 3D GLB on a local NVIDIA GPU | Check licences and VRAM; install; decimate to budget | `references/trellis-and-glb-budgets.crux.md`, `references/trellis-and-material-maker.crux.md`; run `scripts/check_glb_budget.py --help` |
+| Run an approved handoff or one hero asset on the GPU | Dry-run or mock first; batch the manifest, or build with QA | `references/local-gpu-batch.crux.md`, `references/local-gpu-pipeline.crux.md`; run `scripts/ogs_asset_batch.py --help`, `scripts/hero_asset_build.py --help` |
+| Install, repair or diagnose local GPU tools | Dry-run, install at pins, resume in place, diagnose | `references/local-gpu-pipeline.crux.md`, `references/local-gpu-security.crux.md`, `references/mcp-local-setup.crux.md`; run `scripts/setup_local_gpu.py --help` |
+| Consistent art direction, LoRAs, sheets, turntables, style training | Match base model family; record provenance; train from 10-20 approved frames | `references/lora-pipeline.crux.md`; run `scripts/lora_workflow.py --help` |
+| Work in an open Blender, or rebuild a picture as Three.js | Get a yes first; dry-run img2threejs; budget the result | `references/blender-mcp-and-img2threejs.crux.md` |
+| Paid images, voice, music or 3D | State cost, get a yes, keep keys in env, checkpoint 3D jobs | `references/paid-asset-apis.crux.md`, `references/providers-and-blender.crux.md` |
+| First-person hands, tools, weapons, held objects | Sculpted hands, hero PBR maps, contact-point QA | `references/hero-viewmodel-assets.crux.md` |
+| Check a GLB turntable or gameplay frames | Gate against the locked style reference; fix and re-run until green | `references/visual-qa-gate.crux.md`, `references/visual-qa-and-workflows.crux.md`; run `scripts/visual_qa_jev.py --help` |
 
 ## Quick checks
 

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Novelty Steering — Landscape, Tropes, and Breaks
 
 **Standing rule:** always steer toward a **novel variant** or a **complete break** from existing games and pop culture. Genre labels are scaffolding, not a license to clone.

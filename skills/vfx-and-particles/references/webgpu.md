@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # WebGPU (`three.quarks/webgpu`)
 
 Use when: the game renders with `WebGPURenderer` (`three/webgpu`).

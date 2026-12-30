@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Blender MCP and img2threejs
 
 **Blender MCP was tested with Blender 5.2.1. For img2threejs only the dry run and the free local start were tested; nothing was sent to a paid service.** Run `game-director/scripts/check_stack.mjs mcp-for-blender img2threejs` first.

@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Paid Asset APIs: Cost and Secrets
 
 Use when: an asset needs a paid API (OpenAI GPT-Image, Gemini Image/TTS/Lyria, Tripo 3D, ElevenLabs).
 
-Provider model tables, batch pricing, Tripo 3D checkpointing and env var names: `providers-and-blender.md`. Studio-wide spend and credential rules: `../../game-director/references/security-and-cost.md`.
+Provider model tables, batch pricing, Tripo 3D checkpointing and env var names: `providers-and-blender.crux.md`. Studio-wide spend and credential rules: `../../game-director/references/security-and-cost.crux.md`.
 
 ## Before the first paid call
 

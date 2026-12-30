@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # `zoto` Intro Video and Adaptive Soundtrack Mastering
 
 Use when: producing, scoring, verifying or embedding a finished game's intro video (refinement Rung 8 / legacy Stage 8).

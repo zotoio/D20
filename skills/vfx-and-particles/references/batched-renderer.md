@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # `three.quarks` BatchedRenderer Lifecycle
 
 Use when: adding batched particle systems (fire, smoke, sparks, explosions, ribbons, mesh debris) to a Three.js scene.
 
-Use **`three.quarks`** (`@^0.18.0`, MIT) on both **WebGLRenderer** (`three.quarks`) and **WebGPURenderer** (`three.quarks/webgpu`, see the `webgpu.md` reference).
+Use **`three.quarks`** (`@^0.18.0`, MIT) on both **WebGLRenderer** (`three.quarks`) and **WebGPURenderer** (`three.quarks/webgpu`, see the `webgpu.crux.md` reference).
 
 ```bash
 pnpm add three.quarks

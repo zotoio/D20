@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Control Feel and Testing
 
 Use when: choosing gesture actions, fixing jittery control, or testing camera input.

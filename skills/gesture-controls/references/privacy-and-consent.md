@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Camera Consent and Blocking Usage Reports
 
 Use when: asking for camera permission, or blocking the library's usage reporting to Google.

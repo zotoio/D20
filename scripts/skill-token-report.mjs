@@ -53,7 +53,8 @@ export function skillRows(ref, root = ROOT) {
     let referenceTokens = 0;
     if (existsSync(refsDir)) {
       for (const f of readdirSync(refsDir)) {
-        if (!f.endsWith(".md")) continue;
+        // Published plugin ships compressed references only.
+        if (!f.endsWith(".crux.md")) continue;
         referenceTokens += estimateTokens(readFileSync(path.join(refsDir, f), "utf8"));
       }
     }
@@ -77,6 +78,7 @@ export function scenarioTotals(scenario, ref, root = ROOT) {
     beforeTokens += estimateTokens(text);
   }
   const afterFiles = [...new Set([...scenario.after.skills.map((s) => `skills/${s}/SKILL.md`), ...scenario.after.files])];
+  if (scenario.after.includeCruxSpec !== false) afterFiles.push("CRUX.md");
   let afterTokens = 0;
   const afterDetail = [];
   for (const rel of afterFiles) {

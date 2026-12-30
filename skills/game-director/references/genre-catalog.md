@@ -1,9 +1,13 @@
+---
+crux: true
+---
+
 # Genre Patterns — Internal Reference Case Studies Only
 
 > **DO NOT present this table to the user as a starting-idea menu, genre picker, or default list.**
 > Elicit the **user's own idea first**. Consult this reference **only after** the user has described what they want to make, to recognize mechanical vocabulary and sanity-check camera/verb/feel details. These rows are **reference case studies**, never starter game concepts. Always let the user's explicit words and **Avoid** removals override everything here.
 
-**Novelty first:** these rows are mechanical scaffolding (camera, verb, feel staples) — not a recipe to ship another stock clone. After matching a pattern in the user's own idea, read `novelty-and-tropes.md` and commit to a **novel variant**, **complete break**, or **hostile homage**. Saturated clusters require an explicit break in the brief before moving past the quick-win vertical slice.
+**Novelty first:** these rows are mechanical scaffolding (camera, verb, feel staples) — not a recipe to ship another stock clone. After matching a pattern in the user's own idea, read `novelty-and-tropes.crux.md` and commit to a **novel variant**, **complete break**, or **hostile homage**. Saturated clusters require an explicit break in the brief before moving past the quick-win vertical slice.
 
 ## Reference Case Study Patterns (Internal Vocabulary Only)
 

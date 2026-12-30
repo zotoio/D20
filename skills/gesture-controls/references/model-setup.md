@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Self-Hosted Model Files
 
 Use when: installing MediaPipe or hosting its wasm and model files.

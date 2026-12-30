@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Hero-Quality First-Person Viewmodels
 
 Use when: the game renders first-person hands, tools, weapons, or any held object.
 
-Mandatory gate. The shared pass criteria and evidence check are in `../game-director/references/production-gates.md`.
+Mandatory gate. The shared pass criteria and evidence check are in `../game-director/references/production-gates.crux.md`.
 
 > **All hands or objects held by users must be super high quality.**
 

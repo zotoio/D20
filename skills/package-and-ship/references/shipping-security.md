@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Shipping Security Scan
 
 Use when: about to package, deploy or publish a game.
@@ -14,7 +18,7 @@ Script paths are relative to the `package-and-ship` skill folder. Run commands f
 
 The two `pnpm run scan...` commands are the D20 plugin's own `package.json` scripts. If the game project has no equivalent, say so in the report rather than counting the scan as passed.
 
-Credential, licence and approval rules: `../../game-director/references/security-and-cost.md`. Version floors and why: `tauri-capacitor-butler.md`.
+Credential, licence and approval rules: `../../game-director/references/security-and-cost.crux.md`. Version floors and why: `tauri-capacitor-butler.crux.md`.
 
 ## Script
 

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # 2D Skeletal Animation (`Rigby2D`) & Text-to-Motion (`HY-Motion-1.0`)
 
 Use when: animating 2D characters with Rigby2D, or considering HY-Motion-1.0 for humanoid text-to-motion.

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Godot 4 Serialization, Physics and Security Traps
 
 Use when: a Godot scene loses nodes or bloats, physics or rendering fails silently, or the game loads saves, mods or network strings.
@@ -9,7 +13,7 @@ Use when: a Godot scene loses nodes or bloats, physics or rendering fails silent
 
 ## Scene serialization
 
-Generate `.tscn` scenes via `extends SceneTree` builders, never hand-edited text (template in [godot4-guide.md](godot4-guide.md)):
+Generate `.tscn` scenes via `extends SceneTree` builders, never hand-edited text (template in [godot4-guide.crux.md](godot4-guide.crux.md)):
 
 - Set `owner = root` recursively on generated nodes, **never recursing into nodes with a non-empty `scene_file_path`** (recursing into an instantiated GLB bloats `.tscn` to 100 MB+).
 - Validate pack integrity: count nodes before `pack(root)`, instantiate the `PackedScene`, compare counts, and fail before `ResourceSaver.save()` if any node dropped.
@@ -25,4 +29,4 @@ Generate `.tscn` scenes via `extends SceneTree` builders, never hand-edited text
 ## Deserialization security (CRITICAL, `str_to_var` / `ConfigFile` RCE)
 
 - Never call `str_to_var()`, `ConfigFile.load()`/`parse()`, or `FileAccess.get_var(true)` / `bytes_to_var_with_objects()` on untrusted save files, mods, or network strings. Godot 4 deserializes `Object(GDScript, ...)` and executes `_init()` immediately during parsing.
-- Always serialize saves and user content with `JSON.stringify()` / `JSON.parse_string()` and explicitly validate every field type and range. Safe loader in [godot4-guide.md](godot4-guide.md).
+- Always serialize saves and user content with `JSON.stringify()` / `JSON.parse_string()` and explicitly validate every field type and range. Safe loader in [godot4-guide.crux.md](godot4-guide.crux.md).

@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Maintenance Status
 
 Use when: deciding whether to add Yuka, or answering questions about its health.

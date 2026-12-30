@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # NavMesh Pathfinding
 
 Use when: agents must find a route around level geometry.

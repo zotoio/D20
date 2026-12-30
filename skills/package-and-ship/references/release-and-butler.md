@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # itch.io Release with `butler`
 
 Use when: uploading or publishing a build to itch.io.
@@ -7,7 +11,7 @@ Script paths are relative to the `package-and-ship` skill folder. Run commands f
 ## Release workflow (Rung 8, human approval required before any live publish)
 
 1. **No Docker Hub publish.** Never build-and-push or publish container images to Docker Hub. Keep local GPU and dev workflows local and loopback-only.
-2. **Security scans first** (see `shipping-security.md`): secret scan, agent-surface scan, dependency audits, strict CSP (never `"csp": null`), zero `.ckpt`/`.pt`/`.bin` LoRAs.
+2. **Security scans first** (see `shipping-security.crux.md`): secret scan, agent-surface scan, dependency audits, strict CSP (never `"csp": null`), zero `.ckpt`/`.pt`/`.bin` LoRAs.
 3. **Authenticate with the `BUTLER_API_KEY` environment variable.** Never commit `butler_creds`, never enable `BUTLER_DEBUG_PORT` on non-localhost.
 4. **Validate** the build folder (checks symlinks, permissions, reserved Windows names): `butler validate dist/`.
 5. **Preview** without mutating itch.io:

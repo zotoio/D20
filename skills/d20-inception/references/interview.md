@@ -1,10 +1,14 @@
+---
+crux: true
+---
+
 # Inception interview
 
 Use when: starting an inception (`/D20-inception`, or a request to plan a game with specs before coding).
 
 ## Starting points
 
-The user supplies a **detailed brief** (fill gaps only), a **rough idea**, or **no idea yet** (a discovery interview derived from their own words). Elicitation rules: `../game-director/references/elicitation.md`.
+The user supplies a **detailed brief** (fill gaps only), a **rough idea**, or **no idea yet** (a discovery interview derived from their own words). Elicitation rules: `../game-director/references/elicitation.crux.md`.
 
 For immediate quick-win building without specs, keep using `game-director`.
 
@@ -26,7 +30,7 @@ skills/d20-inception/templates/d20-game-inception.template.yml
 
 Classify with `node <plugin-root>/scripts/classify-build-mode.mjs --text "<brief>"`, which scores scope, mechanic count and novelty, asset needs, audio needs, multiplayer, campaign length, and platform targets: **Fast Track** (`0–4`), **Staged** (`5–10`), **Full Studio** (`11–18`).
 
-Mode note, confirmation question, and switch logging: `../game-director/references/build-modes.md`. Capture `build_mode`, `mode_reason`, and `mode_switch_history` in the brief and handoff, and log every mid-build escalation or de-escalation with its reason.
+Mode note, confirmation question, and switch logging: `../game-director/references/build-modes.crux.md`. Capture `build_mode`, `mode_reason`, and `mode_switch_history` in the brief and handoff, and log every mid-build escalation or de-escalation with its reason.
 
 ## Refinement ladder (legacy stages mapped)
 
@@ -38,4 +42,4 @@ Mode note, confirmation question, and switch logging: `../game-director/referenc
 | 4. Game feel (Rung 2: Core loop feel) | Feel priorities and starter `jsfxr` feedback captured | `greybox-and-feel` |
 | 5–8. Content, art/audio, UX/mobile, polish/perf, intro video/release | Refinement-ladder execution guidance (Ultra 60 fps fallbacks, adaptive quality, adaptive audio, `zoto` intro, security scan, no Docker Hub publish) | `worlds-and-atmosphere`, `audio-and-music`, `package-and-ship`, … |
 
-Source of truth for the rungs: `../game-director/references/refinement-ladder.md`.
+Source of truth for the rungs: `../game-director/references/refinement-ladder.crux.md`.

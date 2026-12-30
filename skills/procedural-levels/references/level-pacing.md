@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Make It a Level, Not Noise
 
 Use when: placing enemies, rewards, keys and doors in a generated layout, or generated levels feel flat or unfinishable.

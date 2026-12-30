@@ -1,3 +1,7 @@
+---
+crux: true
+---
+
 # Minimal TypeScript Declarations
 
 Use when: a TypeScript project reports missing types for `yuka`.

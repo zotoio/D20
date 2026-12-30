@@ -1,8 +1,12 @@
+---
+crux: true
+---
+
 # Mechanic Onboarding & Always-Available Help
 
 Use when: a mechanic is added or unlocked, or before any build mode calls a game done.
 
-Required in every mode. The shared pass criteria and evidence check are in `../game-director/references/production-gates.md`.
+Required in every mode. The shared pass criteria and evidence check are in `../game-director/references/production-gates.crux.md`.
 
 > In **Fast Track** mode, skip separate grey-box staging — go straight to a polished playable build — **but do not skip this rule or any release gate**.
 
