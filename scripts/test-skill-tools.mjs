@@ -214,3 +214,9 @@ test("shipping security check fails a bad Tauri CSP and refuses to report succes
     assert.equal(good.status, 0, good.stdout);
   });
 });
+
+test("playtest rounds answers --help and refuses non-loopback URLs", () => {
+  const script = path.join(SKILLS, "package-and-ship/scripts/playtest_rounds.mjs");
+  assert.equal(run(process.execPath, [script, "--help"]).status, 0);
+  assert.equal(run(process.execPath, [script, "--url", "https://example.com"]).status, 2);
+});
