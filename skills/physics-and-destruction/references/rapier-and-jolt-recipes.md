@@ -1,5 +1,7 @@
 # Rapier & Jolt Physics Copy-Ready Recipes
 
+Use when: you need copy-ready Rapier 3D, sensor/event queue, character controller or Jolt WASM code.
+
 Verified against `@dimforge/rapier3d-compat@0.21.0` and `jolt-physics@1.1.2`.
 
 ## Rapier 3D (`@dimforge/rapier3d-compat`)

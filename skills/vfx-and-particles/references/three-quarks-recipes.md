@@ -1,5 +1,7 @@
 # `three.quarks` Fire, Smoke, Trails & Procedural Textures
 
+Use when: you need procedural particle textures, visual-editor JSON effects, or the particle budgets.
+
 Verified against `three.quarks@0.18.0`.
 
 ## Procedural Soft Particle Texture (Zero External Asset Needed)
