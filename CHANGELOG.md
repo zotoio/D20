@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- **Adaptive quality gate:** `skills/game-director/scripts/check_adaptive_gate.mjs` now rejects a QA run whose `startingTier` is missing or unrecognised. Previously `tierRank()` returned `-1` for those values, so the "no quality drop below starting tier" check could pass without a valid starting tier. The failure message lists the valid tiers (`mobile`, `low`, `medium`, `high`, `ultra`). `minTierReached` is checked the same way. Tests cover a missing tier, a misspelled tier, and a valid tier.
+
 ## 1.6.0
 
 - **Agent Skills layout:** All 19 skills now follow the Agent Skills spec: `SKILL.md` frontmatter (`name` = folder, quoted trigger-focused `description`), always-on rules, and an intent decision table (`Intent or trigger` | `What to do` | `Load reference / run script`). Every `SKILL.md` is under 300 lines (19-skill total 1,941 → 1,006 lines; 41,372 → 20,654 estimated tokens, chars / 4). Detail moved into focused `references/` files loaded per intent, with shared guidance (build modes, production gates, adaptive quality, security and cost) kept once in `game-director/references/`. `skills-ref validate` passes for all 19 skills.
