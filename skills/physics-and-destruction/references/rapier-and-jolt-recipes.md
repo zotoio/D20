@@ -107,10 +107,15 @@ export async function createJoltWorld() {
   const physicsSystem = jolt.GetPhysicsSystem();
   const bodyInterface = physicsSystem.GetBodyInterface();
 
+  const FIXED_DT = 1 / 60;
+  let acc = 0;
+
   function step(deltaSeconds: number) {
-    const dt = Math.min(deltaSeconds, 1 / 30);
-    const steps = dt > 1 / 55 ? 2 : 1;
-    jolt.Step(dt, steps);
+    acc += Math.min(deltaSeconds, 0.1);
+    while (acc >= FIXED_DT) {
+      jolt.Step(FIXED_DT, 1);
+      acc -= FIXED_DT;
+    }
   }
 
   return { Jolt, jolt, physicsSystem, bodyInterface, LAYER_NON_MOVING, LAYER_MOVING, step };

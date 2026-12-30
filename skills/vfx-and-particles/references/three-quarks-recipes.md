@@ -1,6 +1,6 @@
-# `three.quarks` Fire, Smoke, Trails & Procedural Textures
+# `three.quarks` Procedural Textures, Presets & Budgets
 
-Use when: you need procedural particle textures, visual-editor JSON effects, or the particle budgets.
+Use when: you need a procedural soft particle texture, a visual-editor JSON preset, or particle budgets. For fire, sparks, explosions and trails, see `batched-renderer.md` and `impact-layering.md`.
 
 Verified against `three.quarks@0.18.0`.
 
