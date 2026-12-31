@@ -18,3 +18,11 @@ butler_creds
 *.p12
 *.keystore
 *.jks
+
+# prompt-suite run output
+prompt-suites/output/
+evals/_runs/*
+!evals/_runs/.gitkeep
+
+# zoto-eval-system: keep local secrets out of git
+.zoto/eval-system/.last-drift-check

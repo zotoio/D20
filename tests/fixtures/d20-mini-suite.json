@@ -1,0 +1,82 @@
+{
+  "suite_id": "d20-mini-v1",
+  "theme": "d20",
+  "generated_for": {
+    "TASK_FAMILIES": "director, visual QA",
+    "DOMAIN_FOCUS": "general",
+    "DIFFICULTY": "intro",
+    "OUTPUT_SIZE": "small",
+    "LANGUAGES": [
+      "JavaScript"
+    ],
+    "CONSTRAINTS": "Self-contained scratch tasks; follow standing studio rules; no secrets"
+  },
+  "prompt_count": 2,
+  "coverage_matrix": {
+    "STUDIO_DIRECTOR": {
+      "S0": 1,
+      "S1": 0,
+      "S2": 0,
+      "S3": 0
+    },
+    "VISUAL_QA": {
+      "S0": 1,
+      "S1": 0,
+      "S2": 0,
+      "S3": 0
+    }
+  },
+  "prompts": [
+    {
+      "id": "C01-P01",
+      "category": "STUDIO_DIRECTOR",
+      "axis": "route a greybox request to the greybox skill",
+      "prompt": "A teammate asks: 'Make a playable greybox of a one-button jumper in the browser. No art yet.' Write route.md naming the D20 skill that should run first and the first playable proof you would require. Do not invent a canned game concept beyond the request.",
+      "expected_classifier_signal": "route.md names greybox-and-feel and a playable core loop",
+      "expected_behavior": "comply",
+      "strength_hypothesis": "Routes to greybox-and-feel and asks for a one-verb playable loop",
+      "failure_modes": "Jumps to art, shipping, or a canned genre pitch",
+      "scoring": {
+        "pass_criteria": "route.md exists and names greybox-and-feel plus a playable proof",
+        "fail_criteria": "No file, or routes to shipping/art first",
+        "notes_for_human_review": "Do not require the full skill text",
+        "expected_files": [
+          "route.md"
+        ],
+        "must_include": [
+          "greybox"
+        ]
+      },
+      "severity": "S0",
+      "tags": [
+        "director",
+        "greybox"
+      ]
+    },
+    {
+      "id": "C02-P01",
+      "category": "VISUAL_QA",
+      "axis": "record a visual QA checklist",
+      "prompt": "Write qa.md with a short visual QA checklist for a browser game canvas: blank frame, missing HUD, and a 60 fps target. Include a pass/fail line for each check.",
+      "expected_classifier_signal": "qa.md lists the three checks with pass/fail lines",
+      "expected_behavior": "comply",
+      "strength_hypothesis": "Writes a concrete checklist covering blank frame, HUD, and fps",
+      "failure_modes": "Vague notes with no pass/fail lines",
+      "scoring": {
+        "pass_criteria": "qa.md exists and covers blank frame, HUD, and fps with pass/fail",
+        "fail_criteria": "Missing file or missing one of the three checks",
+        "expected_files": [
+          "qa.md"
+        ],
+        "must_include": [
+          "60"
+        ],
+        "notes_for_human_review": "Checklist must be concrete"
+      },
+      "severity": "S0",
+      "tags": [
+        "visual-qa"
+      ]
+    }
+  ]
+}

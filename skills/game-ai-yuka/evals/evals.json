@@ -1,0 +1,43 @@
+{
+  "skill_name": "game-ai-yuka",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Drive the 'game-ai-yuka' skill through its primary documented flow.\nAssume repository already passes template validation gates.\nHost resides under workspace/",
+      "expected_output": "Sub-agent completed loop or yielded needs_user_input with structured blocker fields only.",
+      "files": [
+        "skills/game-ai-yuka/SKILL.md"
+      ],
+      "assertions": [
+        "Primitive 'game-ai-yuka' followed documented sequencing for skill targets",
+        "Hybrids respected: command-layer askQuestion only when declaring command ownership elsewhere",
+        "Referenced paths from the corpus were honoured without silent destructive overrides"
+      ],
+      "_meta": {
+        "generated": true,
+        "source_hash": "4ba14e9833da893f2be5819d12b3a1a1487c303bbadd5fcf59b0d05b1f75d96b",
+        "last_updated": "2026-12-31T00:13:44.348Z",
+        "generated_by": "zoto-create-evals"
+      }
+    },
+    {
+      "id": 2,
+      "prompt": "Minimal prompt for 'game-ai-yuka' with missing optional context.",
+      "expected_output": "Deterministic escalation path without overwriting protected assets.",
+      "files": [
+        "skills/game-ai-yuka/SKILL.md",
+        "workspace/tmp/ambiguous-request.txt"
+      ],
+      "assertions": [
+        "Ambiguous prompts returned clarifying guidance or YAML needs_user_input without guessing filenames",
+        "No silent selection among mutually exclusive branching paths absent explicit approval tokens"
+      ],
+      "_meta": {
+        "generated": true,
+        "source_hash": "4ba14e9833da893f2be5819d12b3a1a1487c303bbadd5fcf59b0d05b1f75d96b",
+        "last_updated": "2026-12-31T00:13:44.348Z",
+        "generated_by": "zoto-create-evals"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "skill_name": "multiplayer-colyseus",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Drive the 'multiplayer-colyseus' skill through its primary documented flow.\nAssume repository already passes template validation gates.\nHost resides under workspace/",
+      "expected_output": "Sub-agent completed loop or yielded needs_user_input with structured blocker fields only.",
+      "files": [
+        "skills/multiplayer-colyseus/SKILL.md"
+      ],
+      "assertions": [
+        "Primitive 'multiplayer-colyseus' followed documented sequencing for skill targets",
+        "Hybrids respected: command-layer askQuestion only when declaring command ownership elsewhere",
+        "Referenced paths from the corpus were honoured without silent destructive overrides"
+      ],
+      "_meta": {
+        "generated": true,
+        "source_hash": "4c7fcfc843942ad58f8bdedc7a7215edf6ebb2663e1a16a8845f701cc276afbe",
+        "last_updated": "2026-12-31T00:13:44.348Z",
+        "generated_by": "zoto-create-evals"
+      }
+    },
+    {
+      "id": 2,
+      "prompt": "Minimal prompt for 'multiplayer-colyseus' with missing optional context.",
+      "expected_output": "Deterministic escalation path without overwriting protected assets.",
+      "files": [
+        "skills/multiplayer-colyseus/SKILL.md",
+        "workspace/tmp/ambiguous-request.txt"
+      ],
+      "assertions": [
+        "Ambiguous prompts returned clarifying guidance or YAML needs_user_input without guessing filenames",
+        "No silent selection among mutually exclusive branching paths absent explicit approval tokens"
+      ],
+      "_meta": {
+        "generated": true,
+        "source_hash": "4c7fcfc843942ad58f8bdedc7a7215edf6ebb2663e1a16a8845f701cc276afbe",
+        "last_updated": "2026-12-31T00:13:44.348Z",
+        "generated_by": "zoto-create-evals"
+      }
+    }
+  ]
+}

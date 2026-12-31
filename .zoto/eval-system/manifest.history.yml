@@ -1,0 +1,304 @@
+schema_version: 1
+created_at: '2026-12-31T00:13:44.348Z'
+updated_at: '2026-12-31T00:13:44.348Z'
+git_ref: '285da4feb293c9f9ce45b9deed3b67d18a85471f'
+generated_by: 'zoto-create-evals'
+discovery_config:
+  discoveryTargets:
+    - 'skill'
+    - 'command'
+    - 'agent'
+    - 'hook'
+  skillsRoots:
+    - '.cursor/skills'
+    - 'skills'
+    - 'plugins/*/skills'
+  evalsDir: 'evals'
+  layout: 'plugin'
+  additionalAutomation: []
+  cursorRoot: '.cursor'
+  cursor_namespaced_ids: []
+  ignore: []
+targets:
+  - id: 'skill:ai-asset-pipeline'
+    kind: 'skill'
+    path: 'skills/ai-asset-pipeline/SKILL.md'
+    content_hash: '7906737ed48c20d92710bcddd645692413ae2303f3f543d7bf3ff524a25b0a38'
+    public_surface:
+      frontmatter:
+        name: 'ai-asset-pipeline'
+        description: '"Sources, generates, slices and validates game art: sprite kits and loops, PBR textures, local-GPU GLB models (TRELLIS, ComfyUI LoRAs), Blender, Blender MCP, img2threejs and paid APIs, with cost, licence and secret rules. Use when a game needs sprites, icons, textures, 3D props or hero hands and weapons, when the user says ''generate art'', ''make a 3D model'', ''slice this sheet'' or ''free and local only'', or works with .ptex, .glb or .safetensors files, GPT-Image, Gemini, Tripo or ElevenLabs."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'htdt/godogen, majidmanzarpour/threejs-game-skills, ahujasid/mcp-for-blender, img2threejs/img2threejs, microsoft/TRELLIS, microsoft/TRELLIS.2, RodZill4/material-maker'
+    eval_files:
+      - 'skills/ai-asset-pipeline/evals/evals.json'
+  - id: 'skill:audio-and-music'
+    kind: 'skill'
+    path: 'skills/audio-and-music/SKILL.md'
+    content_hash: 'dadababbb98eb93a099d949fff6e8f089c4c4709d66a48512797392476fcc451'
+    public_surface:
+      frontmatter:
+        name: 'audio-and-music'
+        description: '"Local-first game audio with Tone.js adaptive Web Audio, ACE-Step AI music, jsfxr procedural SFX and Kokoro voice acting with lip-sync. Use when the user asks for game music, an adaptive soundtrack, sound effects, engine or weapon sounds, beat-reactive visuals, voice lines, narration, lip-sync, seamless loops or intro video audio, or mentions Tone.js, ACE-Step, jsfxr, Kokoro or .ogg and .wav game assets."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'Tonejs/Tone.js, ACE-Step/ACE-Step-1.5, ACE-Music/ACE-Step, chr15m/jsfxr, hexgrad/kokoro, htdt/godogen'
+    eval_files:
+      - 'skills/audio-and-music/evals/evals.json'
+  - id: 'skill:characters-and-animation'
+    kind: 'skill'
+    path: 'skills/characters-and-animation/SKILL.md'
+    content_hash: '166ec007b81f3780315b131e437c825ad079e22894bd165bd359c36cedb88e3e'
+    public_surface:
+      frontmatter:
+        name: 'characters-and-animation'
+        description: '"Rig, animate and integrate 2D and 3D heroes, enemies and VRM anime avatars with Mesh2Motion, @pixiv/three-vrm, Rigby2D, UniRig, Kimodo and HY-Motion-1.0 (license-gated). Use when a user asks to rig or retarget a GLB, add walk, run or attack animations, load a .vrm avatar, fix sliding feet or clones sharing a skeleton, lip-sync dialogue, auto-rig a creature, generate motion from text, or build first-person hands and weapon viewmodels in Three.js, Phaser or native engines."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'Mesh2Motion/mesh2motion-app, pixiv/three-vrm, jaisurya-dev-art/rigby2d, VAST-AI-Research/UniRig, nv-tlabs/kimodo, Tencent-Hunyuan/HY-Motion-1.0, htdt/godogen'
+    eval_files:
+      - 'skills/characters-and-animation/evals/evals.json'
+  - id: 'skill:d20-inception'
+    kind: 'skill'
+    path: 'skills/d20-inception/SKILL.md'
+    content_hash: 'd4ecb90fba4107e6eb7e0ebc5318f3771b6e5db8894bbff961540c9bbea0faa0'
+    public_surface:
+      frontmatter:
+        name: 'd20-inception'
+        description: '"Spec-backed game planning entry point (/D20-inception). Elicits the user''s own idea, confirms a build mode, captures the quick-win core loop, gets plan approval, then hands off to /z-spec-create and /z-spec-execute with Zoto Spec System 0.10.0+. Use when the user runs /D20-inception, asks to plan or spec a game before coding, wants a structured brief or engineering spec, or brings a detailed brief, a rough idea or no idea yet."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+    eval_files:
+      - 'skills/d20-inception/evals/evals.json'
+  - id: 'skill:d20-orchestrator'
+    kind: 'skill'
+    path: 'skills/d20-orchestrator/SKILL.md'
+    content_hash: 'b666fbf5c5c75e71751edaa0a10c7d0a3af4eb7cd96cba62c22b2db903106991'
+    public_surface:
+      frontmatter:
+        name: 'd20-orchestrator'
+        description: '"Composes Open Game Studio and admitted external skills, separating prototype scaffolds from UHD AAA production with deterministic D20 MCP GPU batches. Use when the user asks for UHD or AAA showcase quality, a production handoff, local GPU hero assets (ComfyUI, TRELLIS.2, Blender), 1080p60 WebGL capture, d20_ MCP tools, admitting an external skill, or which skills and references to load in each phase."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+    eval_files:
+      - 'skills/d20-orchestrator/evals/evals.json'
+  - id: 'skill:engine-2d-phaser'
+    kind: 'skill'
+    path: 'skills/engine-2d-phaser/SKILL.md'
+    content_hash: '6c6919507d9ef8cc49bd02374a714138c032ac70845ec8973cc2c57ac0a1c912'
+    public_surface:
+      frontmatter:
+        name: 'engine-2d-phaser'
+        description: '"Build 2D browser and mobile games with Phaser 4 (v4.3+), Tiled tilemaps (v1.12+) and Pixelorama pixel-art spritesheets (v1.2+): Phaser 3 to 4 breaking changes, headless map and spritesheet export, adaptive quality and safe handling of untrusted files. Use when the user asks for a 2D web or mobile game, a platformer, top-down or pixel-art game, a tilemap workflow, Phaser help, or works with .tmx, .tmj, .tiled-project, .pxo or .kra files."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'phaserjs/phaser, mapeditor/tiled, Orama-Interactive/Pixelorama'
+    eval_files:
+      - 'skills/engine-2d-phaser/evals/evals.json'
+  - id: 'skill:engine-3d-threejs'
+    kind: 'skill'
+    path: 'skills/engine-3d-threejs/SKILL.md'
+    content_hash: '31ac378cc851effce35912eb6bd850c5089dfda2981c2ee2f321552acc93d642'
+    public_surface:
+      frontmatter:
+        name: 'engine-3d-threejs'
+        description: '"Build 3D browser games and worlds with Three.js (0.188+), Vite (8.4+), TypeScript and EZ-Tree (@dgreenheck/ez-tree 1.1+): starter scaffold, fixed-timestep architecture, silent Three.js traps, PBR lookdev, first-person viewmodels, adaptive quality and a 10-category visual scorecard. Use when the user asks for a 3D browser game, world or environment, procedural trees or forests, Three.js, WebGL or WebGPU help, black or washed-out materials, or a 3D lookdev pass."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'mrdoob/three.js, dgreenheck/ez-tree, majidmanzarpour/threejs-game-skills'
+    eval_files:
+      - 'skills/engine-3d-threejs/evals/evals.json'
+  - id: 'skill:engine-native-godot-bevy'
+    kind: 'skill'
+    path: 'skills/engine-native-godot-bevy/SKILL.md'
+    content_hash: '065e90b235d8ad402566ba6d0a6d6492f9bbfe0da19fc09819c8f5338b616ebf'
+    public_surface:
+      frontmatter:
+        name: 'engine-native-godot-bevy'
+        description: '"Build native games and engine-rendered video with Godot 4 (built-in Jolt Physics) or Bevy (Rust), or drive an existing Unity or Unreal editor project over MCP. Use when the user asks for a native or desktop game, Godot, GDScript, Godot C#, .tscn scene generation, Bevy or Rust ECS, Unity MCP, Unreal Engine 5, Blueprints, Sequencer, headless movie or offscreen capture, or safe save loading. Covers silent engine traps, deterministic capture and ask-first editor security."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics, CoplayDev/unity-mcp, ChiR24/Unreal_mcp'
+    eval_files:
+      - 'skills/engine-native-godot-bevy/evals/evals.json'
+  - id: 'skill:game-ai-yuka'
+    kind: 'skill'
+    path: 'skills/game-ai-yuka/SKILL.md'
+    content_hash: '4ba14e9833da893f2be5819d12b3a1a1487c303bbadd5fcf59b0d05b1f75d96b'
+    public_surface:
+      frontmatter:
+        name: 'game-ai-yuka'
+        description: '"Build enemy AI, NPC behaviour and companion AI with Yuka in Three.js or Phaser games. Use when the user asks for enemies that chase or patrol, guards, stealth, line of sight, memory of the player, flocking or boids, steering behaviours, pathfinding or NavMesh, a finite state machine, goal-driven bots, or a follower that stays with the player."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'Mugen87/yuka, Donchitos/Claude-Code-Game-Studios'
+    eval_files:
+      - 'skills/game-ai-yuka/evals/evals.json'
+  - id: 'skill:game-director'
+    kind: 'skill'
+    path: 'skills/game-director/SKILL.md'
+    content_hash: '5bd2ad4385308a27901abc0ca795d3f1395578ea4b90a6cabe42275207c19daa'
+    public_surface:
+      frontmatter:
+        name: 'game-director'
+        description: '"Entrypoint for any request to design, build, upgrade, polish or ship a 2D or 3D game. Elicits the user''s own idea first, picks a build mode (Fast Track, Staged or Full Studio), runs a playable quick-win refinement ladder, routes to specialist skills, and enforces the shared release gates (adaptive quality, mechanic help, viewmodels, intro video, security). Use for ''make a game'', ''build a game'', ''prototype'', ''polish my game'', ''ship it'', ''release'' or any broad game request."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'Donchitos/Claude-Code-Game-Studios, majidmanzarpour/threejs-game-skills, gamedev-skills/awesome-gamedev-agent-skills, seeconever/game-studio (workflow ideas)'
+    eval_files:
+      - 'skills/game-director/evals/evals.json'
+  - id: 'skill:gesture-controls'
+    kind: 'skill'
+    path: 'skills/gesture-controls/SKILL.md'
+    content_hash: '2155ec26e47d45b59ca731d3c760ab9380840c96ac51ba92c4a3dc53298ba828'
+    public_surface:
+      frontmatter:
+        name: 'gesture-controls'
+        description: '"Add webcam control to a browser game with MediaPipe Tasks Vision. Use when the user wants to play with their hand or body, asks for hand tracking, gesture controls, pinch to act, steering by hand position, head or face tracking, body pose, or a webcam game, or mentions MediaPipe or camera permission. Covers consent, keyboard fallback, smoothing and self-hosted model files."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'google-ai-edge/mediapipe'
+    eval_files:
+      - 'skills/gesture-controls/evals/evals.json'
+  - id: 'skill:greybox-and-feel'
+    kind: 'skill'
+    path: 'skills/greybox-and-feel/SKILL.md'
+    content_hash: 'a32ffdd6cf4beef76eaa8775a6988da8cb74db7199525b45890e82cce5ff4ea8'
+    public_surface:
+      frontmatter:
+        name: 'greybox-and-feel'
+        description: '"Prove a game is fun with flat boxes before spending effort on art, then tune how it feels: grey-box rules, seeded fixed-step simulation, balance bots, the user''s fun check, mechanic onboarding, and numbers for jumps, dashes, hits, camera and screen shake. Use when starting a new game, building a grey box or prototype, when a game is boring or unfair, when controls feel stiff or floaty, or when hits feel weak."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'seeconever/game-studio (workflow ideas), Donchitos/Claude-Code-Game-Studios'
+    eval_files:
+      - 'skills/greybox-and-feel/evals/evals.json'
+  - id: 'skill:multiplayer-colyseus'
+    kind: 'skill'
+    path: 'skills/multiplayer-colyseus/SKILL.md'
+    content_hash: '4c7fcfc843942ad58f8bdedc7a7215edf6ebb2663e1a16a8845f701cc276afbe'
+    public_surface:
+      frontmatter:
+        name: 'multiplayer-colyseus'
+        description: '"Add server-authoritative online multiplayer to a game with Colyseus 0.18. Use when the user asks for online multiplayer, a multiplayer game, co-op, a lobby, rooms, matchmaking, real-time sync, schema state sync, reconnection, client prediction, interpolation or a WebSocket game server, or mentions Colyseus. Covers real-time and turn-based games and the security hardening needed before going beyond localhost."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'colyseus/colyseus, Donchitos/Claude-Code-Game-Studios'
+    eval_files:
+      - 'skills/multiplayer-colyseus/evals/evals.json'
+  - id: 'skill:package-and-ship'
+    kind: 'skill'
+    path: 'skills/package-and-ship/SKILL.md'
+    content_hash: 'd1dfcd19bc86a8820544a2c4d237c1ceda65c7fa58de52ff67b7a120d9cd6908'
+    public_surface:
+      frontmatter:
+        name: 'package-and-ship'
+        description: '"QA, film, package and release web games: canvas QA, playtest rounds, performance profiling, zoto intro videos, Tauri 2 desktop, Capacitor 9 iOS/Android, itch.io butler. Use when the user says test, verify, playtest, record a trailer or intro video, build a desktop or mobile app, deploy, purge Cloudflare cache, security check, or ship/publish to itch.io."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'tauri-apps/tauri, ionic-team/capacitor, itchio/butler, genex-games/genex-desktop, majidmanzarpour/threejs-game-skills'
+    eval_files:
+      - 'skills/package-and-ship/evals/evals.json'
+  - id: 'skill:physics-and-destruction'
+    kind: 'skill'
+    path: 'skills/physics-and-destruction/SKILL.md'
+    content_hash: '35cf82c92d9c167433e6592aad0c662d86ee458db57bb5401cdec972445d015d'
+    public_surface:
+      frontmatter:
+        name: 'physics-and-destruction'
+        description: '"Add 2D and 3D game physics with Rapier or Jolt Physics: rigid bodies, collisions, falling objects, ragdolls, vehicles, character controllers, sensors, triggers and destruction. Use when a user asks to make things fall, bounce, stack or break, drive a car, walk on slopes and stairs, detect a goal or pickup zone, fracture a prop into debris, choose a physics engine, or fix bullets passing through walls, jitter, objects tunneling or WASM physics that fails to load."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'dimforge/rapier, jrouwe/JoltPhysics, majidmanzarpour/threejs-game-skills'
+    eval_files:
+      - 'skills/physics-and-destruction/evals/evals.json'
+  - id: 'skill:procedural-levels'
+    kind: 'skill'
+    path: 'skills/procedural-levels/SKILL.md'
+    content_hash: '9178f04159e153b79b14a821c5d607f07c91630b9335dba7c3f07963fe0603ac'
+    public_surface:
+      frontmatter:
+        name: 'procedural-levels'
+        description: '"Generates seeded tile levels, dungeons, mazes, caves and city layouts with a check that the exit can be reached, using a dependency-free tile solver for Node and the browser, or mxgmn''s WaveFunctionCollapse to imitate an example picture. Use when the user wants a roguelike, random dungeon, endless level, generated map or ''wave function collapse'', or when generated levels are sometimes impossible to finish."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'mxgmn/WaveFunctionCollapse'
+    eval_files:
+      - 'skills/procedural-levels/evals/evals.json'
+  - id: 'skill:skill-chain-orchestrator'
+    kind: 'skill'
+    path: 'skills/skill-chain-orchestrator/SKILL.md'
+    content_hash: '6c0db7ba528ecb54d7cc7c9992f6c920a573fa0a4488af0e6ffba9a31f630c8a'
+    public_surface:
+      frontmatter:
+        name: 'skill-chain-orchestrator'
+        description: '"Deterministic, evolving skill chains routed by TypeSafe Jev (Noul, Choice, Score, Box + images) over a seeded 1024-node gameplay, aesthetics and features design graph with entropy fractal edges, human steering and a novelty gate. Use when routing D20 phases, picking specialist skills, walking or steering design space, checking clone risk, running scripts/skill-chains, or wiring Jev, Ollama or OpenAI-compatible feeds."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+    eval_files:
+      - 'skills/skill-chain-orchestrator/evals/evals.json'
+  - id: 'skill:vfx-and-particles'
+    kind: 'skill'
+    path: 'skills/vfx-and-particles/SKILL.md'
+    content_hash: '9c94a7878896d34c667195ec8ed3acbb397ce5c7907f1182417007cf8260d008'
+    public_surface:
+      frontmatter:
+        name: 'vfx-and-particles'
+        description: '"Build real-time fire, smoke, explosions, muzzle flashes, magic trails and impact VFX for browser games with three.quarks (WebGL and WebGPU) and ready-made pixelfx pixel-art effects, layered as anticipation, impact and aftermath. Use when a user asks for particles, sparks, debris, hit effects, hitstop, screen shake, sword slashes, weather, retro effects or effect spritesheets, or when combat feels weak, particles cost too many draw calls, or HDR bloom flickers or turns black."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'Alchemist0823/three.quarks, patch-gg/pixelfx, majidmanzarpour/threejs-game-skills'
+    eval_files:
+      - 'skills/vfx-and-particles/evals/evals.json'
+  - id: 'skill:worlds-and-atmosphere'
+    kind: 'skill'
+    path: 'skills/worlds-and-atmosphere/SKILL.md'
+    content_hash: 'e34646545ed22019c0e7d0503949a9f40a91328eed4f107c1bb4149e9f482f04'
+    public_surface:
+      frontmatter:
+        name: 'worlds-and-atmosphere'
+        description: '"Light a finished grey-box Three.js game and turn it into a place with sky and haze (three-geospatial), bloom and tone mapping (postprocessing), real reflections, oceans (Ultra Water), grass (WeedsJS) and large terrain (ProceduralTerrains). Use when a user asks for lighting, sunset or time of day, sky, fog, clouds, water, sea or pond, grass, plants, terrain, islands, biomes, wet or metal surfaces or post-processing in a 3D browser game, or when colours look washed out or two of these libraries clash."'
+        license: 'MIT'
+        metadata: ''
+        plugin: 'open-game-studio'
+        version: '"1.6.1"'
+        repos: 'IanCadle/Ultra-Water, maxliebscher/WeedsJS, ZyFou/ProceduralTerrains, takram-design-engineering/three-geospatial, pmndrs/postprocessing'
+    eval_files:
+      - 'skills/worlds-and-atmosphere/evals/evals.json'

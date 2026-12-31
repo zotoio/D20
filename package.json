@@ -26,9 +26,24 @@
     "test:local-gpu": "python3 -m unittest scripts/tests/test_local_gpu_handoff_mcp.py",
     "test:upstream": "python3 -m unittest scripts/tests/test_upstream_interfaces.py",
     "test": "pnpm run validate && pnpm run scan:agent-surface && pnpm run test:hooks && pnpm run test:scripts && pnpm run test:build-mode && pnpm run test:quality && pnpm run test:skill-chains && pnpm run test:skill-tools",
-    "test:inception": "node --test scripts/test-d20-inception.mjs"
+    "test:inception": "node --test scripts/test-d20-inception.mjs",
+    "eval": "pnpm -C .zoto/eval-system run eval",
+    "eval:full": "pnpm -C .zoto/eval-system run eval:full"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@cursor/sdk": "^1.0.12",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "dotenv": "^17.4.2",
+    "js-yaml": "^4.1.1",
+    "json-source-map": "^0.6.1",
+    "minimatch": "^10.2.5",
+    "tsx": "^4.22.4",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.5",
+    "yaml": "^2.7.0"
   }
 }
