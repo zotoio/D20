@@ -4,7 +4,7 @@ description: "Build native games and engine-rendered video with Godot 4 (built-i
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: htdt/godogen, Donchitos/Claude-Code-Game-Studios, jrouwe/JoltPhysics, CoplayDev/unity-mcp, ChiR24/Unreal_mcp
 ---
 

@@ -4,7 +4,7 @@ description: "Build enemy AI, NPC behaviour and companion AI with Yuka in Three.
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: Mugen87/yuka, Donchitos/Claude-Code-Game-Studios
 ---
 

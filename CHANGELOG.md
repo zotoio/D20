@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - **TreeGen Studio:** Added `SamG-Coder/ProcThreeTree` at commit `0a246aff` (2.33.1, MIT) as the `treegen-studio` skill. Headless GLB export writes game and mobile LOD chains with wind attributes. Sample palm, gorse and granite boulder kits live in `docs/examples/treegen/`. Security review found no high or critical issues.
+- **Blood and Bloodshot:** catalog `anomalyco/blood` at `c28f0905` and `anomalyco/bloodshot` at `fcfc2446`. New skills `blood` and `bloodshot`. Blood WASM is a player opt-in with a TypeScript fallback. Bloodshot is a code-first Blender alternative for props, GLB shots and foley.
 
 ## 1.6.1
 

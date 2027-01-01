@@ -1,6 +1,6 @@
 # Third-Party Notices & Upstream Licensing
 
-`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 45 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20), 2026-12-25 (12), 2026-12-26 (12), and 2027-01-01 (1). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
+`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 47 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20), 2026-12-25 (12), 2026-12-26 (12), and 2027-01-01 (3). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
 
 ## Reviewed Repositories & Licenses
 
@@ -71,6 +71,8 @@ Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_
 | `donmccurdy/glTF-Transform` | npm `@gltf-transform/cli` | MIT | GLB compression/LOD |
 | `ostris/ai-toolkit` | `0ac1c820c2c5` | MIT | Optional bespoke LoRA trainer (FLUX.2 / FLUX.1 / SDXL / Z-Image; `.safetensors` only) |
 | `kohya-ss/sd-scripts` | `88ff6b5391e8` | Apache-2.0 | Optional headless LoRA trainer (v0.13.1; SDXL / FLUX / `--run_control` / Post-Hoc EMA; `.safetensors` only) |
+| `anomalyco/blood` | `c28f0905` | MIT | Blood 0.0.30 compiler for optional player WASM kernels |
+| `anomalyco/bloodshot` | `fcfc2446` | MIT | Bloodshot 0.1.0 code-first film studio |
 
 ### NVIDIA dependencies (default TRELLIS.2 install on studio hosts)
 
@@ -81,7 +83,7 @@ Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_
 
 ## Adapted Workflow Ideas
 
-The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 45 repositories above. Its licence:
+The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 47 repositories above. Its licence:
 
 ```text
 MIT License
