@@ -19,7 +19,7 @@ Build biome foliage and rock dressing from TreeGen Studio recipes, then hand GLB
 - Export with the `game` profile for desktop LOD0 and the `mobile` profile for phones. Do not ship the editor `full` / close-up mesh.
 - Bind any local Studio or export server to `127.0.0.1`. The upstream Vite config does not set a host; pass `--host 127.0.0.1` if you run `pnpm run dev`.
 - TreeGen peers `three@^0.187.0`. Runtime playback of exported GLBs can use the game's Three.js; live `createTree()` in a 0.188 game needs a compatibility check first.
-- Compression is mandatory. `export_glb.mjs` dedupes, prunes, welds, resizes and atlases textures, writes KTX2 (ETC1S albedo, UASTC normals and ORM) with pinned `toktx`, and Draco-compresses geometry. The export fails when a LOD exceeds its tier triangle budget. Games load the compressed GLB.
+- Compression is mandatory. `export_glb.mjs` dedupes, prunes, welds, resizes and atlases textures, writes KTX2 (ETC1S albedo, UASTC normals and ORM) with pinned `toktx`, and Draco-compresses geometry. Atlasing keeps tiled bark maps separate so REPEAT sampling survives, shares one tile layout across a material's maps, and transforms UVs once. The export fails when a LOD exceeds its tier triangle budget. Games load the compressed GLB.
 
 ## Intent decision table
 

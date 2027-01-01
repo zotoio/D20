@@ -6,7 +6,9 @@
  * through configureGlbDecoders({ dracoDecoderPath }).
  * Textures: KTX2 via toktx. Albedo uses ETC1S. Normals and ORM use UASTC.
  * Also dedupes, prunes, welds, resizes to the tier texture budget, and atlases
- * textures that share a material slot.
+ * textures whose UVs stay inside 0-1. Tiled bark maps stay separate so REPEAT
+ * sampling is preserved. Multi-map materials share one atlas layout, and UVs
+ * are transformed once.
  *
  * Pins:
  *   @gltf-transform/core, extensions, functions 4.5.1
@@ -126,79 +128,186 @@ function encodePng(PNG, image) {
   return PNG.sync.write(image);
 }
 
-function atlasTextures(doc, PNG, slot) {
-  const textures = doc.getRoot().listTextures().filter((tex) => textureSlots(tex).has(slot) && tex.getMimeType() === "image/png");
-  if (textures.length < 2) return 0;
-  const tiles = textures.map((tex) => {
-    const png = decodePng(PNG, tex.getImage());
-    return { tex, png, w: png.width, h: png.height };
+const ATLAS_SLOTS = [
+  ["baseColorTexture", (mat) => mat.getBaseColorTexture(), (mat, tex) => mat.setBaseColorTexture(tex), (mat) => mat.getBaseColorTextureInfo()],
+  ["normalTexture", (mat) => mat.getNormalTexture(), (mat, tex) => mat.setNormalTexture(tex), (mat) => mat.getNormalTextureInfo()],
+  ["metallicRoughnessTexture", (mat) => mat.getMetallicRoughnessTexture(), (mat, tex) => mat.setMetallicRoughnessTexture(tex), (mat) => mat.getMetallicRoughnessTextureInfo()],
+  ["occlusionTexture", (mat) => mat.getOcclusionTexture(), (mat, tex) => mat.setOcclusionTexture(tex), (mat) => mat.getOcclusionTextureInfo()],
+  ["emissiveTexture", (mat) => mat.getEmissiveTexture(), (mat, tex) => mat.setEmissiveTexture(tex), (mat) => mat.getEmissiveTextureInfo()],
+];
+
+function materialTextures(mat) {
+  return ATLAS_SLOTS.map(([, get]) => get(mat)).filter(Boolean);
+}
+
+function sampledTexCoord(mat) {
+  for (const [, , , infoOf] of ATLAS_SLOTS) {
+    const info = infoOf(mat);
+    if (info) return info.getTexCoord();
+  }
+  return 0;
+}
+
+function uvOutsideUnit(uv) {
+  const sample = [0, 0];
+  for (let i = 0; i < uv.getCount(); i++) {
+    uv.getElement(i, sample);
+    if (sample[0] < -0.001 || sample[0] > 1.001 || sample[1] < -0.001 || sample[1] > 1.001) return true;
+  }
+  return false;
+}
+
+function textureHasTiledUvs(doc, texture) {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const mat = prim.getMaterial();
+      if (!mat || !materialTextures(mat).includes(texture)) continue;
+      const uv = prim.getAttribute(`TEXCOORD_${sampledTexCoord(mat)}`);
+      if (uv && uvOutsideUnit(uv)) return true;
+    }
+  }
+  return false;
+}
+
+function floatUv(doc, prim, uv) {
+  if (!uv.getNormalized() && uv.getComponentType() === 5126) return uv;
+  const sample = [0, 0];
+  const array = new Float32Array(uv.getCount() * 2);
+  for (let i = 0; i < uv.getCount(); i++) {
+    uv.getElement(i, sample);
+    array[i * 2] = sample[0];
+    array[i * 2 + 1] = sample[1];
+  }
+  const next = doc.createAccessor().setType("VEC2").setArray(array);
+  prim.setAttribute("TEXCOORD_0", next);
+  return next;
+}
+
+function blitScaled(dst, dstW, src, srcW, srcH, dx, dy, dw, dh) {
+  for (let y = 0; y < dh; y++) {
+    const sy = Math.min(srcH - 1, Math.floor((y + 0.5) * srcH / dh));
+    for (let x = 0; x < dw; x++) {
+      const sx = Math.min(srcW - 1, Math.floor((x + 0.5) * srcW / dw));
+      const si = (sy * srcW + sx) * 4;
+      const di = ((dy + y) * dstW + dx + x) * 4;
+      dst[di] = src[si];
+      dst[di + 1] = src[si + 1];
+      dst[di + 2] = src[si + 2];
+      dst[di + 3] = src[si + 3];
+    }
+  }
+}
+
+function clampAtlas(info) {
+  if (!info) return;
+  info.setWrapS(33071);
+  info.setWrapT(33071);
+}
+
+/** Atlas only non-tiled maps, with one shared layout and a single UV transform. */
+function atlasSafe(doc, PNG) {
+  const atlasable = new Set(
+    doc.getRoot().listTextures().filter((tex) => tex.getMimeType() === "image/png" && !textureHasTiledUvs(doc, tex)),
+  );
+  const materials = doc.getRoot().listMaterials().filter((mat) => {
+    const textures = materialTextures(mat);
+    return textures.length > 0 && textures.every((tex) => atlasable.has(tex));
   });
+  if (materials.length < 2) return [];
+
+  const tiles = materials.map((mat) => {
+    const maps = {};
+    let w = 1;
+    let h = 1;
+    for (const [slot, get] of ATLAS_SLOTS) {
+      const tex = get(mat);
+      if (!tex) continue;
+      const png = decodePng(PNG, tex.getImage());
+      maps[slot] = png;
+      w = Math.max(w, png.width);
+      h = Math.max(h, png.height);
+    }
+    return { mat, maps, w, h };
+  });
+
+  let candidates = tiles;
+  let atlasSlots = new Set();
+  for (;;) {
+    atlasSlots = new Set(
+      ATLAS_SLOTS.filter(([, get]) => candidates.filter((tile) => get(tile.mat)).length >= 2).map(([slot]) => slot),
+    );
+    const next = candidates.filter((tile) =>
+      ATLAS_SLOTS.every(([slot, get]) => !get(tile.mat) || atlasSlots.has(slot)),
+    );
+    if (next.length === candidates.length) break;
+    candidates = next;
+  }
+  if (candidates.length < 2) return [];
+
   const pad = 4;
-  const atlasW = Math.max(...tiles.map((t) => t.w)) ;
-  let atlasH = 0;
-  const placed = [];
-  // Shelf pack, tallest first, into a width that fits the widest tile.
-  const width = Math.min(2048, Math.max(atlasW, 4));
+  const width = Math.min(2048, Math.max(...candidates.map((tile) => tile.w), 4));
   let x = 0;
   let y = 0;
   let rowH = 0;
-  const sorted = [...tiles].sort((a, b) => b.h - a.h);
-  for (const tile of sorted) {
+  let atlasH = 0;
+  const ready = [];
+  for (const tile of [...candidates].sort((a, b) => b.h - a.h)) {
     if (x > 0 && x + tile.w + pad > width) {
       x = 0;
       y += rowH + pad;
       rowH = 0;
     }
-    placed.push({ ...tile, x, y });
+    ready.push({ ...tile, x, y });
     x += tile.w + pad;
     rowH = Math.max(rowH, tile.h);
     atlasH = Math.max(atlasH, y + tile.h);
   }
-  const atlasWidth = Math.ceil(Math.max(width, ...placed.map((p) => p.x + p.w)) / 4) * 4;
+  const atlasWidth = Math.ceil(Math.max(width, ...ready.map((tile) => tile.x + tile.w)) / 4) * 4;
   const atlasHeight = Math.ceil(atlasH / 4) * 4;
-  const atlas = new PNG({ width: atlasWidth, height: atlasHeight });
-  atlas.data.fill(0);
-  for (const tile of placed) {
-    for (let row = 0; row < tile.h; row++) {
-      const src = row * tile.w * 4;
-      const dst = ((tile.y + row) * atlasWidth + tile.x) * 4;
-      tile.png.data.copy(atlas.data, dst, src, src + tile.w * 4);
+  const byMat = new Map(ready.map((tile) => [tile.mat, tile]));
+  const report = [];
+
+  for (const [slot, get, set, infoOf] of ATLAS_SLOTS) {
+    if (!atlasSlots.has(slot)) continue;
+    const users = ready.filter((tile) => get(tile.mat));
+    if (users.length < 2) continue;
+    const atlas = new PNG({ width: atlasWidth, height: atlasHeight });
+    atlas.data.fill(0);
+    for (const tile of users) {
+      const png = tile.maps[slot];
+      blitScaled(atlas.data, atlasWidth, png.data, png.width, png.height, tile.x, tile.y, tile.w, tile.h);
     }
+    const atlasTex = doc.createTexture(`${slot}-atlas`).setMimeType("image/png").setImage(encodePng(PNG, atlas));
+    for (const tile of users) {
+      set(tile.mat, atlasTex);
+      clampAtlas(infoOf(tile.mat));
+    }
+    report.push({ slot, textures: users.length });
   }
-  const atlasTex = doc.createTexture(`${slot}-atlas`).setMimeType("image/png").setImage(encodePng(PNG, atlas));
-  const byTex = new Map(placed.map((tile) => [tile.tex, tile]));
+
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
-      const mat = prim.getMaterial();
-      if (!mat) continue;
-      const tex = slot === "baseColorTexture" ? mat.getBaseColorTexture()
-        : slot === "normalTexture" ? mat.getNormalTexture()
-        : slot === "metallicRoughnessTexture" ? mat.getMetallicRoughnessTexture()
-        : slot === "occlusionTexture" ? mat.getOcclusionTexture()
-        : null;
-      const tile = tex ? byTex.get(tex) : null;
+      const tile = byMat.get(prim.getMaterial());
       if (!tile) continue;
-      const uv = prim.getAttribute("TEXCOORD_0");
-      if (uv) {
-        const array = uv.getArray().slice();
-        for (let i = 0; i < array.length; i += 2) {
-          array[i] = (tile.x + array[i] * tile.w) / atlasWidth;
-          array[i + 1] = (tile.y + array[i + 1] * tile.h) / atlasHeight;
-        }
-        uv.setArray(array);
+      const source = prim.getAttribute("TEXCOORD_0");
+      if (!source) continue;
+      const uv = floatUv(doc, prim, source);
+      const sample = [0, 0];
+      for (let i = 0; i < uv.getCount(); i++) {
+        uv.getElement(i, sample);
+        uv.setElement(i, [
+          (tile.x + sample[0] * tile.w) / atlasWidth,
+          (tile.y + sample[1] * tile.h) / atlasHeight,
+        ]);
       }
-      // One image can feed more than one slot, as TreeGen ORM maps do.
-      if (mat.getBaseColorTexture() === tex) mat.setBaseColorTexture(atlasTex);
-      if (mat.getNormalTexture() === tex) mat.setNormalTexture(atlasTex);
-      if (mat.getMetallicRoughnessTexture() === tex) mat.setMetallicRoughnessTexture(atlasTex);
-      if (mat.getOcclusionTexture() === tex) mat.setOcclusionTexture(atlasTex);
-      if (mat.getEmissiveTexture() === tex) mat.setEmissiveTexture(atlasTex);
     }
   }
-  for (const tile of placed) {
-    if (tile.tex.listParents().length <= 1) tile.tex.dispose();
+
+  const kept = new Set(doc.getRoot().listMaterials().flatMap((mat) => materialTextures(mat)));
+  for (const tex of atlasable) {
+    if (!kept.has(tex) && tex.listParents().length <= 1) tex.dispose();
   }
-  return placed.length;
+  return report;
 }
 
 function encodeTextures(doc, toktx, workDir, KHRTextureBasisu) {
@@ -267,11 +376,7 @@ export async function compressGlb(input, output, opts = {}) {
     functions.weld(),
     functions.textureCompress({ resize: [maxTexture, maxTexture] }),
   );
-  const atlasSlots = [];
-  for (const slot of ["baseColorTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture"]) {
-    const packed = atlasTextures(doc, PNG, slot);
-    if (packed) atlasSlots.push({ slot, textures: packed });
-  }
+  const atlasSlots = atlasSafe(doc, PNG);
   const workDir = mkdtempSync(path.join(opts.cache ?? tmpdir(), "ktx-"));
   let textures;
   try {
