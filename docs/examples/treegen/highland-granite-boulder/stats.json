@@ -1,0 +1,60 @@
+{
+  "id": "highland-granite-boulder",
+  "species": "Granite Boulder",
+  "seed": 3,
+  "profile": "game",
+  "biome": "Highland rock dressing",
+  "pin": "0a246aff3b4439c457edbe6ea6d10490749690b3",
+  "version": "2.33.1",
+  "sourceTriangles": 23232,
+  "lod0Triangles": 2700,
+  "wind": true,
+  "levels": [
+    {
+      "level": 0,
+      "factor": 0.12,
+      "triangles": 2700,
+      "below": null
+    },
+    {
+      "level": 1,
+      "factor": 0.03794733192202055,
+      "triangles": 972,
+      "below": 42
+    },
+    {
+      "level": 2,
+      "factor": 0.012,
+      "triangles": 300,
+      "below": 9
+    }
+  ],
+  "files": [
+    {
+      "name": "recipe.json",
+      "bytes": 565,
+      "triangles": null
+    },
+    {
+      "name": "LOD0.glb",
+      "bytes": 1974716,
+      "triangles": 2700
+    },
+    {
+      "name": "LOD1.glb",
+      "bytes": 1923152,
+      "triangles": 972
+    },
+    {
+      "name": "LOD2.glb",
+      "bytes": 1902220,
+      "triangles": 300
+    },
+    {
+      "name": "lod.json",
+      "bytes": 766,
+      "triangles": null
+    }
+  ],
+  "preview": "preview.png"
+}

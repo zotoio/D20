@@ -1,6 +1,6 @@
-# Security Review of All 44 Upstream Repositories
+# Security Review of All 45 Upstream Repositories
 
-This file has three parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`).
+This file has four parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`). **[Part 4](#part-4-treegen-studio-added-on-2027-01-01)** covers `SamG-Coder/ProcThreeTree` added on 2027-01-01.
 
 # Part 1: The First 20 Repositories
 
@@ -240,3 +240,29 @@ Tested `jsfxr@1.4.1` alone and paired with `kokoro-js@1.2.1` using `pnpm install
 | Images / Box | Opt-in header `TypeSafe-Danger-Zone-Images: true` only when assets or Box questions are present; upstream marks the feature dreamer-ready |
 | Spend | Fixture mode default; confirm before live calls |
 | Model policy | High-end model ids rejected for token-heavy feed roles in `model-router.mjs` |
+
+---
+
+# Part 4: TreeGen Studio Added on 2027-01-01
+
+**Review date:** 2027-01-01  
+**Scope:** Pin `SamG-Coder/ProcThreeTree` at commit `0a246aff` (package version 2.33.1). Static review of `package.json` scripts, lockfile install hooks, network calls, `eval` / `new Function`, `.github/workflows/pages.yml`, `npm audit`, and OSV-Scanner 2.8.1. Snyk CLI 1.1310.0 was present but unauthenticated (`SNYK_TOKEN` unset), so Snyk did not produce a finding list.
+
+## Summary
+
+- **No malicious backdoors, install-time credential theft, or hidden Unicode prompt injections** were found.
+- **`npm audit`:** 0 vulnerabilities.
+- **OSV-Scanner:** 0 issues across 80 lockfile packages.
+- **No high or critical unresolved issue.** The repository is cataloged, not vendored.
+
+## Findings
+
+| Repository (commit) | Licence | Risk | Verified findings | Mitigation in `open-game-studio` |
+| --- | --- | --- | --- | --- |
+| **`SamG-Coder/ProcThreeTree`** (`0a246aff`) | MIT | **Low** | `package.json` has no `preinstall` / `install` / `postinstall` scripts. Lockfile install scripts exist only for `esbuild@0.28.2` and optional `fsevents@2.3.3`. Dev Vite resolves to `8.4.2`, which is past `GHSA-p4f5-76q4-ffq7`. `src/` has no `fetch(` calls; HTTPS URLs in `src/studies/sources.js` are citation strings. `scripts/bridge.js` binds `127.0.0.1` and rejects mismatched Host / Origin. `eval` / `new Function` appear only in `test/docs.test.js`. `.github/workflows/pages.yml` uses pinned major action tags, `contents: read` on build jobs, and `pages: write` plus `id-token: write` only on the Pages deploy job. Release job downloads the just-published Pages files and checks SHA-256 before `gh release create`. Vite config does not set `server.host`; a local `npm run dev` can otherwise follow Vite defaults. | Catalogued as an authoring tool. Skill pins the commit, prefers baked GLBs, and tells agents to bind Studio to `127.0.0.1`. The plugin does not vendor the editor or its `node_modules`. |
+
+## Limits
+
+- Snyk was not run to completion because the CLI was not authenticated.
+- GPU browser tests in the upstream repo were not re-run as a full suite. Headless GLB export of three sample assets was run on `zoto`.
+- Findings apply to commit `0a246aff` only.

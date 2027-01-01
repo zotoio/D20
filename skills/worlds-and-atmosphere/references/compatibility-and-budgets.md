@@ -14,6 +14,7 @@ Replace boxes with real shapes, keeping the collision sizes from the rules. Then
 | `procedural-terrains` 2.1 | huge or endless land, small planets | the arena is flat | 0.185 only | WebGL |
 | Ultra Water | a sea the game is about | you need a pond | 0.186 or later | WebGL |
 | `@dgreenheck/ez-tree` 1.1 | trees (see `engine-3d-threejs`) | one tree must be a hero model | 0.167 or later | WebGL |
+| TreeGen Studio 2.33.1 | named trees, shrubs, rocks, baked GLB kits (see `treegen-studio`) | a tiny runtime forest EZ-Tree already covers | 0.187 or later | both |
 
 **The current three.js release (0.188) is too new for `postprocessing`, `weedsjs` and `procedural-terrains`.** Check the set you picked, then scaffold with the version it prints.
 

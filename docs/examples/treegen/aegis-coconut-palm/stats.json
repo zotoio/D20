@@ -1,0 +1,65 @@
+{
+  "id": "aegis-coconut-palm",
+  "species": "Coconut Palm",
+  "seed": 7,
+  "profile": "game",
+  "biome": "Aegis Island tropical coast",
+  "pin": "0a246aff3b4439c457edbe6ea6d10490749690b3",
+  "version": "2.33.1",
+  "sourceTriangles": 30596,
+  "lod0Triangles": 9468,
+  "wind": true,
+  "levels": [
+    {
+      "level": 0,
+      "factor": 0.12,
+      "triangles": 9468,
+      "below": null
+    },
+    {
+      "level": 1,
+      "factor": 0.03794733192202055,
+      "triangles": 6004,
+      "below": 45
+    },
+    {
+      "level": 2,
+      "factor": 0.012,
+      "triangles": 3832,
+      "below": 9
+    }
+  ],
+  "files": [
+    {
+      "name": "collision.json",
+      "bytes": 1855,
+      "triangles": null
+    },
+    {
+      "name": "recipe.json",
+      "bytes": 2338,
+      "triangles": null
+    },
+    {
+      "name": "LOD0.glb",
+      "bytes": 3488180,
+      "triangles": 9468
+    },
+    {
+      "name": "LOD1.glb",
+      "bytes": 3243996,
+      "triangles": 6004
+    },
+    {
+      "name": "LOD2.glb",
+      "bytes": 3076764,
+      "triangles": 3832
+    },
+    {
+      "name": "lod.json",
+      "bytes": 803,
+      "triangles": null
+    }
+  ],
+  "preview": "preview.png"
+}

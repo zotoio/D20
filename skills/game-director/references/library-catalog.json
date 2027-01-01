@@ -1,6 +1,6 @@
 {
   "$schema": "./library-catalog.schema.json",
-  "reviewed": "2026-12-26",
+  "reviewed": "2027-01-01",
   "libraries": [
     {
       "id": "claude-code-game-studios",
@@ -1305,6 +1305,37 @@
       "security": [
         "Clean PyTorch loaders (`weights_only=True`, zero `trust_remote_code`); never run `demo/app.py` (hardcodes unauthenticated `0.0.0.0:40001`, blocked by shell guard).",
         "Prefer local Python WAV baking; `kokoro-js@1.2.1` in Node pulls transitive `onnxruntime-node` (`tar`/`sharp`) advisories."
+      ]
+    },
+    {
+      "id": "treegen-studio",
+      "repo": "SamG-Coder/ProcThreeTree",
+      "commit": "0a246aff",
+      "kind": "tool",
+      "skill": "treegen-studio",
+      "since": "1.7.0",
+      "use": "Author named trees, shrubs, rocks and terrain dressing, then export GLB LODs with wind.",
+      "avoid": "A tiny runtime forest that EZ-Tree can instance from a few presets.",
+      "license": {
+        "code": "MIT"
+      },
+      "commercial": {
+        "status": "yes"
+      },
+      "hardware": {
+        "gpu": "browser"
+      },
+      "package": {
+        "source": "tarball",
+        "name": "threejs-tree-gen",
+        "version": "2.33.1"
+      },
+      "three": {
+        "min": "0.187"
+      },
+      "renderer": "both",
+      "security": [
+        "Authoring tool; pin commit 0a246aff3b4439c457edbe6ea6d10490749690b3. Bind local Studio to 127.0.0.1. Prefer baked GLBs over shipping the editor."
       ]
     }
   ]

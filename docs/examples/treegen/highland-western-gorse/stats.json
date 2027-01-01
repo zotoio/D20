@@ -1,0 +1,60 @@
+{
+  "id": "highland-western-gorse",
+  "species": "Western Gorse",
+  "seed": 11,
+  "profile": "game",
+  "biome": "Highland heath shrub",
+  "pin": "0a246aff3b4439c457edbe6ea6d10490749690b3",
+  "version": "2.33.1",
+  "sourceTriangles": 151036,
+  "lod0Triangles": 27920,
+  "wind": true,
+  "levels": [
+    {
+      "level": 0,
+      "factor": 0.12,
+      "triangles": 27920,
+      "below": null
+    },
+    {
+      "level": 1,
+      "factor": 0.03794733192202055,
+      "triangles": 16606,
+      "below": 64
+    },
+    {
+      "level": 2,
+      "factor": 0.012,
+      "triangles": 6170,
+      "below": 9
+    }
+  ],
+  "files": [
+    {
+      "name": "recipe.json",
+      "bytes": 2553,
+      "triangles": null
+    },
+    {
+      "name": "LOD0.glb",
+      "bytes": 10380236,
+      "triangles": 27920
+    },
+    {
+      "name": "LOD1.glb",
+      "bytes": 9247496,
+      "triangles": 16606
+    },
+    {
+      "name": "LOD2.glb",
+      "bytes": 7829816,
+      "triangles": 6170
+    },
+    {
+      "name": "lod.json",
+      "bytes": 797,
+      "triangles": null
+    }
+  ],
+  "preview": "preview.png"
+}

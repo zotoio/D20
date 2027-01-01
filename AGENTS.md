@@ -118,7 +118,7 @@ Durable, public-safe notes live under `memories/` with config in `.crux/crux-mem
 
 
 
-This repository is a vendor-neutral **Agent Plugin (v1.1.0)** combining security-reviewed workflows and integration skills for 44 open-source game-making tools and engines. It works across any Agent Plugins or Agent Skills compatible client (Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands, and others).
+This repository is a vendor-neutral **Agent Plugin (v1.1.0)** combining security-reviewed workflows and integration skills for 45 open-source game-making tools and engines. It works across any Agent Plugins or Agent Skills compatible client (Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands, and others).
 
 ## Standing Studio Rules
 
@@ -166,6 +166,7 @@ When the user wants a **spec-backed plan** before building (structured brief, en
 | Grey box, fairness & game feel | `skills/greybox-and-feel/SKILL.md` | Bundled starter, balance bots, feel numbers |
 | 2D games & pixel maps | `skills/engine-2d-phaser/SKILL.md` | Phaser 4, Tiled, Pixelorama |
 | 3D browser worlds & lookdev | `skills/engine-3d-threejs/SKILL.md` | Three.js, EZ-Tree, PBR/shaders, visual scorecard |
+| Procedural foliage, rocks & terrain dressing | `skills/treegen-studio/SKILL.md` | TreeGen Studio (`SamG-Coder/ProcThreeTree` 2.33.1), GLB LODs, wind |
 | Light, sky, water, grass & terrain | `skills/worlds-and-atmosphere/SKILL.md` | three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains |
 | Generated levels | `skills/procedural-levels/SKILL.md` | Bundled tile solver, WaveFunctionCollapse |
 | Webcam control | `skills/gesture-controls/SKILL.md` | MediaPipe Tasks Vision |

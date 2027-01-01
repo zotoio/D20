@@ -14,7 +14,7 @@ Pick the asset source from the user's constraints (**"free / local only"**, a **
 
 - **Blender headless (`blender -b -P make_prop.py`):** best for mechanical/articulated 3D assets (turrets, vehicles, snap-together level kits, clean collision proxies, decimating or re-pivoting generated GLBs), exported with `bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`. Template and Blender 5.2.1 quirks: `providers-and-blender.md`.
 - **Live Blender (Blender MCP) and picture-to-code (img2threejs):** `blender-mcp-and-img2threejs.md`. Use a headless script when one will do; it can be repeated and gives the agent less control over the computer.
-- **Procedural kits:** repeated props, decals, skyboxes, foliage (`engine-3d-threejs` + `@dgreenheck/ez-tree`), particle textures (`vfx-and-particles`), and `Tone.js` SFX (`audio-and-music`).
+- **Procedural kits:** repeated props, decals, skyboxes, foliage (`engine-3d-threejs` + `@dgreenheck/ez-tree`, or `treegen-studio` for named species, shrubs and rocks), particle textures (`vfx-and-particles`), and `Tone.js` SFX (`audio-and-music`).
 - **Local GPU generators** (`microsoft/TRELLIS`, `microsoft/TRELLIS.2`, `godogen_assets`): `trellis-and-glb-budgets.md`.
 
 ## Track every asset

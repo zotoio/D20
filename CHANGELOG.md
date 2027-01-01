@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **TreeGen Studio:** Added `SamG-Coder/ProcThreeTree` at commit `0a246aff` (2.33.1, MIT) as the `treegen-studio` skill. Headless GLB export writes game and mobile LOD chains with wind attributes. Sample palm, gorse and granite boulder kits live in `docs/examples/treegen/`. Security review found no high or critical issues.
+
 ## 1.6.1
 
 - **Adaptive quality gate:** `skills/game-director/scripts/check_adaptive_gate.mjs` now rejects a QA run whose `startingTier` is missing or unrecognised. Previously `tierRank()` returned `-1` for those values, so the "no quality drop below starting tier" check could pass without a valid starting tier. The failure message lists the valid tiers (`mobile`, `low`, `medium`, `high`, `ultra`). `minTierReached` is checked the same way. Tests cover a missing tier, a misspelled tier, and a valid tier.
