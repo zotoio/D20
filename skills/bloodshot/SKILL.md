@@ -14,6 +14,16 @@ Bloodshot (`anomalyco/bloodshot`) is a code-first film studio: mesh modelling, S
 
 Bloodshot `0.1.0` pins Blood `0.0.23`, not `0.0.30`. Set `BLOOD_TOOLCHAIN=0.0.23` for Bloodshot builds. Game WASM uses Blood `0.0.30`.
 
+## Early-version limits (as of late Dec 2026)
+
+Blood v0.0.30 and Bloodshot 0.1.0 are early releases from late December 2026, pinned as of that time. Both are pre-alpha.
+
+- Bloodshot has no alpha-blend or glass.
+- Its Linux path tracer is CPU or WGSL only.
+- Its geometry and foliage look stylised or chunky next to Blender, which is why Blender stays the tool for hero close-ups.
+- Blood speedups are modest and depend on the kernel. TypeScript still ties or wins on some kernels.
+- Current D20 showcases show what these versions can do. They are not the ceiling.
+
 ## Always-on rules
 
 - Pin Bloodshot `0.1.0` by source tag. The stable installer currently serves a newer build. Read the installer before running it.
