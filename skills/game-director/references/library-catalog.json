@@ -1337,6 +1337,40 @@
       "security": [
         "Authoring tool; pin commit 0a246aff3b4439c457edbe6ea6d10490749690b3. Bind local Studio to 127.0.0.1. Prefer baked GLBs over shipping the editor."
       ]
+    },
+    {
+      "id": "blood",
+      "repo": "anomalyco/blood",
+      "commit": "c28f0905",
+      "kind": "tool",
+      "skill": "blood",
+      "since": "1.7.0",
+      "use": "Compile a measured hot path to WebAssembly for a player opt-in, with TypeScript remaining the default.",
+      "avoid": "Default-on acceleration, unaudited crypto or TLS, or piping the install script into a shell.",
+      "license": { "code": "MIT" },
+      "commercial": { "status": "yes" },
+      "hardware": { "gpu": "none" },
+      "security": [
+        "Pre-alpha v0.0.30. Installer SHA-256 matches the tagged tools/install/install.sh. Pin the linux-x86_64 archive checksum before install.",
+        "Crypto and TLS in this release are unaudited and unused by D20 game kernels."
+      ]
+    },
+    {
+      "id": "bloodshot",
+      "repo": "anomalyco/bloodshot",
+      "commit": "fcfc2446",
+      "kind": "tool",
+      "skill": "bloodshot",
+      "since": "1.7.0",
+      "use": "Code-first Blender alternative for procedural props, GLB import, short intro shots and foley.",
+      "avoid": "Replacing a shipped Blender hero asset without a visual comparison, or installing the floating stable channel.",
+      "license": { "code": "MIT" },
+      "commercial": { "status": "yes" },
+      "hardware": { "gpu": "recommended" },
+      "security": [
+        "Pin source tag 0.1.0. The stable installer currently serves a newer build and must not be run unpinned.",
+        "Installer verifies an ed25519 signature over the artifact SHA-256. Linux 0.1.0 is a source build and pins Blood 0.0.23."
+      ]
     }
   ]
 }

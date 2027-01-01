@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - **TreeGen default and compression:** `treegen-studio` is the default tool for trees, shrubs, plants, grass cards, rocks and foliage dressing. EZ-Tree, Blender and WeedsJS are fallbacks for that category. Export now requires Draco geometry and KTX2 textures (ETC1S albedo, UASTC normals and ORM), plus dedupe, prune, weld, atlas and tier resize. Atlasing skips tiled maps, uses one shared layout for multi-map materials, and transforms UVs once. Each LOD writes a size and triangle report, and the export fails when a tier triangle budget is exceeded.
 - **TreeGen Studio:** Added `SamG-Coder/ProcThreeTree` at commit `0a246aff` (2.33.1, MIT) as the `treegen-studio` skill. Headless GLB export writes game and mobile LOD chains with wind attributes. Sample palm, gorse and granite boulder kits live in `docs/examples/treegen/`. Security review found no high or critical issues.
+- **Blood and Bloodshot:** catalog `anomalyco/blood` at `c28f0905` and `anomalyco/bloodshot` at `fcfc2446`. New skills `blood` and `bloodshot`. Blood WASM is a player opt-in with a TypeScript fallback. Bloodshot is a code-first Blender alternative for props, GLB shots and foley.
 
 ## 1.6.1
 

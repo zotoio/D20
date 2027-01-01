@@ -4,7 +4,7 @@ description: "Sources, generates, slices and validates game art: sprite kits and
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: htdt/godogen, majidmanzarpour/threejs-game-skills, ahujasid/mcp-for-blender, img2threejs/img2threejs, microsoft/TRELLIS, microsoft/TRELLIS.2, RodZill4/material-maker
 ---
 

@@ -1,6 +1,6 @@
-# Security Review of All 45 Upstream Repositories
+# Security Review of All 47 Upstream Repositories
 
-This file has five parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`). **[Part 4](#part-4-treegen-studio-added-on-2027-01-01)** covers `SamG-Coder/ProcThreeTree` added on 2027-01-01. **[Part 5](#part-5-treegen-compression-toolchain-reviewed-on-2027-01-01)** covers the pinned GLB compression toolchain.
+This file has six parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`). **[Part 4](#part-4-treegen-studio-added-on-2027-01-01)** covers `SamG-Coder/ProcThreeTree` added on 2027-01-01. **Part 5** covers Blood and Bloodshot, also added on 2027-01-01. **[Part 6](#part-6-treegen-compression-toolchain-reviewed-on-2027-01-01)** covers the pinned GLB compression toolchain.
 
 # Part 1: The First 20 Repositories
 
@@ -269,7 +269,19 @@ Tested `jsfxr@1.4.1` alone and paired with `kokoro-js@1.2.1` using `pnpm install
 
 ---
 
-# Part 5: TreeGen Compression Toolchain Reviewed on 2027-01-01
+# Part 5: Blood and Bloodshot (2027-01-01)
+
+**Review date:** 2027-01-01  
+**Scope:** Install-script read, version pin, checksum and signature check, and a source read of the compiler skill and film skill. No remote script was piped into a shell.
+
+| Repository (Commit) | Licence | Risk | Verified Findings | Mitigation in `open-game-studio` |
+| --- | --- | --- | --- | --- |
+| **`anomalyco/blood`** (`c28f0905`, tag `v0.0.30`) | MIT | **Medium** | Pre-alpha. Crypto and TLS are unaudited and unused here. `https://blood-lang.org/install.sh` SHA-256 `aa370ee4ec5204e7c76273840e27af55ca55a72f8171f29de323aae0ad6a2a6e` matches the tagged `tools/install/install.sh`. Linux x86_64 archive SHA-256 `634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab`. The installer writes `$HOME/.blood`. | Pin `v0.0.30`. Read the script, download, verify checksum, then install from the local archive. Game WASM stays a player opt-in with a TypeScript fallback. |
+| **`anomalyco/bloodshot`** (`fcfc2446`, tag `0.1.0`) | MIT | **Medium** | Source archive SHA-256 `22d09dff0ccae84abf35b0db81be98be4e1c40dda4d2164d472e92fab782fb7d`. Installer SHA-256 `fc408c7b45d4fc534a6312385dc499cad100f97a9c698edea725ae2440562902` embeds ed25519 SPKI `MCowBQYDK2VwAyEADoTMBoPWXhP5a4iUct2A9AMmT5CtHwMiD+sE/iui2Wg=` and signs `anomaly.bloodshot.linux-artifact.v1`. The stable channel served `0.1.2`, not `0.1.0`. Linux `0.1.0` has no prebuilt CLI and pins Blood `0.0.23` (`f3fc22cb`). | Do not run the unpinned stable installer. Build the verified `0.1.0` source. Keep Bloodshot comparison renders out of shipped game assets. |
+
+---
+
+# Part 6: TreeGen Compression Toolchain Reviewed on 2027-01-01
 
 **Review date:** 2027-01-01  
 **Scope:** Authoring-time packages pinned in `skills/treegen-studio/toolchain/`: `@gltf-transform/core@4.5.1`, `@gltf-transform/extensions@4.5.1`, `@gltf-transform/functions@4.5.1`, `draco3dgltf@1.5.7`, `pngjs@7.0.0`, plus Khronos KTX-Software 4.4.2 `toktx`. These are not catalog repositories and are not shipped inside games.
@@ -297,3 +309,4 @@ Tested `jsfxr@1.4.1` alone and paired with `kokoro-js@1.2.1` using `pnpm install
 
 - The KTX-Software binary was checksum-verified and used to encode the sample GLBs. Its upstream test suite was not re-run.
 - Findings apply to these pinned versions only.
+

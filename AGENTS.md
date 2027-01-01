@@ -118,7 +118,7 @@ Durable, public-safe notes live under `memories/` with config in `.crux/crux-mem
 
 
 
-This repository is a vendor-neutral **Agent Plugin (v1.1.0)** combining security-reviewed workflows and integration skills for 45 open-source game-making tools and engines. It works across any Agent Plugins or Agent Skills compatible client (Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands, and others).
+This repository is a vendor-neutral **Agent Plugin (v1.1.0)** combining security-reviewed workflows and integration skills for 47 open-source game-making tools and engines. It works across any Agent Plugins or Agent Skills compatible client (Cursor, Codex, GitHub Copilot, VS Code, Google Antigravity, Kiro, Claude Code, Grok Build, Gemini CLI, OpenHands, and others).
 
 ## Standing Studio Rules
 
@@ -181,6 +181,8 @@ When the user wants a **spec-backed plan** before building (structured brief, en
 | Jev skill chains & 1024-node design graph | `skills/skill-chain-orchestrator/SKILL.md` | Deterministic evolving chains; Jev (Box + images) decisions; LLM feed only; entropy fractal graph + human steering |
 | Online multiplayer | `skills/multiplayer-colyseus/SKILL.md` | Colyseus 0.18 authoritative rooms & schema |
 | QA, intro videos, packaging & release | `skills/package-and-ship/SKILL.md` | Canvas QA, playtest rounds, `zoto` intro videos, Genex Desktop, Tauri 2, Capacitor 9, itch.io butler |
+| Optional Blood WebAssembly | `skills/blood/SKILL.md` | Measured hot path, player opt-in, TypeScript fallback |
+| Bloodshot film studio | `skills/bloodshot/SKILL.md` | Blender alternative for props, GLB shots and foley |
 
 ## Non-Negotiable Security Defaults
 

@@ -4,7 +4,7 @@ description: "Build 2D browser and mobile games with Phaser 4 (v4.3+), Tiled til
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: phaserjs/phaser, mapeditor/tiled, Orama-Interactive/Pixelorama
 ---
 
