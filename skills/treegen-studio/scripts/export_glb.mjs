@@ -111,6 +111,8 @@ function parseArgs(argv) {
     console.error("profile must be full, game or mobile");
     process.exit(2);
   }
+  opts.out = path.resolve(opts.out);
+  opts.cache = path.resolve(opts.cache);
   return opts;
 }
 
@@ -368,7 +370,7 @@ async function renderPreview(browser, origin, glbUrlPath, pngPath) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const outDir = path.resolve(opts.out);
+  const outDir = opts.out;
   mkdirSync(outDir, { recursive: true });
   const root = ensureCheckout(opts.cache);
   const exportBundle = await bundleBrowser(root, opts.cache, "export", exportEntry());
