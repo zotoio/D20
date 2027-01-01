@@ -4,7 +4,7 @@ description: "Author procedural trees, shrubs, rocks and terrain dressing with T
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
   repos: SamG-Coder/ProcThreeTree
 ---
 

@@ -4,7 +4,7 @@ description: "Spec-backed game planning entry point (/D20-inception). Elicits th
 license: MIT
 metadata:
   plugin: open-game-studio
-  version: "1.6.1"
+  version: "1.7.0"
 ---
 
 # D20 inception

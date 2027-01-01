@@ -21,6 +21,8 @@ Load each specialist only when its phase begins, not all up front. Each skill's 
 | Autonomous enemies (vision, memory, chase, NavMesh) | `game-ai-yuka` | Yuka |
 | Procedural synths, arcade SFX, AI music, local voice acting | `audio-and-music` | Tone.js, ACE-Step 1.5/v1, jsfxr, Kokoro-82M |
 | Generated 2D sprites, PBR textures, 3D GLBs, Blender | `ai-asset-pipeline` | Local GPU / TRELLIS & TRELLIS.2 / Material Maker / Blender MCP / img2threejs / paid APIs |
+| Measured CPU hot path, optional Blood WebAssembly | `blood` | Blood 0.0.30, player opt-in, TypeScript fallback |
+| Procedural prop, GLB studio shot, intro or foley as a Blender alternative | `bloodshot` | Bloodshot 0.1.0 |
 | Online multiplayer and rooms | `multiplayer-colyseus` | Colyseus 0.18 |
 | UHD production handoff and deterministic GPU batches | `d20-orchestrator` | Production handoff contract, skill compose, D20 MCP |
 | Jev skill chains, design-graph steering, token-optimised routing | `skill-chain-orchestrator` | TypeSafe Jev (+ Box/images), 1024-node matrix, high-end review only |
