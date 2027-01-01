@@ -154,8 +154,8 @@
       "kind": "library",
       "skill": "engine-3d-threejs",
       "since": "1.0.0",
-      "use": "Procedural trees with a small download.",
-      "avoid": "A single hero tree that needs hand modelling.",
+      "use": "Fallback procedural trees when TreeGen Studio cannot supply the asset.",
+      "avoid": "The default path for trees, shrubs, plants, grass cards, rocks or foliage dressing.",
       "license": {
         "code": "MIT"
       },
@@ -1314,8 +1314,8 @@
       "kind": "tool",
       "skill": "treegen-studio",
       "since": "1.7.0",
-      "use": "Author named trees, shrubs, rocks and terrain dressing, then export GLB LODs with wind.",
-      "avoid": "A tiny runtime forest that EZ-Tree can instance from a few presets.",
+      "use": "Default authoring for trees, shrubs, plants, grass cards, rocks and foliage dressing. Export compressed GLB LODs with wind.",
+      "avoid": "A plant TreeGen cannot represent, or a one-off sculpt that must be modelled by hand in Blender.",
       "license": {
         "code": "MIT"
       },

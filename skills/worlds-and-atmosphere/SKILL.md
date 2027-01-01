@@ -32,9 +32,9 @@ Light first, then build the world: stages 5 and 6 of the eight stages in `game-d
 | Bloom, anti-aliasing, vignette or tone mapping | Use `postprocessing` (WebGL) with tone mapping once, in the last effect. | `references/sky-and-post.md` |
 | Realistic sky, haze, clouds or time of day | Use `@takram/three-atmosphere`; self-host its files. Skip it for stylised looks. | `references/sky-and-post.md` |
 | Metal, wet ground or mirrors look flat or black | Bake the scene into an environment map once per level; true mirrors on one flat surface only. | `references/sky-and-post.md` |
-| Dense grass, crops or plants | Use WeedsJS from the reviewed commit; keep paths bare. | `references/water-grass-terrain.md` |
+| Dense grass, crops or plants | Default to `treegen-studio` grass cards and plant GLBs. Use WeedsJS only when TreeGen cannot cover a continuous field. Keep paths bare. | `../treegen-studio/SKILL.md` |
 | Huge or endless land, islands, small planets | Use ProceduralTerrains (`three@0.185` only). Skip it for flat arenas. | `references/water-grass-terrain.md` |
-| Named trees, shrubs, rocks or terrain dressing as GLB kits | Load `treegen-studio` and export game plus mobile LODs. Keep EZ-Tree for small runtime forests. | `../treegen-studio/SKILL.md` |
+| Trees, shrubs, rocks or terrain dressing | Load `treegen-studio` and export compressed game plus mobile LODs. EZ-Tree and Blender are fallbacks. | `../treegen-studio/SKILL.md` |
 | A sea the game is about, or just a pond | Sea: Ultra Water, alone, with its own image step. Pond: one flat plane with baked reflections. | `references/water-grass-terrain.md` |
 | Too slow, or setting desktop and phone targets | Apply the frame budgets; let adaptive quality lower the fps target before visuals. | `references/compatibility-and-budgets.md`; `../game-director/references/adaptive-quality.md` |
 

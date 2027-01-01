@@ -23,6 +23,7 @@ import {
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
+import { assertBudget, compressGlb, TEXTURE_BUDGET } from "./compress_glb.mjs";
 
 const PIN = "0a246aff3b4439c457edbe6ea6d10490749690b3";
 const REPO = "https://github.com/SamG-Coder/ProcThreeTree.git";
@@ -34,6 +35,7 @@ const SAMPLES = [
     species: "Coconut Palm",
     seed: 7,
     rock: false,
+    kind: "tree",
     biome: "Aegis Island tropical coast",
   },
   {
@@ -41,6 +43,7 @@ const SAMPLES = [
     species: "Western Gorse",
     seed: 11,
     rock: false,
+    kind: "shrub",
     biome: "Highland heath shrub",
   },
   {
@@ -48,6 +51,7 @@ const SAMPLES = [
     species: "Granite Boulder",
     seed: 3,
     rock: true,
+    kind: "rock",
     biome: "Highland rock dressing",
   },
 ];
@@ -66,6 +70,7 @@ Options:
   --samples          Export the three D20 proof assets
   --cache DIR        Checkout cache (default: ~/.cache/d20-treegen)
   --skip-preview     Do not write PNG previews
+  --kind NAME        tree | shrub | rock | grass (triangle budget class)
   --help             Show this help
 `;
   process.stdout.write(text);
@@ -84,6 +89,7 @@ function parseArgs(argv) {
     samples: false,
     cache: path.join(homedir(), ".cache", "d20-treegen"),
     preview: true,
+    kind: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -98,6 +104,7 @@ function parseArgs(argv) {
     else if (a === "--count") opts.count = Number(argv[++i]);
     else if (a === "--resolution") opts.resolution = Number(argv[++i]);
     else if (a === "--cache") opts.cache = argv[++i];
+    else if (a === "--kind") opts.kind = argv[++i];
     else {
       console.error(`Unknown argument: ${a}`);
       usage(2);
@@ -113,7 +120,63 @@ function parseArgs(argv) {
   }
   opts.out = path.resolve(opts.out);
   opts.cache = path.resolve(opts.cache);
+  if (opts.kind && !["tree", "shrub", "rock", "grass"].includes(opts.kind)) {
+    console.error("kind must be tree, shrub, rock or grass");
+    process.exit(2);
+  }
   return opts;
+}
+
+function kindOf(job) {
+  if (job.kind) return job.kind;
+  if (job.rock) return "rock";
+  const name = `${job.species}`.toLowerCase();
+  if (/(grass|fern|sedge|reed)/.test(name)) return "grass";
+  if (/(gorse|bush|shrub|hibiscus|heather)/.test(name)) return "shrub";
+  return "tree";
+}
+
+async function compressExported(dir, stats, job, cache) {
+  const kind = kindOf(job);
+  const compressed = [];
+  for (const file of stats.files.filter((f) => f.name.endsWith(".glb"))) {
+    const src = path.join(dir, file.name);
+    const beforeBytes = file.bytes;
+    const beforeTris = file.triangles;
+    const tmp = `${src}.compressing.glb`;
+    const report = await compressGlb(src, tmp, {
+      profile: stats.profile,
+      cache,
+      maxTexture: TEXTURE_BUDGET[stats.profile] ?? 512,
+    });
+    const lod = Number(file.name.match(/LOD(\d+)/)?.[1] ?? 0);
+    assertBudget({ profile: stats.profile, kind, lod, triangles: report.triangles, file: file.name });
+    const { renameSync } = await import("node:fs");
+    renameSync(tmp, src);
+    compressed.push({
+      name: file.name,
+      lod,
+      triangles: report.triangles,
+      beforeBytes,
+      afterBytes: report.afterBytes,
+      beforeTriangles: beforeTris,
+      atlasSlots: report.atlasSlots,
+      textures: report.textures,
+    });
+    file.bytes = report.afterBytes;
+    file.triangles = report.triangles;
+  }
+  stats.kind = kind;
+  stats.compression = {
+    geometry: "draco",
+    albedo: "ktx2-etc1s",
+    normalAndOrm: "ktx2-uastc",
+    maxTexture: TEXTURE_BUDGET[stats.profile] ?? 512,
+    lods: compressed,
+  };
+  stats.lod0Triangles = compressed.find((item) => item.lod === 0)?.triangles ?? stats.lod0Triangles;
+  writeFileSync(path.join(dir, "stats.json"), JSON.stringify(stats, null, 2) + "\n");
+  writeFileSync(path.join(dir, "compression.json"), JSON.stringify(stats.compression, null, 2) + "\n");
 }
 
 function run(cmd, args, cwd) {
@@ -385,6 +448,7 @@ async function main() {
         profile: opts.profile,
         count: opts.count,
         resolution: opts.resolution,
+        kind: opts.kind,
       }];
 
   const pages = {
@@ -487,11 +551,12 @@ async function main() {
         exported.stats.preview = "preview.png";
         writeFileSync(path.join(exported.dir, "stats.json"), JSON.stringify(exported.stats, null, 2) + "\n");
       }
+      await compressExported(exported.dir, exported.stats, job, opts.cache);
       summary.push(exported.stats);
       console.log(JSON.stringify({
         id: exported.stats.id,
         lod0Triangles: exported.stats.lod0Triangles,
-        files: exported.stats.files.map((f) => ({ name: f.name, bytes: f.bytes, triangles: f.triangles })),
+        files: exported.stats.compression.lods.map((f) => ({ name: f.name, beforeBytes: f.beforeBytes, afterBytes: f.afterBytes, triangles: f.triangles })),
       }));
     }
   } finally {

@@ -165,8 +165,8 @@ When the user wants a **spec-backed plan** before building (structured brief, en
 | Direction & lifecycle | `skills/game-director/SKILL.md` | User-first elicitation, quick-win core loop, guided refinement ladder, genre reference (internal only), QA evidence, awesome-gamedev-agent-skills patterns |
 | Grey box, fairness & game feel | `skills/greybox-and-feel/SKILL.md` | Bundled starter, balance bots, feel numbers |
 | 2D games & pixel maps | `skills/engine-2d-phaser/SKILL.md` | Phaser 4, Tiled, Pixelorama |
-| 3D browser worlds & lookdev | `skills/engine-3d-threejs/SKILL.md` | Three.js, EZ-Tree, PBR/shaders, visual scorecard |
-| Procedural foliage, rocks & terrain dressing | `skills/treegen-studio/SKILL.md` | TreeGen Studio (`SamG-Coder/ProcThreeTree` 2.33.1), GLB LODs, wind |
+| 3D browser worlds & lookdev | `skills/engine-3d-threejs/SKILL.md` | Three.js, PBR/shaders, visual scorecard |
+| Procedural foliage, rocks & terrain dressing | `skills/treegen-studio/SKILL.md` | Default TreeGen Studio path (`SamG-Coder/ProcThreeTree` 2.33.1), compressed GLB LODs, wind. EZ-Tree and Blender are fallbacks |
 | Light, sky, water, grass & terrain | `skills/worlds-and-atmosphere/SKILL.md` | three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains |
 | Generated levels | `skills/procedural-levels/SKILL.md` | Bundled tile solver, WaveFunctionCollapse |
 | Webcam control | `skills/gesture-controls/SKILL.md` | MediaPipe Tasks Vision |

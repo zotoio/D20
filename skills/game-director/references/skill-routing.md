@@ -9,8 +9,8 @@ Load each specialist only when its phase begins, not all up front. Each skill's 
 | Spec-backed planning before building (`/D20-inception`) | `d20-inception` | Zoto Spec System inception template, user-first elicitation, quick-win slice |
 | Grey-box prototype, balance bots, controls and hit feel | `greybox-and-feel` | Bundled starter and bots |
 | 2D browser or mobile game, tilemaps, pixel art | `engine-2d-phaser` | Phaser 4, Tiled, Pixelorama |
-| 3D browser world, foliage, PBR lookdev, shaders | `engine-3d-threejs` | Three.js, EZ-Tree, Vite + TypeScript |
-| Named trees, shrubs, rocks, terrain dressing GLBs | `treegen-studio` | TreeGen Studio 2.33.1, GLB LODs, wind |
+| 3D browser world, PBR lookdev, shaders | `engine-3d-threejs` | Three.js, Vite + TypeScript |
+| Trees, shrubs, plants, grass cards, rocks, foliage dressing | `treegen-studio` | TreeGen Studio 2.33.1, compressed GLB LODs, wind. EZ-Tree and Blender are fallbacks |
 | Desktop native 2D/3D (Godot, Bevy, Unity MCP, Unreal MCP) | `engine-native-godot-bevy` | Godot 4 (GDScript/C# + Jolt), Bevy, Unity MCP, Unreal EngineWire MCP |
 | Sky, light, reflections, water, grass, terrain | `worlds-and-atmosphere` | three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains |
 | Random dungeons, mazes and maps that can be finished | `procedural-levels` | Bundled tile solver, WaveFunctionCollapse |
