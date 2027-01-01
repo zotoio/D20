@@ -4,7 +4,7 @@ Use when: starting a new 3D browser game or world, or a chosen library needs an 
 
 ## Stack
 
-Use **Three.js** (`three@^0.188.0`, `@types/three@^0.188.0`), **Vite** (`vite@^8.4.5`), **TypeScript**, and **`@dgreenheck/ez-tree`** (`@^1.1.0`) for 3D browser worlds. Always install via `pnpm` and bind the dev server to `127.0.0.1`.
+Use **Three.js** (`three@^0.188.0`, `@types/three@^0.188.0`), **Vite** (`vite@^8.4.5`) and **TypeScript** for 3D browser worlds. Author foliage with `treegen-studio`. Add **`@dgreenheck/ez-tree`** (`@^1.1.0`) only as the foliage fallback. Always install via `pnpm` and bind the dev server to `127.0.0.1`.
 
 ## Script
 

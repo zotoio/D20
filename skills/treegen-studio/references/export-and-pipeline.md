@@ -83,13 +83,19 @@ Gorse `game` LOD0 is inside the 30k hero budget and over the 12k medium budget; 
 
 ## Compression and the Three.js manifest
 
-D20 games load GLBs through `@demos/render` `loadGlb()` and can enable Draco with `configureGlbDecoders({ dracoDecoderPath })`. After export:
+Compression is mandatory and runs inside `export_glb.mjs`. The helper calls `scripts/compress_glb.mjs`, which:
 
-```bash
-pnpm dlx @gltf-transform/cli optimize LOD0.glb LOD0.draco.glb --compress draco --texture-compress ktx2
-```
+1. Deduplicates, prunes and welds.
+2. Resizes textures to the tier budget: 512 px for `game`, 256 px for `mobile`.
+3. Atlases textures that share a slot.
+4. Writes KTX2 with pinned `toktx` 4.4.2. Albedo uses ETC1S. Normals and ORM use UASTC.
+5. Compresses geometry with Draco. D20 games already enable Draco through `configureGlbDecoders({ dracoDecoderPath })`. KTX2 needs `KTX2Loader` and the Basis transcoder on the same origin as the game.
 
-Use the latest `@gltf-transform/cli`. Keep KTX2 / Basis and Draco decoders on the same origin as the game. Do not fetch them from a public CDN at runtime.
+The toolchain is pinned in `toolchain/package.json` and `toolchain/pnpm-lock.yaml`: `@gltf-transform/core`, `@gltf-transform/extensions` and `@gltf-transform/functions` 4.5.1, `draco3dgltf` 1.5.7, `pngjs` 7.0.0. `toktx` comes from the KTX-Software 4.4.2 linux tarball, checked against sha256 `a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245`.
+
+Each LOD writes before/after bytes and triangle counts into `stats.json` and `compression.json`. The export exits non-zero when a LOD exceeds the tier triangle budget in the table above.
+
+Keep KTX2 / Basis and Draco decoders on the same origin as the game. Do not fetch them from a public CDN at runtime.
 
 Register each compressed file in the game asset manifest, for example:
 
@@ -109,4 +115,4 @@ Register each compressed file in the game asset manifest, for example:
 
 Load with `GLTFLoader`, enable vertex colours, and set foliage materials to alpha test. Parent LOD meshes under one group and switch from `lod.json` screen height. Trunk or rock proxies go to Rapier or Jolt; never collide against leaf cards.
 
-This plugin change does not alter any D20-games visuals. Games opt in later by adding the compressed GLBs to their own manifests.
+Ship the compressed GLB. Keep the recipe so the plant can be re-exported.

@@ -34,7 +34,7 @@ Gets 2D sprites, PBR textures, 3D models and other generated assets into a game,
 
 | Intent or trigger | What to do | Load reference / run script |
 | --- | --- | --- |
-| Choose a source; free or local only; record assets | Pick by constraint; use Blender `bpy` or procedural kits when free; add the README row | `references/asset-sourcing-and-tracking.md` |
+| Choose a source; free or local only; record assets | Pick by constraint; use Blender `bpy` or procedural kits when free; add the README row. Trees, shrubs, plants, grass and rocks go to `treegen-studio` first | `references/asset-sourcing-and-tracking.md` |
 | Slice a sprite/icon sheet; loop an animation | Slice 2x2 or 3x3 kits; pick the loop frame; flip for facing | `references/sprite-kits-and-slicing.md`; run `scripts/grid_slice.py --help`, `scripts/find_loop_frame.py --help` |
 | Seamless PBR textures, `.ptex`, 3D painting | Author in Material Maker and export headlessly; trusted graphs only | `references/pbr-and-material-maker.md` |
 | Image to 3D GLB on a local NVIDIA GPU | Check licences and VRAM; install; decimate to budget | `references/trellis-and-glb-budgets.md`, `references/trellis-and-material-maker.md`; run `scripts/check_glb_budget.py --help` |

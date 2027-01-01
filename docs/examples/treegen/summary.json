@@ -1,7 +1,6 @@
 {
   "pin": "0a246aff3b4439c457edbe6ea6d10490749690b3",
   "version": "2.33.1",
-  "profile": "game",
   "assets": [
     {
       "id": "aegis-coconut-palm",
@@ -47,17 +46,17 @@
         },
         {
           "name": "LOD0.glb",
-          "bytes": 3488180,
+          "bytes": 1155844,
           "triangles": 9468
         },
         {
           "name": "LOD1.glb",
-          "bytes": 3243996,
+          "bytes": 1117312,
           "triangles": 6004
         },
         {
           "name": "LOD2.glb",
-          "bytes": 3076764,
+          "bytes": 1089476,
           "triangles": 3832
         },
         {
@@ -66,7 +65,163 @@
           "triangles": null
         }
       ],
-      "preview": "preview.png"
+      "preview": "preview.png",
+      "kind": "tree",
+      "compression": {
+        "geometry": "draco",
+        "albedo": "ktx2-etc1s",
+        "normalAndOrm": "ktx2-uastc",
+        "maxTexture": 512,
+        "lods": [
+          {
+            "name": "LOD0.glb",
+            "lod": 0,
+            "triangles": 9468,
+            "beforeBytes": 3488180,
+            "afterBytes": 1155844,
+            "beforeTriangles": 9468,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 2
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 2
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 2
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 874267,
+                "after": 86608
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 919473,
+                "after": 498036
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 668287,
+                "after": 428645
+              }
+            ]
+          },
+          {
+            "name": "LOD1.glb",
+            "lod": 1,
+            "triangles": 6004,
+            "beforeBytes": 3243996,
+            "afterBytes": 1117312,
+            "beforeTriangles": 6004,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 2
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 2
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 2
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 874267,
+                "after": 86608
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 919473,
+                "after": 498036
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 668287,
+                "after": 428645
+              }
+            ]
+          },
+          {
+            "name": "LOD2.glb",
+            "lod": 2,
+            "triangles": 3832,
+            "beforeBytes": 3076764,
+            "afterBytes": 1089476,
+            "beforeTriangles": 3832,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 2
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 2
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 2
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 874267,
+                "after": 86608
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 919473,
+                "after": 498036
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 668287,
+                "after": 428645
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "highland-western-gorse",
@@ -107,17 +262,17 @@
         },
         {
           "name": "LOD0.glb",
-          "bytes": 10380236,
+          "bytes": 1857632,
           "triangles": 27920
         },
         {
           "name": "LOD1.glb",
-          "bytes": 9247496,
+          "bytes": 1653260,
           "triangles": 16606
         },
         {
           "name": "LOD2.glb",
-          "bytes": 7829816,
+          "bytes": 1515320,
           "triangles": 6170
         },
         {
@@ -126,7 +281,163 @@
           "triangles": null
         }
       ],
-      "preview": "preview.png"
+      "preview": "preview.png",
+      "kind": "shrub",
+      "compression": {
+        "geometry": "draco",
+        "albedo": "ktx2-etc1s",
+        "normalAndOrm": "ktx2-uastc",
+        "maxTexture": 512,
+        "lods": [
+          {
+            "name": "LOD0.glb",
+            "lod": 0,
+            "triangles": 27920,
+            "beforeBytes": 10380236,
+            "afterBytes": 1857632,
+            "beforeTriangles": 27920,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 3
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 3
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 3
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 1032850,
+                "after": 113406
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 1020084,
+                "after": 689120
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 903443,
+                "after": 631510
+              }
+            ]
+          },
+          {
+            "name": "LOD1.glb",
+            "lod": 1,
+            "triangles": 16606,
+            "beforeBytes": 9247496,
+            "afterBytes": 1653260,
+            "beforeTriangles": 16606,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 3
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 3
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 3
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 1011827,
+                "after": 113926
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 1000180,
+                "after": 674740
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 886790,
+                "after": 619624
+              }
+            ]
+          },
+          {
+            "name": "LOD2.glb",
+            "lod": 2,
+            "triangles": 6170,
+            "beforeBytes": 7829816,
+            "afterBytes": 1515320,
+            "beforeTriangles": 6170,
+            "atlasSlots": [
+              {
+                "slot": "baseColorTexture",
+                "textures": 3
+              },
+              {
+                "slot": "normalTexture",
+                "textures": 3
+              },
+              {
+                "slot": "metallicRoughnessTexture",
+                "textures": 3
+              }
+            ],
+            "textures": [
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 996369,
+                "after": 113044
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 975396,
+                "after": 672880
+              },
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 879276,
+                "after": 622484
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "highland-granite-boulder",
@@ -167,17 +478,17 @@
         },
         {
           "name": "LOD0.glb",
-          "bytes": 1974716,
+          "bytes": 670036,
           "triangles": 2700
         },
         {
           "name": "LOD1.glb",
-          "bytes": 1923152,
+          "bytes": 663836,
           "triangles": 972
         },
         {
           "name": "LOD2.glb",
-          "bytes": 1902220,
+          "bytes": 661052,
           "triangles": 300
         },
         {
@@ -186,12 +497,124 @@
           "triangles": null
         }
       ],
-      "preview": "preview.png"
+      "preview": "preview.png",
+      "kind": "rock",
+      "compression": {
+        "geometry": "draco",
+        "albedo": "ktx2-etc1s",
+        "normalAndOrm": "ktx2-uastc",
+        "maxTexture": 512,
+        "lods": [
+          {
+            "name": "LOD0.glb",
+            "lod": 0,
+            "triangles": 2700,
+            "beforeBytes": 1974716,
+            "afterBytes": 670036,
+            "beforeTriangles": 2700,
+            "atlasSlots": [],
+            "textures": [
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 478894,
+                "after": 291936
+              },
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 616737,
+                "after": 54457
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 592841,
+                "after": 310907
+              }
+            ]
+          },
+          {
+            "name": "LOD1.glb",
+            "lod": 1,
+            "triangles": 972,
+            "beforeBytes": 1923152,
+            "afterBytes": 663836,
+            "beforeTriangles": 972,
+            "atlasSlots": [],
+            "textures": [
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 478894,
+                "after": 291936
+              },
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 616737,
+                "after": 54457
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 592841,
+                "after": 310907
+              }
+            ]
+          },
+          {
+            "name": "LOD2.glb",
+            "lod": 2,
+            "triangles": 300,
+            "beforeBytes": 1902220,
+            "afterBytes": 661052,
+            "beforeTriangles": 300,
+            "atlasSlots": [],
+            "textures": [
+              {
+                "slots": [
+                  "metallicRoughnessTexture",
+                  "occlusionTexture"
+                ],
+                "mode": "uastc",
+                "before": 478894,
+                "after": 291936
+              },
+              {
+                "slots": [
+                  "baseColorTexture"
+                ],
+                "mode": "etc1s",
+                "before": 616737,
+                "after": 54457
+              },
+              {
+                "slots": [
+                  "normalTexture"
+                ],
+                "mode": "uastc",
+                "before": 592841,
+                "after": 310907
+              }
+            ]
+          }
+        ]
+      }
     }
-  ],
-  "mobileLod0Triangles": {
-    "aegis-coconut-palm": 5168,
-    "highland-western-gorse": 9264,
-    "highland-granite-boulder": 588
-  }
+  ]
 }

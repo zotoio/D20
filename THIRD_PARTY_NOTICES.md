@@ -52,6 +52,8 @@
 | `hexgrad/kokoro` | `dfb907a0` | Apache-2.0 (code & Kokoro-82M weights). Optional system `espeak-ng` fallback is GPL-3.0 | Local 82M-parameter TTS voice acting and lip-sync audio source (`kokoro`, `kokoro-js`). Use `espeak-ng` at authoring time only; never statically link it into proprietary binaries. |
 | `SamG-Coder/ProcThreeTree` | `0a246aff` | MIT | TreeGen Studio 2.33.1 procedural trees, plants, rocks and terrain dressing. Authoring tool; bake GLBs rather than shipping the editor. |
 
+Compression toolchain, pinned and reviewed in `SECURITY-REVIEW.md` Part 5, not added to the 45-repository catalog: `@gltf-transform/core` 4.5.1, `@gltf-transform/extensions` 4.5.1, `@gltf-transform/functions` 4.5.1 (MIT), `draco3dgltf` 1.5.7 (Apache-2.0), `pngjs` 7.0.0 (MIT), and Khronos KTX-Software 4.4.2 `toktx` (Apache-2.0). These run at authoring time only.
+
 
 ## Local-GPU Pipeline Upstreams (Optional Install, 2026-12-26)
 

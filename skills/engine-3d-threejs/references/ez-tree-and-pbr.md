@@ -1,6 +1,6 @@
-# EZ-Tree Foliage, PBR Lighting & Shader Recipes
+# Foliage fallback, PBR Lighting & Shader Recipes
 
-Use when: adding procedural trees or forests, or setting up PBR lighting and HDR post-processing.
+Use when: TreeGen Studio cannot supply a tree, or the task is PBR lighting and HDR post-processing. Trees, shrubs, plants, grass cards, rocks and foliage dressing default to `treegen-studio`.
 
 Verified against `three@0.188.0` and `@dgreenheck/ez-tree@1.1.0`.
 

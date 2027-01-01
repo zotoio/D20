@@ -32,7 +32,7 @@ Never **ship** flat generic boxes on an unlit background unless the user specifi
 3. **Shape Language:** Player, threats, and world each have a distinct silhouette readable at play size (never one shape merely recolored).
 4. **Value Hierarchy:** Player and threats hold highest contrast; background stays in a tighter value band.
 5. **Palette Roles:** Assign concrete colors to ground, structure, player, threat, reward, and UI accent.
-6. **Signature Detail:** One memorable visual trait (rim light, wind-swaying EZ-Tree canopy, selective bloom trails, crisp 1px outline, atmospheric dust).
+6. **Signature Detail:** One memorable visual trait (rim light, wind-swaying TreeGen canopy, selective bloom trails, crisp 1px outline, atmospheric dust).
 7. **No Emoji as Art:** Draw real sprites, procedural shaders, SVGs, or meshes unless the user explicitly requested emoji.
 
 ## Mashup Lead Rules

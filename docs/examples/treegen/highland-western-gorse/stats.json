@@ -37,17 +37,17 @@
     },
     {
       "name": "LOD0.glb",
-      "bytes": 10380236,
+      "bytes": 1857632,
       "triangles": 27920
     },
     {
       "name": "LOD1.glb",
-      "bytes": 9247496,
+      "bytes": 1653260,
       "triangles": 16606
     },
     {
       "name": "LOD2.glb",
-      "bytes": 7829816,
+      "bytes": 1515320,
       "triangles": 6170
     },
     {
@@ -56,5 +56,161 @@
       "triangles": null
     }
   ],
-  "preview": "preview.png"
+  "preview": "preview.png",
+  "kind": "shrub",
+  "compression": {
+    "geometry": "draco",
+    "albedo": "ktx2-etc1s",
+    "normalAndOrm": "ktx2-uastc",
+    "maxTexture": 512,
+    "lods": [
+      {
+        "name": "LOD0.glb",
+        "lod": 0,
+        "triangles": 27920,
+        "beforeBytes": 10380236,
+        "afterBytes": 1857632,
+        "beforeTriangles": 27920,
+        "atlasSlots": [
+          {
+            "slot": "baseColorTexture",
+            "textures": 3
+          },
+          {
+            "slot": "normalTexture",
+            "textures": 3
+          },
+          {
+            "slot": "metallicRoughnessTexture",
+            "textures": 3
+          }
+        ],
+        "textures": [
+          {
+            "slots": [
+              "baseColorTexture"
+            ],
+            "mode": "etc1s",
+            "before": 1032850,
+            "after": 113406
+          },
+          {
+            "slots": [
+              "normalTexture"
+            ],
+            "mode": "uastc",
+            "before": 1020084,
+            "after": 689120
+          },
+          {
+            "slots": [
+              "metallicRoughnessTexture",
+              "occlusionTexture"
+            ],
+            "mode": "uastc",
+            "before": 903443,
+            "after": 631510
+          }
+        ]
+      },
+      {
+        "name": "LOD1.glb",
+        "lod": 1,
+        "triangles": 16606,
+        "beforeBytes": 9247496,
+        "afterBytes": 1653260,
+        "beforeTriangles": 16606,
+        "atlasSlots": [
+          {
+            "slot": "baseColorTexture",
+            "textures": 3
+          },
+          {
+            "slot": "normalTexture",
+            "textures": 3
+          },
+          {
+            "slot": "metallicRoughnessTexture",
+            "textures": 3
+          }
+        ],
+        "textures": [
+          {
+            "slots": [
+              "baseColorTexture"
+            ],
+            "mode": "etc1s",
+            "before": 1011827,
+            "after": 113926
+          },
+          {
+            "slots": [
+              "normalTexture"
+            ],
+            "mode": "uastc",
+            "before": 1000180,
+            "after": 674740
+          },
+          {
+            "slots": [
+              "metallicRoughnessTexture",
+              "occlusionTexture"
+            ],
+            "mode": "uastc",
+            "before": 886790,
+            "after": 619624
+          }
+        ]
+      },
+      {
+        "name": "LOD2.glb",
+        "lod": 2,
+        "triangles": 6170,
+        "beforeBytes": 7829816,
+        "afterBytes": 1515320,
+        "beforeTriangles": 6170,
+        "atlasSlots": [
+          {
+            "slot": "baseColorTexture",
+            "textures": 3
+          },
+          {
+            "slot": "normalTexture",
+            "textures": 3
+          },
+          {
+            "slot": "metallicRoughnessTexture",
+            "textures": 3
+          }
+        ],
+        "textures": [
+          {
+            "slots": [
+              "baseColorTexture"
+            ],
+            "mode": "etc1s",
+            "before": 996369,
+            "after": 113044
+          },
+          {
+            "slots": [
+              "normalTexture"
+            ],
+            "mode": "uastc",
+            "before": 975396,
+            "after": 672880
+          },
+          {
+            "slots": [
+              "metallicRoughnessTexture",
+              "occlusionTexture"
+            ],
+            "mode": "uastc",
+            "before": 879276,
+            "after": 622484
+          }
+        ]
+      }
+    ]
+  }
 }

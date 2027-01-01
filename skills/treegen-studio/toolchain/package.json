@@ -1,0 +1,13 @@
+{
+  "name": "d20-treegen-compress",
+  "private": true,
+  "type": "module",
+  "description": "Pinned GLB compression toolchain for TreeGen exports. Not a game runtime dependency.",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "draco3dgltf": "1.5.7",
+    "pngjs": "7.0.0"
+  }
+}

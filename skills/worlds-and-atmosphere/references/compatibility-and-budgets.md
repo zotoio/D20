@@ -13,8 +13,8 @@ Replace boxes with real shapes, keeping the collision sizes from the rules. Then
 | `weedsjs` 0.24 | dense grass, crops, plants | grass would hide danger | 0.185 to 0.187 | both |
 | `procedural-terrains` 2.1 | huge or endless land, small planets | the arena is flat | 0.185 only | WebGL |
 | Ultra Water | a sea the game is about | you need a pond | 0.186 or later | WebGL |
-| `@dgreenheck/ez-tree` 1.1 | trees (see `engine-3d-threejs`) | one tree must be a hero model | 0.167 or later | WebGL |
-| TreeGen Studio 2.33.1 | named trees, shrubs, rocks, baked GLB kits (see `treegen-studio`) | a tiny runtime forest EZ-Tree already covers | 0.187 or later | both |
+| TreeGen Studio 2.33.1 | default trees, shrubs, plants, grass cards, rocks and foliage dressing (see `treegen-studio`) | TreeGen cannot make the asset | 0.187 or later | both |
+| `@dgreenheck/ez-tree` 1.1 | fallback trees when TreeGen cannot supply the asset | the default foliage path | 0.167 or later | WebGL |
 
 **The current three.js release (0.188) is too new for `postprocessing`, `weedsjs` and `procedural-terrains`.** Check the set you picked, then scaffold with the version it prints.
 

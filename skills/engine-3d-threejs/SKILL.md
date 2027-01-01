@@ -1,6 +1,6 @@
 ---
 name: engine-3d-threejs
-description: "Build 3D browser games and worlds with Three.js (0.188+), Vite (8.4+), TypeScript and EZ-Tree (@dgreenheck/ez-tree 1.1+): starter scaffold, fixed-timestep architecture, silent Three.js traps, PBR lookdev, first-person viewmodels, adaptive quality and a 10-category visual scorecard. Use when the user asks for a 3D browser game, world or environment, procedural trees or forests, Three.js, WebGL or WebGPU help, black or washed-out materials, or a 3D lookdev pass."
+description: "Build 3D browser games and worlds with Three.js (0.188+), Vite (8.4+) and TypeScript: starter scaffold, fixed-timestep architecture, silent Three.js traps, PBR lookdev, first-person viewmodels, adaptive quality and a 10-category visual scorecard. Foliage defaults to treegen-studio; EZ-Tree is the fallback. Use when the user asks for a 3D browser game, world or environment, procedural trees or forests, Three.js, WebGL or WebGPU help, black or washed-out materials, or a 3D lookdev pass."
 license: MIT
 metadata:
   plugin: open-game-studio
@@ -8,12 +8,13 @@ metadata:
   repos: mrdoob/three.js, dgreenheck/ez-tree, majidmanzarpour/threejs-game-skills
 ---
 
-# 3D Browser Worlds: Three.js + EZ-Tree
+# 3D Browser Worlds: Three.js
 
-Build 3D browser games and worlds with Three.js, Vite, TypeScript and EZ-Tree. Done means a playable, seeded, adaptive-quality scene that runs cleanly on desktop and mobile.
+Build 3D browser games and worlds with Three.js, Vite and TypeScript. Trees, shrubs, plants, grass cards, rocks and foliage dressing default to `treegen-studio`. Done means a playable, seeded, adaptive-quality scene that runs cleanly on desktop and mobile.
 
 ## Always-on rules
-- Use `three@^0.188.0`, `@types/three@^0.188.0`, `vite@^8.4.5` (patched against `GHSA-p4f5-76q4-ffq7`), TypeScript and `@dgreenheck/ez-tree@^1.1.0`. Install with `pnpm` and bind the dev server to `127.0.0.1`.
+- Use `three@^0.188.0`, `@types/three@^0.188.0`, `vite@^8.4.5` (patched against `GHSA-p4f5-76q4-ffq7`) and TypeScript. Install with `pnpm` and bind the dev server to `127.0.0.1`.
+- Author trees, shrubs, plants, grass cards, rocks and foliage dressing with `treegen-studio`. Use `@dgreenheck/ez-tree@^1.1.0` only when TreeGen cannot supply the asset or the game must grow a tiny forest at runtime.
 - The `--greybox` rules (`src/game/sim.ts`) are a fixture. Replace them with the user's own quick-win loop; never pitch or ship them as a game idea (`greybox-and-feel`).
 - Fixed timestep (`1 / 60`, frame delta clamped to `0.1`), and all gameplay randomness goes through the seeded PRNG.
 - When unsure of an API, check the installed `node_modules/three/src` and `node_modules/three/examples/jsm`.
@@ -28,7 +29,8 @@ Build 3D browser games and worlds with Three.js, Vite, TypeScript and EZ-Tree. D
 | New 3D browser game or world | Scaffold with `--greybox` for a new game, then replace the rules. Pin an older line with `--three` if a library needs it | `references/scaffolding.md`; run `node scripts/scaffold_game.mjs --help` |
 | Structure the loop or add a system | Input, fixed-step sim, physics and AI, mesh and animation sync, camera, HUD and audio, render | `references/architecture.md` |
 | Black, washed-out or missing shadows; rigged clone, WebGPU, leak or capture bug | Check color space, light decay, shadow frustum, `SkeletonUtils.clone`, WebGPU fallback, disposal | `references/three-traps.md` |
-| Trees, forests, PBR lighting, bloom or HDR | Load a preset, seed it, generate LODs; instance large forests; use `WebGLRenderer` with EZ-Tree. Named species, shrubs, rocks or baked GLB kits go to `treegen-studio`. For sky, water, grass or terrain load `worlds-and-atmosphere` | `references/ez-tree-and-pbr.md` |
+| Trees, shrubs, plants, grass cards, rocks or foliage dressing | Load `treegen-studio`, export compressed game and mobile LODs, and instance the GLBs. EZ-Tree is the fallback | `../treegen-studio/SKILL.md` |
+| PBR lighting, bloom or HDR | Set tone mapping, lights and materials; keep foliage on the TreeGen path | `references/ez-tree-and-pbr.md` |
 | Frame rate, mobile performance, quality settings | Wire and verify the shared contract in `src/quality/` | `../game-director/references/adaptive-quality.md` |
 | First-person hands, weapons, tools or held objects | Sculpted hands, hero PBR, separate viewmodel layer, idle/move/action animation, aspect-aware mobile placement | `references/viewmodels.md`; gate in `../game-director/references/production-gates.md` |
 | Polished, showcase or release-ready look, or a final visual gate | Score desktop and mobile captures. Pair with `vfx-and-particles` (`three.quarks`) and `package-and-ship` (canvas metrics) | `references/visual-scorecard.md` |

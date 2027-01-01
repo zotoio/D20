@@ -1,6 +1,6 @@
 # Security Review of All 45 Upstream Repositories
 
-This file has four parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`). **[Part 4](#part-4-treegen-studio-added-on-2027-01-01)** covers `SamG-Coder/ProcThreeTree` added on 2027-01-01.
+This file has five parts. **Part 1** covers the first 20 repositories (2026-12-23). **[Part 2](#part-2-twelve-repositories-added-in-110)** covers the 12 added on 2026-12-25. **[Part 3](#part-3-twelve-repositories-added-on-2026-12-26--four-re-verified)** covers the 12 newly cataloged repositories plus re-verification of 4 existing catalog repositories (14 curated items total, including both `microsoft/TRELLIS` and `microsoft/TRELLIS.2`, and `ACE-Music/ACE-Step` v1 alongside `ACE-Step/ACE-Step-1.5`). **[Part 4](#part-4-treegen-studio-added-on-2027-01-01)** covers `SamG-Coder/ProcThreeTree` added on 2027-01-01. **[Part 5](#part-5-treegen-compression-toolchain-reviewed-on-2027-01-01)** covers the pinned GLB compression toolchain.
 
 # Part 1: The First 20 Repositories
 
@@ -266,3 +266,34 @@ Tested `jsfxr@1.4.1` alone and paired with `kokoro-js@1.2.1` using `pnpm install
 - Snyk was not run to completion because the CLI was not authenticated.
 - GPU browser tests in the upstream repo were not re-run as a full suite. Headless GLB export of three sample assets was run on `zoto`.
 - Findings apply to commit `0a246aff` only.
+
+---
+
+# Part 5: TreeGen Compression Toolchain Reviewed on 2027-01-01
+
+**Review date:** 2027-01-01  
+**Scope:** Authoring-time packages pinned in `skills/treegen-studio/toolchain/`: `@gltf-transform/core@4.5.1`, `@gltf-transform/extensions@4.5.1`, `@gltf-transform/functions@4.5.1`, `draco3dgltf@1.5.7`, `pngjs@7.0.0`, plus Khronos KTX-Software 4.4.2 `toktx`. These are not catalog repositories and are not shipped inside games.
+
+## Summary
+
+- **`pnpm audit`:** 0 vulnerabilities on the committed lockfile (48 packages).
+- **OSV-Scanner 2.8.1:** 0 issues.
+- **No high or critical unresolved issue.**
+- `@gltf-transform/cli@4.5.1` was reviewed and rejected for this pin: its lockfile pulled `glob@10.5.0` and `minimatch@9.0.9` with 4 medium and 1 low advisories. The helper uses the Node API and calls `toktx` directly.
+- Snyk CLI was unauthenticated (`SNYK_TOKEN` unset), so Snyk did not produce a finding list.
+
+## Findings
+
+| Package | Version | Licence | Install hooks | Notes |
+| --- | --- | --- | --- | --- |
+| `@gltf-transform/core` | 4.5.1 | MIT | none | GLB read/write |
+| `@gltf-transform/extensions` | 4.5.1 | MIT | none | Draco and KTX2 extensions |
+| `@gltf-transform/functions` | 4.5.1 | MIT | none | dedup, prune, weld, resize, Draco |
+| `draco3dgltf` | 1.5.7 | Apache-2.0 | none | Encoder used by glTF Transform. 1.5.9 is newer; 1.5.7 is the release this Transform line depends on |
+| `pngjs` | 7.0.0 | MIT | none | PNG decode/encode for texture atlases |
+| KTX-Software `toktx` | 4.4.2 | Apache-2.0 | downloaded tarball, sha256 `a8781bad05f9624edbf910b7f258cd0a4ba7d3e63b49ecc0a0ab440bf6a0a245` | ETC1S and UASTC KTX2 encode. Cached under `~/.cache/d20-treegen`, not vendored |
+
+## Limits
+
+- The KTX-Software binary was checksum-verified and used to encode the sample GLBs. Its upstream test suite was not re-run.
+- Findings apply to these pinned versions only.
