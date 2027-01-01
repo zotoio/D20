@@ -1,0 +1,31 @@
+{
+  "kind": "treegen-plant",
+  "version": 1,
+  "species": "Granite Boulder",
+  "asset": "rock",
+  "seed": 3,
+  "pattern": "granite",
+  "variant": "natural",
+  "matrix": "#918b83",
+  "mineral": "#e9d2c1",
+  "height": 1.45,
+  "width": 1.41,
+  "depth": 1.17,
+  "roundness": 0.52,
+  "fractures": 0.67,
+  "layers": 0.04,
+  "pores": 0,
+  "roughness": 0.78,
+  "lichen": 0.31,
+  "grain": 1,
+  "relief": 1,
+  "detail": "balanced",
+  "resolution": 512,
+  "lod": {
+    "profile": "game",
+    "count": 3,
+    "system": "none",
+    "format": "glb",
+    "collision": "none"
+  }
+}

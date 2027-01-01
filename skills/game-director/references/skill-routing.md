@@ -10,6 +10,7 @@ Load each specialist only when its phase begins, not all up front. Each skill's 
 | Grey-box prototype, balance bots, controls and hit feel | `greybox-and-feel` | Bundled starter and bots |
 | 2D browser or mobile game, tilemaps, pixel art | `engine-2d-phaser` | Phaser 4, Tiled, Pixelorama |
 | 3D browser world, foliage, PBR lookdev, shaders | `engine-3d-threejs` | Three.js, EZ-Tree, Vite + TypeScript |
+| Named trees, shrubs, rocks, terrain dressing GLBs | `treegen-studio` | TreeGen Studio 2.33.1, GLB LODs, wind |
 | Desktop native 2D/3D (Godot, Bevy, Unity MCP, Unreal MCP) | `engine-native-godot-bevy` | Godot 4 (GDScript/C# + Jolt), Bevy, Unity MCP, Unreal EngineWire MCP |
 | Sky, light, reflections, water, grass, terrain | `worlds-and-atmosphere` | three-geospatial, postprocessing, Ultra Water, WeedsJS, procedural-terrains |
 | Random dungeons, mazes and maps that can be finished | `procedural-levels` | Bundled tile solver, WaveFunctionCollapse |

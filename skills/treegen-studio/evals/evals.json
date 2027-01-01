@@ -1,0 +1,18 @@
+{
+  "skill_name": "treegen-studio",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Drive the 'treegen-studio' skill through its primary documented flow.\nAssume repository already passes template validation gates.\nHost resides under workspace/",
+      "expected_output": "Sub-agent completed loop or yielded needs_user_input with structured blocker fields only.",
+      "files": [
+        "skills/treegen-studio/SKILL.md"
+      ],
+      "assertions": [
+        "Primitive 'treegen-studio' followed documented sequencing for skill targets",
+        "Hybrids respected: command-layer askQuestion only when declaring command ownership elsewhere",
+        "Referenced paths from the corpus were honoured without silent destructive overrides"
+      ]
+    }
+  ]
+}

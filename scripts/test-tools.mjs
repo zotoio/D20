@@ -50,7 +50,7 @@ test("schema checker reports each kind of mistake and refuses keywords it cannot
 
 test("catalog passes its schema, and the schema rejects damaged entries", () => {
   assert.deepEqual(validateSchema(CATALOG, SCHEMA), []);
-  assert.equal(CATALOG.libraries.length, 44);
+  assert.equal(CATALOG.libraries.length, 45);
   const damage = [
     (l) => delete l.license,
     (l) => delete l.hardware,

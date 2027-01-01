@@ -1,6 +1,6 @@
 # Third-Party Notices & Upstream Licensing
 
-`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 44 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20), 2026-12-25 (12), and 2026-12-26 (12). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
+`open-game-studio` is a vendor-neutral Agent Plugin that integrates workflows, recipes, and hardened helper tooling for 45 upstream open-source repositories reviewed at pinned commits on 2026-12-23 (20), 2026-12-25 (12), 2026-12-26 (12), and 2027-01-01 (1). No third-party runtime binaries or compiled libraries are vendored inside this plugin; games you build install upstream packages directly from their official registries or releases under their respective licenses.
 
 ## Reviewed Repositories & Licenses
 
@@ -50,6 +50,7 @@
 | `ACE-Music/ACE-Step` | `2571b814` | Apache-2.0 (code & weights) | Legacy v1 local AI music generation model; prefer `ACE-Step/ACE-Step-1.5` (MIT) for new projects. |
 | `chr15m/jsfxr` | `b7b6aa27` | Unlicense (Public Domain) | Zero-dependency procedural arcade/retro SFX synthesizer and WAV exporter (`jsfxr`). |
 | `hexgrad/kokoro` | `dfb907a0` | Apache-2.0 (code & Kokoro-82M weights). Optional system `espeak-ng` fallback is GPL-3.0 | Local 82M-parameter TTS voice acting and lip-sync audio source (`kokoro`, `kokoro-js`). Use `espeak-ng` at authoring time only; never statically link it into proprietary binaries. |
+| `SamG-Coder/ProcThreeTree` | `0a246aff` | MIT | TreeGen Studio 2.33.1 procedural trees, plants, rocks and terrain dressing. Authoring tool; bake GLBs rather than shipping the editor. |
 
 
 ## Local-GPU Pipeline Upstreams (Optional Install, 2026-12-26)
@@ -80,7 +81,7 @@ Not vendored in the plugin. Install via `skills/ai-asset-pipeline/scripts/setup_
 
 ## Adapted Workflow Ideas
 
-The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 44 repositories above. Its licence:
+The eight-stage workflow, the grey-box rules, the starting numbers for game feel, and the rule of picking two to four libraries are adapted and rewritten from [`seeconever/game-studio`](https://github.com/seeconever/game-studio) at commit `05f0294`. It is a source of ideas and a curated list, not one of the 45 repositories above. Its licence:
 
 ```text
 MIT License
